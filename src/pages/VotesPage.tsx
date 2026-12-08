@@ -18,7 +18,7 @@ interface SongRow {
   vote_rules: { majority_ratio?: number; result_members?: number; result_yes?: number } | null
   reference_version_id: string | null
 }
-interface VoteRow { song_id: string; member_id: string; choice: VoteChoice }
+interface VoteRow { song_id: string; member_id: string; choice: VoteChoice; comment: string | null }
 interface VetoRow { song_id: string; member_id: string; reason: string; created_at: string }
 interface Member { id: string; display_name: string; active: boolean }
 
@@ -58,7 +58,7 @@ export default function VotesPage() {
     const ids = songs.map((s) => s.id)
     const versionIds = songs.map((s) => s.reference_version_id).filter((v): v is string => Boolean(v))
     const [votesRes, vetoesRes, versionsRes] = await Promise.all([
-      ids.length ? supabase.from('votes').select('song_id, member_id, choice').in('song_id', ids) : Promise.resolve({ data: [] }),
+      ids.length ? supabase.from('votes').select('song_id, member_id, choice, comment').in('song_id', ids) : Promise.resolve({ data: [] }),
       ids.length ? supabase.from('vetoes').select('song_id, member_id, reason, created_at').in('song_id', ids) : Promise.resolve({ data: [] }),
       versionIds.length ? supabase.from('song_versions').select('id, url').in('id', versionIds) : Promise.resolve({ data: [] }),
     ])
@@ -145,21 +145,24 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
   const [error, setError] = useState<string | null>(null)
   const [vetoOpen, setVetoOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const [why, setWhy] = useState<string | null>(null)
 
   const active = [...data.members.values()].filter((m) => m.active)
   const votes = data.votes.filter((v) => v.song_id === song.id && data.members.get(v.member_id)?.active)
-  const mine = votes.find((v) => v.member_id === meId)?.choice
+  const myVote = votes.find((v) => v.member_id === meId)
+  const mine = myVote?.choice
   const voted = new Set(votes.map((v) => v.member_id))
   const waiting = active.filter((m) => !voted.has(m.id))
   const ratio = song.vote_rules?.majority_ratio ?? 0.5
   const needed = yesNeeded(ratio, active.length)
 
-  async function vote(choice: VoteChoice) {
+  async function vote(choice: VoteChoice, comment?: string) {
     setBusy(true)
     setError(null)
-    const { data: status, error } = await supabase.rpc('cast_vote', { p_song: song.id, p_choice: choice })
+    const { data: status, error } = await supabase.rpc('cast_vote', { p_song: song.id, p_choice: choice, ...(comment !== undefined && { p_comment: comment }) })
     setBusy(false)
     if (error) return setError(error.message)
+    setWhy(null)
     if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la réserve !`)
     else if (status === 'refuse') onNotice(`Tout le monde a voté : « ${song.title} » n’a pas obtenu assez de oui.`)
     onChange()
@@ -201,6 +204,43 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
           ))}
         </div>
       </div>
+
+      {mine &&
+        (why === null ? (
+          <div className="mt-2">
+            {myVote?.comment && <p className="text-sm italic">Ton explication : « {myVote.comment} »</p>}
+            <button onClick={() => setWhy(myVote?.comment ?? '')} className="min-h-11 text-accent hover:underline">
+              {myVote?.comment ? 'Modifier ton explication' : 'Expliquer ton vote (facultatif)'}
+            </button>
+          </div>
+        ) : (
+          <form
+            className="mt-3 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              vote(mine, why)
+            }}
+          >
+            <label className="block">
+              <span className="mb-1 block font-medium">Pourquoi « {VOTE_LABEL[mine]} » ?</span>
+              <textarea
+                autoFocus
+                rows={2}
+                maxLength={1000}
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+                placeholder="ex. Trop aigu pour moi, parfait pour finir le concert…"
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base focus:border-accent"
+              />
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" variant="secondary" disabled={busy}>Enregistrer</Button>
+              <Button type="button" variant="ghost" onClick={() => setWhy(null)}>Annuler</Button>
+            </div>
+          </form>
+        ))}
+
+      <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
 
       <p className="mt-3 text-muted">
         {votes.length}/{active.length} ont voté · il faut au moins {needed} oui
@@ -265,11 +305,28 @@ function ResultCard({ song, data }: { song: SongRow; data: Data }) {
         <span className="text-muted">{count('sans_avis')} sans avis</span>
         <span className="text-muted"> — {formatDate(song.status_changed_at, { day: 'numeric', month: 'long' })}</span>
       </p>
+      <Explanations votes={votes} data={data} />
       {vetoes.map((v) => (
         <p key={v.member_id + v.created_at} className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-red-900">
           <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
         </p>
       ))}
     </li>
+  )
+}
+
+function Explanations({ votes, data }: { votes: VoteRow[]; data: Data }) {
+  const withText = votes.filter((v) => v.comment)
+  if (withText.length === 0) return null
+  const color: Record<VoteChoice, string> = { oui: 'text-green-800', non: 'text-red-800', sans_avis: 'text-muted' }
+  return (
+    <ul className="mt-3 flex flex-col gap-1">
+      {withText.map((v) => (
+        <li key={v.member_id} className="rounded-xl bg-paper px-3 py-2">
+          <span className="font-semibold">{data.members.get(v.member_id)?.display_name ?? 'Un membre'}</span>
+          <span className={`font-semibold ${color[v.choice]}`}> · {VOTE_LABEL[v.choice]}</span> : {v.comment}
+        </li>
+      ))}
+    </ul>
   )
 }
