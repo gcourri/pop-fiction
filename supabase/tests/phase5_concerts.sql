@@ -6,7 +6,6 @@ select chk('départ : S1 en réserve', (select status='valide' from songs where 
 
 select t('membre ne crée pas de concert (RLS)', '0b', $q$insert into concerts(title) values ('Hack')$q$, 'row-level security');
 select t('admin crée un concert', '0a', $q$insert into concerts(title, date, place) values ('Fête de la musique', '2027-06-21', 'Place du village')$q$);
-select t('deuxième concert en préparation refusé', '0a', $q$insert into concerts(title) values ('Autre')$q$, 'concerts_one_in_preparation');
 select t('titre vide refusé', '0a', $q$update concerts set title='  ' where title='Fête de la musique'$q$, 'concerts_text_lengths');
 create function cid() returns uuid language sql as $$ select id from concerts where title='Fête de la musique' $$;
 grant execute on function cid() to public;

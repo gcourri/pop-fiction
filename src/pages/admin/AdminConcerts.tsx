@@ -12,7 +12,6 @@ export default function AdminConcerts() {
   const [concerts, setConcerts] = useState<ConcertRow[] | null>(null)
   const [members, setMembers] = useState<MemberLite[]>([])
   const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [openPast, setOpenPast] = useState<string | null>(null)
   const [msg, setMsg] = useState<Msg>(null)
 
@@ -29,7 +28,10 @@ export default function AdminConcerts() {
   }, [load])
 
   if (!concerts) return <Spinner />
-  const current = concerts.find((c) => c.status === 'en_preparation')
+  // Concerts à venir : le plus proche d'abord, ceux sans date à la fin.
+  const upcoming = concerts
+    .filter((c) => c.status === 'en_preparation')
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
   const past = concerts.filter((c) => c.status === 'passe')
 
   function done(text: string) {
@@ -47,53 +49,34 @@ export default function AdminConcerts() {
       </div>
 
       <section>
-        <h2 className="mb-2 text-lg font-semibold">Concert en préparation</h2>
-        {current ? (
-          <Card className="flex flex-col gap-4">
-            {editing ? (
-              <ConcertForm
-                initial={{ title: current.title, date: current.date ?? '', place: current.place ?? '' }}
-                submitLabel="Enregistrer"
-                onCancel={() => setEditing(false)}
-                onSubmit={async (f) => {
-                  const { error } = await supabase.from('concerts').update({ title: f.title, date: f.date || null, place: f.place || null }).eq('id', current.id)
-                  if (error) return 'Enregistrement impossible.'
-                  setEditing(false)
-                  done('Concert modifié.')
-                  return null
-                }}
-              />
-            ) : (
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-display text-xl font-bold">{current.title}</p>
-                  <p className="text-muted">{[current.date && formatDate(current.date), current.place].filter(Boolean).join(' · ') || 'Date et lieu à préciser'}</p>
-                </div>
-                <Button variant="secondary" onClick={() => setEditing(true)}>Modifier</Button>
-              </div>
-            )}
-            <Program concert={current} members={members} onClosedOrDeleted={done} />
-          </Card>
-        ) : creating ? (
-          <Card>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Concerts en préparation</h2>
+          {!creating && <Button onClick={() => { setCreating(true); setMsg(null) }}>Nouveau concert</Button>}
+        </div>
+        {creating && (
+          <Card className="mb-3">
             <h3 className="mb-3 font-semibold">Nouveau concert</h3>
             <ConcertForm
               submitLabel="Créer le concert"
               onCancel={() => setCreating(false)}
               onSubmit={async (f) => {
                 const { error } = await supabase.from('concerts').insert({ title: f.title, date: f.date || null, place: f.place || null })
-                if (error) return error.code === '23505' ? 'Il y a déjà un concert en préparation.' : 'Création impossible.'
+                if (error) return 'Création impossible.'
                 setCreating(false)
                 done(`Concert « ${f.title} » créé. Ajoute maintenant les morceaux du programme.`)
                 return null
               }}
             />
           </Card>
+        )}
+        {upcoming.length === 0 && !creating ? (
+          <p className="text-muted">Aucun concert en préparation.</p>
         ) : (
-          <div className="rounded-2xl border border-dashed border-line bg-card/60 px-4 py-6 text-center">
-            <p className="font-semibold">Aucun concert en préparation</p>
-            <Button className="mt-3" onClick={() => { setCreating(true); setMsg(null) }}>Nouveau concert</Button>
-          </div>
+          <ul className="flex flex-col gap-3">
+            {upcoming.map((c) => (
+              <li key={c.id}><PrepConcert concert={c} members={members} onChange={done} /></li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -123,5 +106,42 @@ export default function AdminConcerts() {
         )}
       </section>
     </div>
+  )
+}
+
+function PrepConcert({ concert, members, onChange }: { concert: ConcertRow; members: MemberLite[]; onChange: (msg: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const when = [concert.date && formatDate(concert.date), concert.place].filter(Boolean).join(' · ') || 'Date et lieu à préciser'
+  return (
+    <Card className={`flex flex-col gap-4 ${open ? 'border-accent' : ''}`}>
+      {editing ? (
+        <ConcertForm
+          initial={{ title: concert.title, date: concert.date ?? '', place: concert.place ?? '' }}
+          submitLabel="Enregistrer"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (f) => {
+            const { error } = await supabase.from('concerts').update({ title: f.title, date: f.date || null, place: f.place || null }).eq('id', concert.id)
+            if (error) return 'Enregistrement impossible.'
+            setEditing(false)
+            onChange('Concert modifié.')
+            return null
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <button className="min-h-11 min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+            <span className="block font-display text-xl font-bold">{concert.title}</span>
+            <span className="text-muted">{when}</span>
+          </button>
+          {open ? (
+            <Button variant="secondary" onClick={() => setEditing(true)}>Modifier</Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setOpen(true)}>Programme</Button>
+          )}
+        </div>
+      )}
+      {open && <Program concert={concert} members={members} onClosedOrDeleted={onChange} />}
+    </Card>
   )
 }

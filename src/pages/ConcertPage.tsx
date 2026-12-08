@@ -26,36 +26,63 @@ function totalDuration(rows: ProgramRow[]) {
 }
 
 export default function ConcertPage() {
-  const [concert, setConcert] = useState<Concert | null | undefined>(undefined)
-  const [program, setProgram] = useState<ProgramRow[]>([])
+  const [concerts, setConcerts] = useState<Concert[] | undefined>(undefined)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [program, setProgram] = useState<ProgramRow[] | null>(null)
 
   useEffect(() => {
-    ;(async () => {
-      const { data: c } = await supabase.from('concerts').select('*').eq('status', 'en_preparation').maybeSingle()
-      if (c) {
-        const { data } = await supabase
-          .from('concert_songs')
-          .select('position, songs(id, title, artist, duration_sec, song_members(progress, profiles(display_name, avatar_url)))')
-          .eq('concert_id', c.id)
-          .order('position')
-        setProgram((data ?? []) as unknown as ProgramRow[])
-      }
-      setConcert(c as Concert | null)
-    })()
+    supabase
+      .from('concerts')
+      .select('*')
+      .eq('status', 'en_preparation')
+      .order('date', { ascending: true, nullsFirst: false })
+      .then(({ data }) => {
+        const list = (data ?? []) as Concert[]
+        setConcerts(list)
+        setSelected(list[0]?.id ?? null)
+      })
   }, [])
 
-  if (concert === undefined) return <Spinner />
+  useEffect(() => {
+    if (!selected) return
+    setProgram(null)
+    supabase
+      .from('concert_songs')
+      .select('position, songs(id, title, artist, duration_sec, song_members(progress, profiles(display_name, avatar_url)))')
+      .eq('concert_id', selected)
+      .order('position')
+      .then(({ data }) => setProgram((data ?? []) as unknown as ProgramRow[]))
+  }, [selected])
+
+  if (concerts === undefined) return <Spinner />
+  const concert = concerts.find((c) => c.id === selected)
   if (!concert)
     return (
       <div className="flex flex-col gap-6">
-        <div><PageTitle>Concert</PageTitle><EmptyState title="Pas de concert en préparation" /></div>
+        <div><PageTitle>Concerts</PageTitle><EmptyState title="Pas de concert en préparation" /></div>
         <PastConcerts />
       </div>
     )
+  if (!program) return <Spinner />
 
   const duration = totalDuration(program)
   return (
     <div>
+      {concerts.length > 1 && (
+        <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Concerts à venir">
+          {concerts.map((c) => (
+            <button
+              key={c.id}
+              role="tab"
+              aria-selected={c.id === selected}
+              onClick={() => setSelected(c.id)}
+              className={`min-h-11 shrink-0 rounded-full border px-4 font-semibold ${c.id === selected ? 'border-accent bg-accent text-white' : 'border-line bg-card text-ink'}`}
+            >
+              {c.title}{c.date ? ` · ${formatDate(c.date, { day: 'numeric', month: 'short' })}` : ''}
+            </button>
+          ))}
+        </div>
+      )}
       <PageTitle>{concert.title}</PageTitle>
       <p className="-mt-3 mb-4 text-muted">
         {[concert.date && formatDate(concert.date), concert.place, `${program.length} morceau${program.length > 1 ? 'x' : ''}`, duration]

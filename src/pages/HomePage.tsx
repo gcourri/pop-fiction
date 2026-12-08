@@ -28,7 +28,7 @@ export default function HomePage() {
         .select('song_id, progress, part, songs!inner(title, artist, status)')
         .eq('member_id', me.id)
         .eq('songs.status', 'au_travail'),
-      supabase.from('concerts').select('*').eq('status', 'en_preparation').maybeSingle(),
+      supabase.from('concerts').select('*').eq('status', 'en_preparation').order('date', { ascending: true, nullsFirst: false }).limit(1).maybeSingle(),
     ])
     const voted = new Set((mine.data ?? []).map((v) => v.song_id))
     setVotes(((open.data ?? []) as PendingVote[]).filter((s) => !voted.has(s.id)))
