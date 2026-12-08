@@ -7,7 +7,17 @@
 import { adminClient, cors, createMember, loginToken, reply } from '../_shared/common.ts'
 
 const MAX_FAILURES = 10 // par appareil/réseau
+const MAX_GLOBAL_FAILURES = 100 // tous appareils confondus (si l'adresse est falsifiée)
 const WINDOW_MINUTES = 15
+
+/** Adresse du visiteur : on préfère les en-têtes posés par l'infrastructure, plus durs à falsifier. */
+function clientAddress(req: Request): string {
+  return (
+    req.headers.get('cf-connecting-ip') ??
+    req.headers.get('x-real-ip') ??
+    (req.headers.get('x-forwarded-for') ?? 'inconnu').split(',')[0]
+  ).trim()
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -21,7 +31,7 @@ Deno.serve(async (req) => {
   }
 
   const admin = adminClient()
-  const client = (req.headers.get('x-forwarded-for') ?? 'inconnu').split(',')[0].trim()
+  const client = clientAddress(req)
   const password = String(body.password ?? '')
 
   const { count: profileCount } = await admin.from('profiles').select('id', { count: 'exact', head: true })
@@ -48,18 +58,19 @@ Deno.serve(async (req) => {
 
   // Limiter les essais au hasard.
   const since = new Date(Date.now() - WINDOW_MINUTES * 60_000).toISOString()
-  const { count: failures } = await admin
-    .from('login_failures')
-    .select('id', { count: 'exact', head: true })
-    .eq('client', client)
-    .gte('created_at', since)
-  if ((failures ?? 0) >= MAX_FAILURES) {
+  const [{ count: failures }, { count: globalFailures }] = await Promise.all([
+    admin.from('login_failures').select('id', { count: 'exact', head: true }).eq('client', client).gte('created_at', since),
+    admin.from('login_failures').select('id', { count: 'exact', head: true }).gte('created_at', since),
+  ])
+  if ((failures ?? 0) >= MAX_FAILURES || (globalFailures ?? 0) >= MAX_GLOBAL_FAILURES) {
     return reply(429, { error: `Trop d’essais. Réessaie dans ${WINDOW_MINUTES} minutes.` })
   }
 
   const { data: ok } = await admin.rpc('check_band_password', { p_password: password })
   if (!ok) {
     await admin.from('login_failures').insert({ client })
+    // Ménage : les tentatives de plus d'un jour ne servent plus à rien.
+    await admin.from('login_failures').delete().lt('created_at', new Date(Date.now() - 86_400_000).toISOString())
     return reply(401, { error: 'Mot de passe incorrect.' })
   }
 

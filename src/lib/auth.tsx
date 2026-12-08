@@ -42,10 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       setSession(data.session)
       await loadProfile(data.session)
-      // Après un clic sur le lien magique, nettoyer les jetons restés dans l'URL.
-      if (/access_token=|error_description=|error=/.test(window.location.hash)) {
-        history.replaceState(null, '', window.location.pathname + '#/')
-      }
       if (!cancelled) setLoading(false)
     })
 

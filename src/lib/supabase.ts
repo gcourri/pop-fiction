@@ -5,22 +5,15 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const isConfigured = Boolean(url && anonKey)
 
-// Flux « implicit » : le lien magique fonctionne même s'il est ouvert dans un autre
-// navigateur que celui de la demande (fréquent sur téléphone). Les jetons arrivent
-// dans le hash de l'URL et sont lus avant le démarrage du routeur.
+// La session est ouverte par verifyOtp() avec le jeton renvoyé par la fonction member-login :
+// aucun jeton ne transite par l'URL, donc pas de détection dans le hash.
 export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'missing', {
   auth: {
-    flowType: 'implicit',
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    detectSessionInUrl: false,
   },
 })
-
-/** Adresse de retour après un clic sur le lien magique (racine du site, sans hash). */
-export function siteUrl() {
-  return window.location.origin + import.meta.env.BASE_URL
-}
 
 /** Appelle une Edge Function et renvoie un message d'erreur lisible en français. */
 export async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<{ data?: T; error?: string }> {

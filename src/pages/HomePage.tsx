@@ -58,7 +58,7 @@ export default function HomePage() {
     setWork((list) => list?.map((x) => (x.song_id === w.song_id ? { ...x, progress } : x)) ?? null)
     await supabase
       .from('song_members')
-      .update({ progress, ready_at: progress === 'pret' ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+      .update({ progress }) // ready_at et updated_at sont calculés par la base
       .eq('song_id', w.song_id)
       .eq('member_id', me.id)
   }

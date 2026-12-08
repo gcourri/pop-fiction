@@ -87,7 +87,7 @@ src/
   pages/             un fichier par écran ; pages/admin/ pour l'administration
 supabase/
   migrations/        schéma SQL, RLS, fonctions
-  functions/         Edge Functions (invite-member)
+  functions/         Edge Functions (member-login, create-member)
   seed.sql           données de démonstration
 .github/workflows/   déploiement Pages + anti-pause Supabase
 ```

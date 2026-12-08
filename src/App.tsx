@@ -33,8 +33,7 @@ export default function App() {
   const { loading, session } = useAuth()
 
   if (!isConfigured) return <NotConfiguredPage />
-  // On attend la session avant de monter le routeur : les jetons du lien magique
-  // sont dans le hash de l'URL et ne doivent pas être pris pour une route.
+  // On attend la session avant de monter le routeur (évite un flash de la page publique).
   if (loading) return <Spinner />
 
   return (
