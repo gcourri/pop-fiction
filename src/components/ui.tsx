@@ -1,0 +1,131 @@
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { initials } from '../lib/format'
+
+export function Logo({ className = '' }: { className?: string }) {
+  return (
+    <span className={`font-display text-2xl font-bold tracking-tight text-ink ${className}`}>
+      Pop <span className="text-accent">Fiction</span>
+    </span>
+  )
+}
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+const VARIANTS: Record<Variant, string> = {
+  primary: 'bg-accent text-white hover:bg-accent-dark disabled:opacity-60',
+  secondary: 'bg-card text-ink border border-line hover:bg-accent-soft disabled:opacity-60',
+  ghost: 'text-accent hover:bg-accent-soft disabled:opacity-60',
+  danger: 'bg-card text-red-700 border border-red-200 hover:bg-red-50 disabled:opacity-60',
+}
+const BASE =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition-colors'
+
+export function Button({
+  variant = 'primary',
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <button className={`${BASE} ${VARIANTS[variant]} ${className}`} {...props} />
+}
+
+export function ButtonLink({
+  to,
+  variant = 'primary',
+  className = '',
+  children,
+}: {
+  to: string
+  variant?: Variant
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <Link to={to} className={`${BASE} ${VARIANTS[variant]} ${className}`}>
+      {children}
+    </Link>
+  )
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-2xl border border-line bg-card p-4 shadow-sm ${className}`}>{children}</section>
+}
+
+export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h1 className="font-display text-2xl font-bold sm:text-3xl">{children}</h1>
+      {action}
+    </div>
+  )
+}
+
+export function EmptyState({
+  title,
+  text,
+  action,
+}: {
+  title: string
+  text?: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="rounded-2xl border border-dashed border-line bg-card/60 px-4 py-8 text-center">
+      <p className="text-lg font-semibold">{title}</p>
+      {text && <p className="mt-1 text-muted">{text}</p>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  )
+}
+
+export function Field({
+  label,
+  hint,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block font-medium">{label}</span>
+      <input
+        className="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-accent"
+        {...props}
+      />
+      {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}
+    </label>
+  )
+}
+
+export function Avatar({ name, url, size = 40 }: { name: string; url?: string | null; size?: number }) {
+  const style = { width: size, height: size }
+  if (url) return <img src={url} alt="" style={style} className="rounded-full object-cover" />
+  return (
+    <span
+      style={{ ...style, fontSize: size * 0.4 }}
+      className="inline-flex items-center justify-center rounded-full bg-accent-soft font-semibold text-accent-dark"
+      aria-hidden
+    >
+      {initials(name)}
+    </span>
+  )
+}
+
+export function Spinner({ label = 'Chargement…' }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-3 py-12 text-muted" role="status">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
+      {label}
+    </div>
+  )
+}
+
+export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'ok'; children: ReactNode }) {
+  const styles = {
+    info: 'bg-accent-soft text-ink',
+    error: 'bg-red-50 text-red-800 border border-red-200',
+    ok: 'bg-green-50 text-green-900 border border-green-200',
+  }
+  return (
+    <p className={`rounded-xl px-3 py-2 ${styles[kind]}`} role={kind === 'error' ? 'alert' : 'status'}>
+      {children}
+    </p>
+  )
+}

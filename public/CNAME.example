@@ -1,0 +1,2 @@
+# Pour un domaine perso : renommer ce fichier en CNAME et y mettre uniquement le domaine,
+# par ex. popfiction.fr — puis définir la variable de dépôt BASE_PATH à "/".

@@ -1,0 +1,13 @@
+# Configuration minimale pour la CLI Supabase (développement local / déploiement des fonctions).
+project_id = "pop-fiction"
+
+[auth]
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/"]
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+
+[functions.invite-member]
+verify_jwt = true
