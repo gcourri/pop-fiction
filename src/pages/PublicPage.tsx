@@ -75,7 +75,11 @@ export default function PublicPage() {
                           </div>
                           {v.title && <figcaption className="mt-1 text-muted">{v.title}</figcaption>}
                         </figure>
-                      ) : null
+                      ) : (
+                        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
+                          ▶ {v.title || 'Voir la vidéo'}
+                        </a>
+                      )
                     })}
                 </div>
               </article>

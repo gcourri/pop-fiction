@@ -5,8 +5,13 @@ import { formatDate } from '../lib/format'
 import { STATUS_LABEL, type SongStatus } from '../lib/types'
 import { EmptyState, Spinner } from '../components/ui'
 import Versions from '../components/song/Versions'
+import Info, { type SongInfo } from '../components/song/Info'
+import Players from '../components/song/Players'
+import Played from '../components/song/Played'
+import Comments from '../components/song/Comments'
+import { useMe } from '../lib/auth'
 
-interface Song {
+interface Song extends SongInfo {
   id: string
   title: string
   artist: string
@@ -19,6 +24,7 @@ interface Song {
 
 export default function SongPage() {
   const { id } = useParams()
+  const me = useMe()
   const navigate = useNavigate()
   const [song, setSong] = useState<Song | null | undefined>(undefined)
   const [names, setNames] = useState<Map<string, string>>(new Map())
@@ -26,7 +32,7 @@ export default function SongPage() {
   useEffect(() => {
     if (!id) return
     Promise.all([
-      supabase.from('songs').select('id, title, artist, status, proposed_by, proposed_at, proposal_reason, reference_version_id').eq('id', id).maybeSingle(),
+      supabase.from('songs').select('id, title, artist, status, proposed_by, proposed_at, proposal_reason, reference_version_id, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name'),
     ]).then(([s, p]) => {
       setNames(new Map(((p.data ?? []) as { id: string; display_name: string }[]).map((m) => [m.id, m.display_name])))
@@ -54,7 +60,11 @@ export default function SongPage() {
         {song.proposal_reason && <p className="mt-1 whitespace-pre-line italic">« {song.proposal_reason} »</p>}
       </div>
 
+      <Players songId={song.id} meId={me.id} editable={song.status === 'au_travail'} />
+      <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />
       <Versions songId={song.id} referenceId={song.reference_version_id} names={names} onReferenceChange={(rid) => setSong({ ...song, reference_version_id: rid })} />
+      <Played songId={song.id} />
+      <Comments songId={song.id} names={names} />
     </div>
   )
 }

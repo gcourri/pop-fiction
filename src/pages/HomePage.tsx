@@ -100,10 +100,10 @@ export default function HomePage() {
           <ul className="flex flex-col gap-2">
             {work.map((w) => (
               <li key={w.song_id} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2">
-                <span className="min-w-0">
+                <Link to={`/morceau/${w.song_id}`} className="min-w-0 hover:underline">
                   <span className="block truncate font-semibold">{w.songs.title}</span>
                   <span className="text-muted">{w.songs.artist}{w.part ? ` · ${w.part}` : ''}</span>
-                </span>
+                </Link>
                 <button
                   onClick={() => bump(w)}
                   className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line px-3 hover:bg-accent-soft"

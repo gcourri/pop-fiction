@@ -9,6 +9,7 @@ for f in supabase/migrations/*.sql; do psql -d popfiction_test -v ON_ERROR_STOP=
 psql -d popfiction_test -f supabase/tests/phase2_votes.sql
 psql -d popfiction_test -f supabase/tests/phase3_corrections.sql   # toujours après la phase 2
 psql -d popfiction_test -f supabase/tests/phase4_audio.sql         # toujours après la phase 3
+psql -d popfiction_test -f supabase/tests/phase5_concerts.sql      # toujours après la phase 4
 ```
 
 Chaque fichier se termine par `reussis | total` ; la liste au-dessus montre les vérifications en échec.

@@ -4,7 +4,7 @@ import { PageTitle } from '../../components/ui'
 const LINKS = [
   { to: '/admin/membres', title: 'Membres', text: 'Ajouter, nommer admin, ancien membre, mot de passe du groupe' },
   { to: '/admin/regles', title: 'Règles', text: 'Majorité, vetos, délai avant de reproposer' },
-  { to: '/admin/concerts', title: 'Concerts et vidéos', text: 'Vidéos, interprétations, page publique' },
+  { to: '/admin/concerts', title: 'Concerts et vidéos', text: 'Créer un concert, programme, qui joue quoi, vidéos, page publique' },
   { to: '/admin/corrections', title: 'Corrections', text: 'Changer le statut, archiver, corriger ou supprimer un morceau' },
 ]
 
