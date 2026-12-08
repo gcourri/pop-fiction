@@ -18,6 +18,7 @@ import AdminHome from './pages/admin/AdminHome'
 import AdminMembers from './pages/admin/AdminMembers'
 import AdminSoon from './pages/admin/AdminSoon'
 import AdminRules from './pages/admin/AdminRules'
+import AdminCorrections from './pages/admin/AdminCorrections'
 
 function Members({ children }: { children: ReactNode }) {
   const { session, profile, inactive } = useAuth()
@@ -63,7 +64,7 @@ export default function App() {
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
           <Route path="/admin/regles" element={<AdminOnly><AdminRules /></AdminOnly>} />
           <Route path="/admin/concerts" element={<AdminOnly><AdminSoon title="Concerts et vidéos" phase={5} /></AdminOnly>} />
-          <Route path="/admin/corrections" element={<AdminOnly><AdminSoon title="Corrections" phase={3} /></AdminOnly>} />
+          <Route path="/admin/corrections" element={<AdminOnly><AdminCorrections /></AdminOnly>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

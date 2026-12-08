@@ -7,6 +7,7 @@ createdb popfiction_test
 psql -d popfiction_test -f supabase/tests/supabase_stub.sql      # imite les schémas auth/storage de Supabase
 for f in supabase/migrations/*.sql; do psql -d popfiction_test -v ON_ERROR_STOP=1 -f "$f"; done
 psql -d popfiction_test -f supabase/tests/phase2_votes.sql
+psql -d popfiction_test -f supabase/tests/phase3_corrections.sql   # toujours après la phase 2
 ```
 
-La dernière requête affiche `reussis | total` ; la liste au-dessus montre les vérifications en échec.
+Chaque fichier se termine par `reussis | total` ; la liste au-dessus montre les vérifications en échec.
