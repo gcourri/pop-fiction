@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatDate } from '../../lib/format'
+import { removeAudio } from '../../lib/audio'
 import { STATUS_LABEL, type SongStatus } from '../../lib/types'
 import { Button, Card, EmptyState, Field, Notice, PageTitle, Spinner } from '../../components/ui'
 
@@ -141,12 +142,14 @@ function SongEditor({ song, onDone }: { song: Row; onDone: (msg: string) => void
   }
 
   async function remove() {
-    if (!confirm(`Supprimer définitivement « ${song.title} » ?\n\nSes votes, vetos, liens, commentaires et sa place dans les programmes de concert seront effacés. C’est irréversible.\n\nPour un morceau qu’on ne joue plus, préfère « Archiver ».`)) return
+    if (!confirm(`Supprimer définitivement « ${song.title} » ?\n\nSes votes, vetos, liens, enregistrements audio, commentaires et sa place dans les programmes de concert seront effacés. C’est irréversible.\n\nPour un morceau qu’on ne joue plus, préfère « Archiver ».`)) return
     setBusy(true)
     setError(null)
+    const { data: files } = await supabase.from('song_versions').select('audio_path').eq('song_id', song.id).not('audio_path', 'is', null)
     const { error } = await supabase.rpc('admin_delete_song', { p_song: song.id })
     setBusy(false)
     if (error) return setError(error.message)
+    await removeAudio(((files ?? []) as { audio_path: string }[]).map((f) => f.audio_path))
     onDone(`« ${song.title} » a été supprimé.`)
   }
 

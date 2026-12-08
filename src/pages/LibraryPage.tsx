@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { STATUS_LABEL, type SongStatus } from '../lib/types'
 import { EmptyState, PageTitle, Spinner } from '../components/ui'
@@ -52,12 +53,14 @@ export default function LibraryPage() {
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((s) => (
-            <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2">
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{s.title}</span>
-                <span className="text-muted">{s.artist}</span>
-              </span>
-              {tab === 'tout' && <span className="shrink-0 text-muted">{STATUS_LABEL[s.status]}</span>}
+            <li key={s.id}>
+              <Link to={`/morceau/${s.id}`} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2 hover:border-accent">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{s.title}</span>
+                  <span className="text-muted">{s.artist}</span>
+                </span>
+                {tab === 'tout' && <span className="shrink-0 text-muted">{STATUS_LABEL[s.status]}</span>}
+              </Link>
             </li>
           ))}
         </ul>

@@ -64,3 +64,27 @@ export interface Settings {
 export function yesNeeded(ratio: number, members: number) {
   return Math.floor(ratio * members + 1e-9) + 1
 }
+
+export type VersionKind = 'originale' | 'live' | 'reprise' | 'tuto' | 'repetition' | 'autre'
+
+export const KIND_LABEL: Record<VersionKind, string> = {
+  originale: 'Version originale',
+  live: 'Live',
+  reprise: 'Reprise',
+  tuto: 'Tuto',
+  repetition: 'Répétition',
+  autre: 'Autre',
+}
+
+export interface SongVersion {
+  id: string
+  song_id: string
+  kind: VersionKind
+  label: string | null
+  url: string | null
+  audio_path: string | null
+  recorded_on: string | null
+  comment: string | null
+  added_by: string | null
+  created_at: string
+}

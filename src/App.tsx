@@ -9,6 +9,7 @@ import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import VotesPage from './pages/VotesPage'
 import ProposePage from './pages/ProposePage'
+import SongPage from './pages/SongPage'
 import ConcertPage from './pages/ConcertPage'
 import LibraryPage from './pages/LibraryPage'
 import ProfilePage from './pages/ProfilePage'
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="/votes/proposer" element={<ProposePage />} />
           <Route path="/concert" element={<ConcertPage />} />
           <Route path="/bibliotheque" element={<LibraryPage />} />
+          <Route path="/morceau/:id" element={<SongPage />} />
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />

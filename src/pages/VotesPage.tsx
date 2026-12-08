@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
@@ -125,7 +125,7 @@ function SongHeader({ song, data }: { song: SongRow; data: Data }) {
   const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
   return (
     <div>
-      <p className="font-display text-lg font-bold leading-tight">{song.title}</p>
+      <Link to={`/morceau/${song.id}`} className="font-display text-lg font-bold leading-tight hover:underline">{song.title}</Link>
       {song.artist && <p className="text-muted">{song.artist}</p>}
       <p className="mt-1 text-sm text-muted">
         Proposé {proposer ? `par ${proposer} ` : ''}le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}
