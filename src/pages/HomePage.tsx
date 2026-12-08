@@ -6,7 +6,7 @@ import { formatDate } from '../lib/format'
 import { PROGRESS_LABEL, type Concert, type Progress } from '../lib/types'
 import { ButtonLink, Card, EmptyState, Spinner } from '../components/ui'
 
-interface PendingVote { id: string; title: string; artist: string; vote_deadline: string | null }
+interface PendingVote { id: string; title: string; artist: string }
 interface MyWork { song_id: string; progress: Progress; part: string | null; songs: { title: string; artist: string; status: string } }
 interface ConcertSummary { concert: Concert; total: number; ready: number }
 
@@ -21,7 +21,7 @@ export default function HomePage() {
 
   const load = useCallback(async () => {
     const [open, mine, myWork, prep] = await Promise.all([
-      supabase.from('songs').select('id, title, artist, vote_deadline').eq('status', 'en_vote').order('vote_deadline'),
+      supabase.from('songs').select('id, title, artist').eq('status', 'en_vote').order('proposed_at'),
       supabase.from('votes').select('song_id').eq('member_id', me.id),
       supabase
         .from('song_members')
@@ -74,7 +74,7 @@ export default function HomePage() {
           Mes votes en attente {votes.length > 0 && <span className="ml-1 rounded-full bg-accent px-2 py-0.5 text-white">{votes.length}</span>}
         </h2>
         {votes.length === 0 ? (
-          <EmptyState title="Aucun vote en attente" text="Tu es à jour !" action={<ButtonLink to="/votes" variant="secondary">Proposer un morceau</ButtonLink>} />
+          <EmptyState title="Aucun vote en attente" text="Tu es à jour !" action={<ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink>} />
         ) : (
           <ul className="flex flex-col gap-2">
             {votes.map((s) => (
@@ -84,7 +84,7 @@ export default function HomePage() {
                     <span className="block font-semibold">{s.title}</span>
                     <span className="text-muted">{s.artist}</span>
                   </span>
-                  {s.vote_deadline && <span className="shrink-0 text-muted">jusqu’au {formatDate(s.vote_deadline, { day: 'numeric', month: 'short' })}</span>}
+                  <span className="shrink-0 font-semibold text-accent">Voter →</span>
                 </Link>
               </li>
             ))}
@@ -133,7 +133,7 @@ export default function HomePage() {
         <EmptyState title="Pas de concert en préparation" />
       )}
 
-      <ButtonLink to="/votes" className="w-full">Proposer un morceau</ButtonLink>
+      <ButtonLink to="/votes/proposer" className="w-full">Proposer un morceau</ButtonLink>
     </div>
   )
 }

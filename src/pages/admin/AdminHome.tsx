@@ -3,7 +3,7 @@ import { PageTitle } from '../../components/ui'
 
 const LINKS = [
   { to: '/admin/membres', title: 'Membres', text: 'Ajouter, nommer admin, ancien membre, mot de passe du groupe' },
-  { to: '/admin/regles', title: 'Règles', text: 'Durée des votes, majorité, veto' },
+  { to: '/admin/regles', title: 'Règles', text: 'Majorité, vetos, délai avant de reproposer' },
   { to: '/admin/concerts', title: 'Concerts et vidéos', text: 'Vidéos, interprétations, page publique' },
   { to: '/admin/corrections', title: 'Corrections', text: 'Changer le statut d’un morceau' },
 ]

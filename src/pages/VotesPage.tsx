@@ -1,60 +1,275 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
-import { STATUS_LABEL, type SongStatus } from '../lib/types'
-import { EmptyState, PageTitle, Spinner } from '../components/ui'
+import { STATUS_LABEL, VOTE_LABEL, yesNeeded, type SongStatus, type VoteChoice } from '../lib/types'
+import { Button, ButtonLink, EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
 
-interface Row { id: string; title: string; artist: string; status: SongStatus; vote_deadline: string | null; status_changed_at: string }
+interface SongRow {
+  id: string
+  title: string
+  artist: string
+  status: SongStatus
+  proposed_by: string | null
+  proposed_at: string
+  proposal_reason: string | null
+  status_changed_at: string
+  vote_rules: { majority_ratio?: number; result_members?: number; result_yes?: number } | null
+  reference_version_id: string | null
+}
+interface VoteRow { song_id: string; member_id: string; choice: VoteChoice }
+interface VetoRow { song_id: string; member_id: string; reason: string; created_at: string }
+interface Member { id: string; display_name: string; active: boolean }
+
+interface Data {
+  songs: SongRow[]
+  votes: VoteRow[]
+  vetoes: VetoRow[]
+  members: Map<string, Member>
+  links: Map<string, string>
+  vetoesLeft: number
+}
+
+const RESULT_DAYS = 30
 
 export default function VotesPage() {
+  const me = useMe()
+  const location = useLocation()
   const [tab, setTab] = useState<'cours' | 'resultats'>('cours')
-  const [rows, setRows] = useState<Row[] | null>(null)
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  useEffect(() => {
-    setRows(null)
-    const since = new Date(Date.now() - 30 * 86400000).toISOString()
-    const q = supabase.from('songs').select('id, title, artist, status, vote_deadline, status_changed_at')
-    ;(tab === 'cours'
-      ? q.eq('status', 'en_vote').order('vote_deadline')
-      : q.in('status', ['valide', 'refuse', 'veto']).gte('status_changed_at', since).order('status_changed_at', { ascending: false })
-    ).then(({ data }) => setRows((data as Row[]) ?? []))
+  const load = useCallback(async () => {
+    const since = new Date(Date.now() - RESULT_DAYS * 86400000).toISOString()
+    const cols = 'id, title, artist, status, proposed_by, proposed_at, proposal_reason, status_changed_at, vote_rules, reference_version_id'
+    const songsQ =
+      tab === 'cours'
+        ? supabase.from('songs').select(cols).eq('status', 'en_vote').order('proposed_at')
+        : supabase.from('songs').select(cols).in('status', ['valide', 'refuse', 'veto']).gte('status_changed_at', since).order('status_changed_at', { ascending: false })
+
+    const [songsRes, membersRes, leftRes] = await Promise.all([
+      songsQ,
+      supabase.from('profiles').select('id, display_name, active').order('display_name'),
+      supabase.rpc('my_vetoes_left'),
+    ])
+    const songs = (songsRes.data ?? []) as SongRow[]
+    const ids = songs.map((s) => s.id)
+    const versionIds = songs.map((s) => s.reference_version_id).filter((v): v is string => Boolean(v))
+    const [votesRes, vetoesRes, versionsRes] = await Promise.all([
+      ids.length ? supabase.from('votes').select('song_id, member_id, choice').in('song_id', ids) : Promise.resolve({ data: [] }),
+      ids.length ? supabase.from('vetoes').select('song_id, member_id, reason, created_at').in('song_id', ids) : Promise.resolve({ data: [] }),
+      versionIds.length ? supabase.from('song_versions').select('id, url').in('id', versionIds) : Promise.resolve({ data: [] }),
+    ])
+    if (songsRes.error) setError('Impossible de charger les votes. Réessaie dans un instant.')
+    setData({
+      songs,
+      votes: (votesRes.data ?? []) as VoteRow[],
+      vetoes: (vetoesRes.data ?? []) as VetoRow[],
+      members: new Map(((membersRes.data ?? []) as Member[]).map((m) => [m.id, m])),
+      links: new Map(((versionsRes.data ?? []) as { id: string; url: string | null }[]).filter((v) => v.url).map((v) => [v.id, v.url!])),
+      vetoesLeft: typeof leftRes.data === 'number' ? leftRes.data : 0,
+    })
   }, [tab])
 
-  const tabCls = (on: boolean) =>
-    `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  useEffect(() => {
+    setData(null)
+    load()
+  }, [load])
+
+  // Lien depuis l'accueil (#id du morceau) : faire défiler jusqu'à la carte.
+  useEffect(() => {
+    if (!data || !location.hash) return
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [data, location.hash])
+
+  const tabCls = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
 
   return (
     <div>
-      <PageTitle>Votes</PageTitle>
+      <PageTitle action={<ButtonLink to="/votes/proposer">Proposer</ButtonLink>}>Votes</PageTitle>
       <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-        <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => setTab('cours')}>En cours</button>
-        <button role="tab" aria-selected={tab === 'resultats'} className={tabCls(tab === 'resultats')} onClick={() => setTab('resultats')}>Résultats récents</button>
+        <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setTab('cours'); setNotice(null) }}>En cours</button>
+        <button role="tab" aria-selected={tab === 'resultats'} className={tabCls(tab === 'resultats')} onClick={() => { setTab('resultats'); setNotice(null) }}>Résultats récents</button>
       </div>
 
-      {rows === null ? (
+      {error && <div className="mb-3"><Notice kind="error">{error}</Notice></div>}
+      {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
+
+      {data === null ? (
         <Spinner />
-      ) : rows.length === 0 ? (
+      ) : data.songs.length === 0 ? (
         <EmptyState
-          title={tab === 'cours' ? 'Aucun vote en cours' : 'Aucun résultat ces 30 derniers jours'}
-          text="Proposer un morceau sera possible très bientôt (prochaine mise à jour du site)."
+          title={tab === 'cours' ? 'Aucun vote en cours' : `Aucun résultat ces ${RESULT_DAYS} derniers jours`}
+          text={tab === 'cours' ? 'Tu as un morceau en tête ? Propose-le au groupe.' : undefined}
+          action={tab === 'cours' ? <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink> : undefined}
         />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((s) => (
-            <li key={s.id} id={s.id} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2">
-              <span>
-                <span className="block font-semibold">{s.title}</span>
-                <span className="text-muted">{s.artist}</span>
-              </span>
-              <span className="shrink-0 text-right text-muted">
-                {tab === 'cours'
-                  ? s.vote_deadline && `jusqu’au ${formatDate(s.vote_deadline, { day: 'numeric', month: 'short' })}`
-                  : STATUS_LABEL[s.status]}
-              </span>
-            </li>
-          ))}
+        <ul className="flex flex-col gap-3">
+          {data.songs.map((s) =>
+            tab === 'cours' ? (
+              <OpenVoteCard key={s.id} song={s} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
+            ) : (
+              <ResultCard key={s.id} song={s} data={data} />
+            ),
+          )}
         </ul>
       )}
     </div>
+  )
+}
+
+function SongHeader({ song, data }: { song: SongRow; data: Data }) {
+  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
+  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
+  return (
+    <div>
+      <p className="font-display text-lg font-bold leading-tight">{song.title}</p>
+      {song.artist && <p className="text-muted">{song.artist}</p>}
+      <p className="mt-1 text-sm text-muted">
+        Proposé {proposer ? `par ${proposer} ` : ''}le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}
+      </p>
+      {song.proposal_reason && <p className="mt-2 whitespace-pre-line italic">« {song.proposal_reason} »</p>}
+      {link && (
+        <a href={link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
+          ▶ Écouter
+        </a>
+      )}
+    </div>
+  )
+}
+
+function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow; data: Data; meId: string; onChange: () => void; onNotice: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [vetoOpen, setVetoOpen] = useState(false)
+  const [reason, setReason] = useState('')
+
+  const active = [...data.members.values()].filter((m) => m.active)
+  const votes = data.votes.filter((v) => v.song_id === song.id && data.members.get(v.member_id)?.active)
+  const mine = votes.find((v) => v.member_id === meId)?.choice
+  const voted = new Set(votes.map((v) => v.member_id))
+  const waiting = active.filter((m) => !voted.has(m.id))
+  const ratio = song.vote_rules?.majority_ratio ?? 0.5
+  const needed = yesNeeded(ratio, active.length)
+
+  async function vote(choice: VoteChoice) {
+    setBusy(true)
+    setError(null)
+    const { data: status, error } = await supabase.rpc('cast_vote', { p_song: song.id, p_choice: choice })
+    setBusy(false)
+    if (error) return setError(error.message)
+    if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la réserve !`)
+    else if (status === 'refuse') onNotice(`Tout le monde a voté : « ${song.title} » n’a pas obtenu assez de oui.`)
+    onChange()
+  }
+
+  async function veto(e: FormEvent) {
+    e.preventDefault()
+    if (!confirm(`Poser un veto sur « ${song.title} » ?\n\nLe morceau sera bloqué tout de suite, quel que soit le vote.`)) return
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('veto_song', { p_song: song.id, p_reason: reason })
+    setBusy(false)
+    if (error) return setError(error.message)
+    onNotice(`Veto posé : « ${song.title} » est bloqué.`)
+    onChange()
+  }
+
+  const choiceCls = (c: VoteChoice) => {
+    const on = mine === c
+    const colors: Record<VoteChoice, string> = {
+      oui: on ? 'bg-green-600 text-white border-green-600' : 'hover:bg-green-50',
+      non: on ? 'bg-red-600 text-white border-red-600' : 'hover:bg-red-50',
+      sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-gray-100',
+    }
+    return `min-h-12 flex-1 rounded-xl border border-line px-2 font-semibold disabled:opacity-60 ${colors[c]}`
+  }
+
+  return (
+    <li id={song.id} className="scroll-mt-20 rounded-2xl border border-line bg-card p-4 shadow-sm">
+      <SongHeader song={song} data={data} />
+
+      <div className="mt-4">
+        <p className="mb-2 font-medium">{mine ? `Ton vote : ${VOTE_LABEL[mine]} (tu peux changer d’avis)` : 'Ton vote'}</p>
+        <div className="flex gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
+          {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
+            <button key={c} className={choiceCls(c)} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
+              {VOTE_LABEL[c]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p className="mt-3 text-muted">
+        {votes.length}/{active.length} ont voté · il faut au moins {needed} oui
+        {waiting.length > 0 && <> · on attend : {waiting.map((m) => m.display_name).join(', ')}</>}
+      </p>
+
+      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
+
+      <div className="mt-3 border-t border-line pt-3">
+        {vetoOpen ? (
+          <form onSubmit={veto} className="flex flex-col gap-3">
+            <label className="block">
+              <span className="mb-1 block font-medium">Pourquoi un veto ? (obligatoire)</span>
+              <textarea
+                required
+                minLength={3}
+                maxLength={2000}
+                rows={2}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base focus:border-accent"
+              />
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" variant="danger" disabled={busy}>Confirmer le veto</Button>
+              <Button type="button" variant="ghost" onClick={() => setVetoOpen(false)}>Annuler</Button>
+            </div>
+          </form>
+        ) : data.vetoesLeft > 0 ? (
+          <button onClick={() => setVetoOpen(true)} className="min-h-11 text-red-700 hover:underline">
+            Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''})
+          </button>
+        ) : (
+          <p className="text-sm text-muted">Tu n’as plus de veto disponible pour le moment.</p>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function ResultCard({ song, data }: { song: SongRow; data: Data }) {
+  const votes = data.votes.filter((v) => v.song_id === song.id)
+  const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
+  const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
+  const badge: Record<string, string> = {
+    valide: 'bg-green-50 text-green-900 border-green-200',
+    refuse: 'bg-gray-100 text-gray-800 border-gray-200',
+    veto: 'bg-red-50 text-red-800 border-red-200',
+  }
+
+  return (
+    <li id={song.id} className="scroll-mt-20 rounded-2xl border border-line bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <SongHeader song={song} data={data} />
+        <span className={`shrink-0 rounded-full border px-3 py-1 text-sm font-semibold ${badge[song.status] ?? ''}`}>
+          {STATUS_LABEL[song.status]}
+        </span>
+      </div>
+      <p className="mt-3">
+        <span className="font-semibold text-green-800">{count('oui')} oui</span> ·{' '}
+        <span className="font-semibold text-red-800">{count('non')} non</span> ·{' '}
+        <span className="text-muted">{count('sans_avis')} sans avis</span>
+        <span className="text-muted"> — {formatDate(song.status_changed_at, { day: 'numeric', month: 'long' })}</span>
+      </p>
+      {vetoes.map((v) => (
+        <p key={v.member_id + v.created_at} className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-red-900">
+          <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
+        </p>
+      ))}
+    </li>
   )
 }

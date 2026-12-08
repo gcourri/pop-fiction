@@ -44,3 +44,23 @@ export const PROGRESS_LABEL: Record<Progress, string> = {
   en_cours: 'En cours',
   pret: 'Prêt',
 }
+
+export type VoteChoice = 'oui' | 'non' | 'sans_avis'
+
+export const VOTE_LABEL: Record<VoteChoice, string> = {
+  oui: 'Oui',
+  non: 'Non',
+  sans_avis: 'Sans avis',
+}
+
+export interface Settings {
+  majority_ratio: number
+  vetoes_per_member: number
+  veto_period_days: number
+  repropose_delay_days: number
+}
+
+/** Nombre minimal de « oui » pour valider : strictement plus que majorité × membres actifs. */
+export function yesNeeded(ratio: number, members: number) {
+  return Math.floor(ratio * members + 1e-9) + 1
+}
