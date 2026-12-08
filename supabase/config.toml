@@ -9,5 +9,9 @@ enable_signup = false
 [auth.email]
 enable_signup = false
 
-[functions.invite-member]
-verify_jwt = true
+# Ces fonctions vérifient elles-mêmes qui appelle (compatible avec les nouvelles clés Supabase).
+[functions.member-login]
+verify_jwt = false
+
+[functions.create-member]
+verify_jwt = false

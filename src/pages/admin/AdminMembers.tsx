@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { siteUrl, supabase } from '../../lib/supabase'
+import { callFunction, supabase } from '../../lib/supabase'
 import { useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
 import type { Profile } from '../../lib/types'
@@ -29,7 +29,7 @@ export default function AdminMembers() {
   }
 
   function setActive(p: Profile, active: boolean) {
-    if (!active && !confirm(`Passer ${p.display_name} en ancien membre ?\n\nIl ou elle ne pourra plus se connecter. Son historique reste visible, et ses morceaux en cours lui sont retirés.`)) return
+    if (!active && !confirm(`Passer ${p.display_name} en ancien membre ?\n\nIl ou elle n’apparaîtra plus dans la liste de connexion. Son historique reste visible, et ses morceaux en cours lui sont retirés.`)) return
     run(() => supabase.rpc('set_member_active', { p_member: p.id, p_active: active }),
       active ? `${p.display_name} est de nouveau membre actif.` : `${p.display_name} est maintenant ancien membre.`)
   }
@@ -48,10 +48,10 @@ export default function AdminMembers() {
     <div className="flex flex-col gap-4">
       <div>
         <Link to="/admin" className="inline-flex min-h-11 items-center text-muted hover:underline">← Admin</Link>
-        <PageTitle action={!showInvite && <Button onClick={() => setShowInvite(true)}>Inviter</Button>}>Membres</PageTitle>
+        <PageTitle action={!showInvite && <Button onClick={() => setShowInvite(true)}>Ajouter</Button>}>Membres</PageTitle>
       </div>
 
-      {showInvite && <InviteForm onDone={(text) => { setShowInvite(false); if (text) { setMsg({ kind: 'ok', text }); load() } }} />}
+      {showInvite && <AddMemberForm onDone={(text) => { setShowInvite(false); if (text) { setMsg({ kind: 'ok', text }); load() } }} />}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
       <ul className="flex flex-col gap-2">
@@ -104,12 +104,13 @@ export default function AdminMembers() {
           )}
         </section>
       )}
+
+      <BandPasswordCard />
     </div>
   )
 }
 
-function InviteForm({ onDone }: { onDone: (msg?: string) => void }) {
-  const [email, setEmail] = useState('')
+function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
   const [name, setName] = useState('')
   const [instruments, setInstruments] = useState('')
   const [busy, setBusy] = useState(false)
@@ -119,36 +120,61 @@ function InviteForm({ onDone }: { onDone: (msg?: string) => void }) {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const { data, error } = await supabase.functions.invoke('invite-member', {
-      body: { email, display_name: name, instruments, redirect_to: siteUrl() },
-    })
+    const { error } = await callFunction<{ ok: boolean }>('create-member', { display_name: name, instruments })
     setBusy(false)
-    if (error) {
-      let text = 'L’invitation n’a pas pu être envoyée.'
-      try {
-        const body = await (error as { context?: Response }).context?.json()
-        if (body?.error) text = body.error
-      } catch {
-        /* réponse illisible */
-      }
-      return setError(text)
-    }
-    if (data?.ok) onDone(`Invitation envoyée à ${email}.`)
+    if (error) return setError(error)
+    onDone(`${name.trim()} est ajouté(e). Donne-lui le mot de passe du groupe pour se connecter.`)
   }
 
   return (
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Inviter un membre</h2>
-        <Field label="Email" type="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <h2 className="text-lg font-semibold">Ajouter un membre</h2>
         <Field label="Nom affiché" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         <Field label="Instrument(s) ou rôle" placeholder="chant, guitare" value={instruments} onChange={(e) => setInstruments(e.target.value)} />
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer l’invitation'}</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Ajout…' : 'Ajouter'}</Button>
           <Button type="button" variant="ghost" onClick={() => onDone()}>Annuler</Button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+function BandPasswordCard() {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    const { error } = await supabase.rpc('set_band_password', { p_password: password })
+    setBusy(false)
+    if (error) return setMsg({ kind: 'error', text: error.message })
+    setMsg({ kind: 'ok', text: 'Mot de passe changé. Pense à prévenir le groupe.' })
+    setPassword('')
+    setOpen(false)
+  }
+
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Mot de passe du groupe</h2>
+      <p className="text-muted">Le même pour tout le monde. Ceux qui sont déjà connectés le restent.</p>
+      {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
+      {open ? (
+        <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
+          <Field label="Nouveau mot de passe" type="text" autoComplete="off" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} hint="6 caractères minimum." />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy}>Enregistrer</Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+          </div>
+        </form>
+      ) : (
+        <Button variant="secondary" className="mt-3" onClick={() => { setOpen(true); setMsg(null) }}>Changer le mot de passe</Button>
+      )}
     </Card>
   )
 }

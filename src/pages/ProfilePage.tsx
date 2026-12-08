@@ -6,7 +6,7 @@ import { Avatar, Button, Card, Field, Notice, PageTitle } from '../components/ui
 
 export default function ProfilePage() {
   const me = useMe()
-  const { session, refreshProfile } = useAuth()
+  const { refreshProfile } = useAuth()
   const [name, setName] = useState(me.display_name)
   const [instruments, setInstruments] = useState(me.instruments)
   const [busy, setBusy] = useState(false)
@@ -84,7 +84,7 @@ export default function ProfilePage() {
       </Card>
 
       <p className="text-muted">
-        Connecté avec {session?.user.email} · membre depuis le {formatDate(me.joined_at)}
+        Membre depuis le {formatDate(me.joined_at)}
         {me.role === 'admin' && ' · admin'}
       </p>
     </div>

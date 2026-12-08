@@ -1,96 +1,118 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { siteUrl, supabase } from '../lib/supabase'
-import { Button, Field, Logo, Notice } from '../components/ui'
+import { callFunction, supabase } from '../lib/supabase'
+import { Avatar, Button, Field, Logo, Notice, Spinner } from '../components/ui'
 
-// Le code à 6 chiffres n'apparaît dans l'email que si le modèle Supabase contient {{ .Token }}
-// (modifiable seulement avec un SMTP personnalisé). Mettre VITE_EMAIL_CODE=1 une fois fait.
-const SHOW_CODE = import.meta.env.VITE_EMAIL_CODE === '1'
+interface Member {
+  id: string
+  display_name: string
+  instruments: string
+  avatar_url: string | null
+}
+
+type Step = 'loading' | 'setup' | 'password' | 'members'
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const [code, setCode] = useState('')
+  const [step, setStep] = useState<Step>('loading')
+  const [password, setPassword] = useState('')
+  const [members, setMembers] = useState<Member[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function sendLink(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: false, emailRedirectTo: siteUrl() },
+  useEffect(() => {
+    callFunction<{ setup_needed: boolean }>('member-login', { action: 'status' }).then(({ data, error }) => {
+      if (error) setError(error)
+      setStep(data?.setup_needed ? 'setup' : 'password')
     })
-    setBusy(false)
-    if (error) {
-      setError(
-        /not allowed|signups|not found/i.test(error.message)
-          ? 'Cette adresse n’est pas encore inscrite. Demande à un admin du groupe de t’inviter.'
-          : /rate|seconds/i.test(error.message)
-            ? 'Trop de demandes d’affilée. Attends une minute et réessaie.'
-            : 'Impossible d’envoyer le lien. Vérifie l’adresse et réessaie.',
-      )
-      return
-    }
-    setSent(true)
+  }, [])
+
+  async function signInWith(tokenHash: string) {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
+    if (error) setError('La connexion a échoué. Réessaie.')
   }
 
-  async function verifyCode(e: FormEvent) {
+  async function checkPassword(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
+    const { data, error } = await callFunction<{ members: Member[] }>('member-login', { action: 'members', password })
     setBusy(false)
-    if (error) setError('Code incorrect ou expiré. Demande un nouveau lien.')
+    if (error || !data) return setError(error ?? 'Erreur inconnue')
+    setMembers(data.members)
+    setStep('members')
+  }
+
+  async function pick(m: Member) {
+    setBusy(true)
+    setError(null)
+    const { data, error } = await callFunction<{ token_hash: string }>('member-login', {
+      action: 'login',
+      password,
+      member_id: m.id,
+    })
+    if (error || !data) {
+      setBusy(false)
+      return setError(error ?? 'Erreur inconnue')
+    }
+    await signInWith(data.token_hash)
+    setBusy(false)
   }
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
-      <Link to="/videos" className="mb-8 self-center"><Logo className="text-3xl" /></Link>
-      <h1 className="mb-2 text-center font-display text-2xl font-bold">Espace membres</h1>
+      <Link to="/videos" className="mb-8 self-center">
+        <Logo className="text-3xl" />
+      </Link>
 
-      {!sent ? (
-        <form onSubmit={sendLink} className="flex flex-col gap-4">
-          <p className="text-center text-muted">Pas de mot de passe : on t’envoie un lien de connexion par email.</p>
+      {step === 'loading' && <Spinner />}
+
+      {step === 'setup' && <SetupForm onToken={signInWith} />}
+
+      {step === 'password' && (
+        <form onSubmit={checkPassword} className="flex flex-col gap-4">
+          <h1 className="text-center font-display text-2xl font-bold">Espace membres</h1>
           <Field
-            label="Ton adresse email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
+            label="Mot de passe du groupe"
+            type="password"
+            autoComplete="current-password"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="prenom@exemple.fr"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
           {error && <Notice kind="error">{error}</Notice>}
-          <Button type="submit" disabled={busy || !email}>
-            {busy ? 'Envoi…' : 'Recevoir le lien de connexion'}
+          <Button type="submit" disabled={busy || !password}>
+            {busy ? 'Vérification…' : 'Entrer'}
           </Button>
+          <p className="text-center text-muted">Tu n’as pas le mot de passe ? Demande-le à un membre du groupe.</p>
         </form>
-      ) : (
+      )}
+
+      {step === 'members' && (
         <div className="flex flex-col gap-4">
-          <Notice kind="ok">
-            C’est envoyé ! Ouvre l’email reçu sur <strong>{email}</strong> et touche le lien.
-          </Notice>
-          {SHOW_CODE && <form onSubmit={verifyCode} className="flex flex-col gap-3">
-            <Field
-              label="Ou saisis le code reçu dans l’email"
-              hint="Pratique si tu utilises l’app installée sur l’écran d’accueil."
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={10}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            />
-            {error && <Notice kind="error">{error}</Notice>}
-            <Button type="submit" variant="secondary" disabled={busy || code.length < 6}>
-              {busy ? 'Vérification…' : 'Me connecter avec le code'}
-            </Button>
-          </form>}
-          <Button variant="ghost" onClick={() => { setSent(false); setCode(''); setError(null) }}>
-            Changer d’adresse ou renvoyer
-          </Button>
+          <h1 className="text-center font-display text-2xl font-bold">Qui es-tu ?</h1>
+          {members.length === 0 ? (
+            <Notice>Aucun membre pour l’instant.</Notice>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {members.map((m) => (
+                <li key={m.id}>
+                  <button
+                    onClick={() => pick(m)}
+                    disabled={busy}
+                    className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-line bg-card px-4 py-2 text-left hover:border-accent disabled:opacity-60"
+                  >
+                    <Avatar name={m.display_name} url={m.avatar_url} size={44} />
+                    <span>
+                      <span className="block text-lg font-semibold">{m.display_name}</span>
+                      {m.instruments && <span className="text-muted">{m.instruments}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && <Notice kind="error">{error}</Notice>}
+          <p className="text-center text-muted">Ton nom n’est pas dans la liste ? Demande à un admin de t’ajouter.</p>
         </div>
       )}
 
@@ -98,5 +120,72 @@ export default function LoginPage() {
         ← Voir les vidéos du groupe
       </Link>
     </div>
+  )
+}
+
+/** Tout premier passage : on crée le premier membre (admin) et le mot de passe du groupe. */
+function SetupForm({ onToken }: { onToken: (tokenHash: string) => Promise<void> }) {
+  const [name, setName] = useState('')
+  const [instruments, setInstruments] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (password !== confirm) return setError('Les deux mots de passe ne sont pas identiques.')
+    setBusy(true)
+    setError(null)
+    const { data, error } = await callFunction<{ token_hash: string }>('member-login', {
+      action: 'setup',
+      password,
+      display_name: name,
+      instruments,
+    })
+    if (error || !data) {
+      setBusy(false)
+      return setError(error ?? 'Erreur inconnue')
+    }
+    await onToken(data.token_hash)
+    setBusy(false)
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <h1 className="text-center font-display text-2xl font-bold">Bienvenue !</h1>
+      <p className="text-center text-muted">
+        Personne n’est encore inscrit. Tu seras le premier membre, et l’admin du site.
+      </p>
+      <Field label="Ton nom" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      <Field
+        label="Instrument(s) ou rôle"
+        placeholder="chant, guitare"
+        value={instruments}
+        onChange={(e) => setInstruments(e.target.value)}
+      />
+      <Field
+        label="Choisis le mot de passe du groupe"
+        hint="Le même pour tout le monde, 6 caractères minimum. Tu pourras le changer dans Admin → Membres."
+        type="password"
+        autoComplete="new-password"
+        required
+        minLength={6}
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <Field
+        label="Retape le mot de passe"
+        type="password"
+        autoComplete="new-password"
+        required
+        value={confirm}
+        onChange={(e) => setConfirm(e.target.value)}
+      />
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
+        {busy ? 'Création…' : 'Créer le groupe'}
+      </Button>
+    </form>
   )
 }

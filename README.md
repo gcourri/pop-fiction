@@ -3,7 +3,7 @@
 Le site du groupe : propositions et votes de morceaux, préparation des concerts, révision, archives, et une page publique avec les vidéos de concert.
 
 - **Front** : Vite + React + TypeScript + Tailwind, hébergé sur GitHub Pages.
-- **Back** : Supabase (base de données, connexion par lien magique, stockage, fonctions).
+- **Back** : Supabase (base de données, comptes des membres, stockage, fonctions).
 - Le cahier des charges (`CLAUDE.md`) est gardé hors du dépôt.
 
 ---
@@ -20,54 +20,30 @@ Compter environ 20 minutes. Rien à installer sur l'ordinateur, tout se fait dan
 
 ### 2. Créer la base de données
 
-1. **SQL Editor → New query** : coller tout le contenu de
-   [`supabase/migrations/20261208000001_schema.sql`](supabase/migrations/20261208000001_schema.sql), puis **Run**.
-2. *(Facultatif, seulement sur un projet de test)* : faire pareil avec [`supabase/seed.sql`](supabase/seed.sql)
-   pour avoir des données de démonstration (5 membres fictifs, 20 morceaux, concerts).
-   Ne pas le faire sur le vrai projet du groupe.
+Dans **SQL Editor**, exécuter dans l'ordre le contenu des fichiers de [`supabase/migrations/`](supabase/migrations/).
+(Ou en ligne de commande : `supabase link --project-ref <id>` puis `supabase db push`.)
 
-### 3. Régler la connexion
+*(Facultatif, seulement sur un projet de test)* : [`supabase/seed.sql`](supabase/seed.sql) ajoute des données
+de démonstration. Ne pas le faire sur le vrai projet du groupe.
 
-Dans **Authentication** :
+### 3. Régler l'authentification
 
-1. **Sign In / Providers → Email** : activé. Désactiver **Allow new users to sign up**
-   (seuls les membres invités peuvent entrer).
-2. **URL Configuration** :
-   - *Site URL* : `https://<ton-compte-github>.github.io/<nom-du-repo>/`
-   - *Redirect URLs* : ajouter la même adresse, plus `http://localhost:5173/` pour le développement.
-3. **Emails → Templates** : dans **Magic Link** *et* **Invite user**, ajouter cette ligne sous le lien
-   (elle permet de se connecter en tapant un code, pratique depuis l'app installée sur le téléphone) :
-   ```html
-   <p>Ou saisis ce code sur le site : <strong>{{ .Token }}</strong></p>
-   ```
-   Tu peux aussi traduire les textes en français.
-4. **Sessions** : laisser les valeurs par défaut (la session reste ouverte, pas besoin de se reconnecter chaque semaine).
+Dans **Authentication** : désactiver **Allow new users to sign up**. Aucun email n'est envoyé par le site.
 
-> Le service d'email intégré de Supabase est limité à quelques emails par heure. Si le groupe grossit,
-> brancher un SMTP (Brevo, Resend… offre gratuite) dans **Authentication → Emails → SMTP Settings**.
+### 4. Déployer les fonctions serveur
 
-### 4. Déployer la fonction d'invitation
-
-La fonction `invite-member` permet à un admin d'inviter un membre depuis le site.
-
-**Le plus simple** (sans rien installer) : **Edge Functions → Deploy a new function → Via Editor**,
-la nommer exactement `invite-member`, coller le contenu de
-[`supabase/functions/invite-member/index.ts`](supabase/functions/invite-member/index.ts), puis **Deploy**.
-Laisser « Verify JWT » activé.
-
-*Variante en ligne de commande* : `npx supabase functions deploy invite-member --project-ref <id-du-projet>`.
-
-### 5. Créer le premier admin
-
-1. **Authentication → Users → Add user → Send invitation**, avec ton adresse.
-2. Le **tout premier compte** créé devient automatiquement admin.
-3. Clique sur le lien reçu par email : tu es connecté. Les autres membres s'invitent ensuite depuis
-   le site : **avatar → Admin → Membres → Inviter**.
-
-Si besoin de nommer un admin à la main (SQL Editor) :
-```sql
-update profiles set role = 'admin' where id = (select id from auth.users where email = 'adresse@exemple.fr');
+```bash
+supabase login
+supabase functions deploy member-login create-member --project-ref <id-du-projet>
 ```
+
+### 5. Créer le groupe
+
+Ouvrir le site et cliquer sur **Espace membres**. Au tout premier passage, le site propose de créer
+le premier membre (qui devient admin) et de **choisir le mot de passe du groupe**.
+
+Ensuite, les membres s'ajoutent depuis **avatar → Admin → Membres → Ajouter** (juste un nom).
+Chacun se connecte avec le mot de passe du groupe, puis touche son nom.
 
 ### 6. Publier le site sur GitHub Pages
 
@@ -120,6 +96,8 @@ supabase/
 
 - La clé anon est publique par nature : **toutes les tables ont le RLS activé**.
 - Les visiteurs sans compte ne voient que les concerts passés marqués « visibles » et leurs vidéos.
-- Un **ancien membre** ne voit plus rien (son historique reste visible pour les autres).
+- Connexion : mot de passe du groupe (haché, 10 essais ratés max par quart d'heure), puis choix de son nom.
+  Chaque membre a son propre compte, donc ses votes et sa progression lui restent attribués.
+- Un **ancien membre** disparaît de la liste de connexion et ne voit plus rien (son historique reste visible pour les autres).
 - Le statut d'un morceau, les votes et les vetos ne peuvent pas être modifiés directement :
   ils passent par des fonctions SQL contrôlées côté serveur.

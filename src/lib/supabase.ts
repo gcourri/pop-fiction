@@ -21,3 +21,16 @@ export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'miss
 export function siteUrl() {
   return window.location.origin + import.meta.env.BASE_URL
 }
+
+/** Appelle une Edge Function et renvoie un message d'erreur lisible en français. */
+export async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<{ data?: T; error?: string }> {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (!error) return { data: data as T }
+  try {
+    const payload = await (error as { context?: Response }).context?.json()
+    if (payload?.error) return { error: String(payload.error) }
+  } catch {
+    /* réponse illisible */
+  }
+  return { error: 'Le serveur ne répond pas. Vérifie ta connexion et réessaie.' }
+}
