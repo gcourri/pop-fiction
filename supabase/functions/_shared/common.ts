@@ -59,3 +59,17 @@ export async function loginToken(admin: SupabaseClient, userId: string): Promise
   if (error) return null
   return data.properties?.hashed_token ?? null
 }
+
+/** Identifiant du membre connecté, d'après son jeton de session (clés de signature récentes ou anciennes). */
+export async function userIdFromJwt(admin: SupabaseClient, jwt: string): Promise<string | null> {
+  if (!jwt || jwt.split('.').length !== 3) return null
+  try {
+    const { data } = await admin.auth.getClaims(jwt)
+    const sub = data?.claims?.sub
+    if (typeof sub === 'string' && data?.claims?.role === 'authenticated') return sub
+  } catch {
+    /* on essaie autrement */
+  }
+  const { data } = await admin.auth.getUser(jwt)
+  return data?.user?.id ?? null
+}
