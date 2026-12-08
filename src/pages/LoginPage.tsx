@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom'
 import { siteUrl, supabase } from '../lib/supabase'
 import { Button, Field, Logo, Notice } from '../components/ui'
 
+// Le code à 6 chiffres n'apparaît dans l'email que si le modèle Supabase contient {{ .Token }}
+// (modifiable seulement avec un SMTP personnalisé). Mettre VITE_EMAIL_CODE=1 une fois fait.
+const SHOW_CODE = import.meta.env.VITE_EMAIL_CODE === '1'
+
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
@@ -69,7 +73,7 @@ export default function LoginPage() {
           <Notice kind="ok">
             C’est envoyé ! Ouvre l’email reçu sur <strong>{email}</strong> et touche le lien.
           </Notice>
-          <form onSubmit={verifyCode} className="flex flex-col gap-3">
+          {SHOW_CODE && <form onSubmit={verifyCode} className="flex flex-col gap-3">
             <Field
               label="Ou saisis le code reçu dans l’email"
               hint="Pratique si tu utilises l’app installée sur l’écran d’accueil."
@@ -83,7 +87,7 @@ export default function LoginPage() {
             <Button type="submit" variant="secondary" disabled={busy || code.length < 6}>
               {busy ? 'Vérification…' : 'Me connecter avec le code'}
             </Button>
-          </form>
+          </form>}
           <Button variant="ghost" onClick={() => { setSent(false); setCode(''); setError(null) }}>
             Changer d’adresse ou renvoyer
           </Button>
