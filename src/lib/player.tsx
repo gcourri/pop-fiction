@@ -29,6 +29,11 @@ interface PlayerState {
   rate: number
   loadingTrack: boolean
   error: string | null
+  /** Boucle sur un passage (A → B), en secondes. */
+  ab: { a: number | null; b: number | null }
+  setA: () => void
+  setB: () => void
+  clearAB: () => void
   /** Élément où le lecteur YouTube doit s'afficher (fourni par la barre de lecture). */
   ytHost: (el: HTMLDivElement | null) => void
   playQueue: (items: QueueItem[], start?: number) => void
@@ -89,6 +94,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [rate, setRateState] = useState(1)
   const [loadingTrack, setLoadingTrack] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [ab, setAb] = useState<{ a: number | null; b: number | null }>({ a: null, b: null })
 
   const audio = useRef<HTMLAudioElement | null>(null)
   const yt = useRef<YTPlayer | null>(null)
@@ -96,8 +102,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const ytMount = useRef<HTMLDivElement | null>(null)
   const ytPoll = useRef<number | null>(null)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
-  const live = useRef({ queue, index, loop, rate })
-  live.current = { queue, index, loop, rate }
+  const live = useRef({ queue, index, loop, rate, ab, time: 0 })
+  live.current = { ...live.current, queue, index, loop, rate, ab }
 
   const current = queue[index] ?? null
 
@@ -141,7 +147,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const a = audio.current
     if (!a) return
-    const onTime = () => setTime(a.currentTime)
+    const onTime = () => {
+      const { ab: l } = live.current
+      if (l.a != null && l.b != null && a.currentTime >= l.b) a.currentTime = l.a
+      live.current.time = a.currentTime
+      setTime(a.currentTime)
+    }
     const onMeta = () => setDuration(Number.isFinite(a.duration) ? a.duration : 0)
     const onPlay = () => setPlaying(true)
     const onPause = () => setPlaying(false)
@@ -171,6 +182,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setError(null)
     setTime(0)
     setDuration(0)
+    setAb({ a: null, b: null })
     setLoadingTrack(true)
     pauseAll()
     stopYtPoll()
@@ -221,12 +233,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           setLoadingTrack(false)
           ytPoll.current = window.setInterval(() => {
             try {
-              setTime(yt.current?.getCurrentTime() ?? 0)
+              const t = yt.current?.getCurrentTime() ?? 0
+              const { ab: l } = live.current
+              if (l.a != null && l.b != null && t >= l.b) yt.current?.seekTo(l.a, true)
+              live.current.time = t
+              setTime(t)
               setDuration(yt.current?.getDuration() ?? 0)
             } catch {
               /* pas prêt */
             }
-          }, 500)
+          }, 200)
         } catch {
           if (!cancelled) {
             setLoadingTrack(false)
@@ -328,6 +344,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setPlaying(false)
   }, [pauseAll])
 
+  // Boucle A-B : A = maintenant ; B = maintenant (doit être après A).
+  const setA = useCallback(() => {
+    const t = live.current.time
+    setAb((cur) => ({ a: t, b: cur.b != null && cur.b > t + 0.5 ? cur.b : null }))
+  }, [])
+  const setB = useCallback(() => {
+    const t = live.current.time
+    setAb((cur) => {
+      const a = cur.a ?? 0
+      if (t <= a + 0.5) return cur
+      return { a, b: t }
+    })
+    // Repartir tout de suite au début du passage.
+    const a = live.current.ab.a ?? 0
+    window.setTimeout(() => {
+      if (live.current.queue[live.current.index]?.source.kind === 'audio' && audio.current) audio.current.currentTime = a
+      else yt.current?.seekTo(a, true)
+    }, 0)
+  }, [])
+  const clearAB = useCallback(() => setAb({ a: null, b: null }), [])
+
   const ytHost = useCallback((el: HTMLDivElement | null) => {
     ytEl.current = el
   }, [])
@@ -345,6 +382,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         rate,
         loadingTrack,
         error,
+        ab,
+        setA,
+        setB,
+        clearAB,
         ytHost,
         playQueue,
         playAt: (i) => setIndex(i),

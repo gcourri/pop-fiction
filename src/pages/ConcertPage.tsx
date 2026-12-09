@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatDate, videoAt } from '../lib/format'
 import type { Concert } from '../lib/types'
-import { EmptyState, PageTitle, Spinner } from '../components/ui'
+import { ButtonLink, EmptyState, PageTitle, Spinner } from '../components/ui'
 import ConcertProgram, { type ProgramSong } from '../components/ConcertProgram'
 import PlayListButton from '../components/PlayListButton'
 
@@ -92,8 +92,9 @@ export default function ConcertPage() {
       </p>
 
       {program.length > 0 && (
-        <div className="mb-4">
+        <div className="mb-4 flex flex-wrap items-start gap-2">
           <PlayListButton songs={songsOf(program)} label="▶ Lire tout le programme" variant="primary" />
+          <ButtonLink to={`/scene/${concert.id}`} variant="secondary">🎤 Mode scène</ButtonLink>
         </div>
       )}
       {program.length === 0 ? (

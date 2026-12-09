@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from './supabase'
 import type { Profile } from './types'
 
+export type AdminState = 'not_admin' | 'no_pin' | 'locked' | 'unlocked' | 'unknown'
+
 interface AuthState {
   /** true tant que la session n'est pas connue (évite un flash de la page publique). */
   loading: boolean
@@ -10,7 +12,12 @@ interface AuthState {
   profile: Profile | null
   /** Le compte existe mais la personne est « ancien membre ». */
   inactive: boolean
+  /** Droits admin utilisables maintenant (rôle admin, et code saisi sur cet appareil s'il en a un). */
   isAdmin: boolean
+  /** Rôle admin, même si le code n'a pas encore été saisi sur cet appareil. */
+  isAdminRole: boolean
+  adminState: AdminState
+  refreshAdmin: () => Promise<void>
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
 }
@@ -22,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [profileFor, setProfileFor] = useState<string | null>(null)
+  const [adminState, setAdminState] = useState<AdminState>('unknown')
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) {
@@ -30,7 +38,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
-    setProfile((data as Profile | null) ?? null)
+    const p = (data as Profile | null) ?? null
+    if (p?.active && p.role === 'admin') {
+      const { data: st } = await supabase.rpc('my_admin_state')
+      // Avant la migration du code admin, la fonction n'existe pas : on garde l'ancien comportement.
+      setAdminState((typeof st === 'string' ? st : 'no_pin') as AdminState)
+    } else setAdminState('not_admin')
+    setProfile(p)
     setProfileFor(s.user.id)
   }, [])
 
@@ -63,7 +77,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     inactive: Boolean(session && profile && !profile.active),
-    isAdmin: Boolean(profile?.active && profile.role === 'admin'),
+    isAdminRole: Boolean(profile?.active && profile.role === 'admin'),
+    isAdmin: Boolean(profile?.active && profile.role === 'admin' && (adminState === 'no_pin' || adminState === 'unlocked')),
+    adminState,
+    refreshAdmin: async () => {
+      const { data: st } = await supabase.rpc('my_admin_state')
+      if (typeof st === 'string') setAdminState(st as AdminState)
+    },
     refreshProfile: () => loadProfile(session),
     signOut: async () => {
       await supabase.auth.signOut()

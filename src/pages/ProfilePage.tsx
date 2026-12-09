@@ -3,10 +3,12 @@ import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { Avatar, Button, Card, Field, Notice, PageTitle } from '../components/ui'
+import { AdminPinForm } from './admin/AdminLock'
+import { Link } from 'react-router-dom'
 
 export default function ProfilePage() {
   const me = useMe()
-  const { refreshProfile } = useAuth()
+  const { refreshProfile, adminState } = useAuth()
   const [name, setName] = useState(me.display_name)
   const [instruments, setInstruments] = useState(me.instruments)
   const [busy, setBusy] = useState(false)
@@ -82,6 +84,19 @@ export default function ProfilePage() {
           <Button type="submit" disabled={busy}>Enregistrer</Button>
         </form>
       </Card>
+
+      {adminState !== 'not_admin' && adminState !== 'unknown' && (
+        <Card>
+          <h2 className="mb-2 text-lg font-semibold">🔒 Code admin</h2>
+          {adminState === 'unlocked' ? (
+            <AdminPinForm first={false} />
+          ) : adminState === 'locked' ? (
+            <p className="text-muted">Pour changer ton code, <Link to="/admin" className="font-semibold text-accent">saisis d’abord ton code actuel</Link> sur cet appareil.</p>
+          ) : (
+            <AdminPinForm first />
+          )}
+        </Card>
+      )}
 
       <p className="text-muted">
         Membre depuis le {formatDate(me.joined_at)}

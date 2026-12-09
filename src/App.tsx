@@ -10,6 +10,7 @@ import HomePage from './pages/HomePage'
 import VotesPage from './pages/VotesPage'
 import ProposePage from './pages/ProposePage'
 import SongPage from './pages/SongPage'
+import ScenePage from './pages/ScenePage'
 import ConcertPage from './pages/ConcertPage'
 import LibraryPage from './pages/LibraryPage'
 import ProfilePage from './pages/ProfilePage'
@@ -20,6 +21,7 @@ import AdminMembers from './pages/admin/AdminMembers'
 import AdminRules from './pages/admin/AdminRules'
 import AdminCorrections from './pages/admin/AdminCorrections'
 import AdminConcerts from './pages/admin/AdminConcerts'
+import { AdminPinSetup, AdminUnlock } from './pages/admin/AdminLock'
 
 function Members({ children }: { children: ReactNode }) {
   const { session, profile, inactive } = useAuth()
@@ -29,8 +31,11 @@ function Members({ children }: { children: ReactNode }) {
 }
 
 function AdminOnly({ children }: { children: ReactNode }) {
-  const { isAdmin } = useAuth()
-  return isAdmin ? <>{children}</> : <Navigate to="/" replace />
+  const { isAdminRole, adminState } = useAuth()
+  if (!isAdminRole) return <Navigate to="/" replace />
+  if (adminState === 'locked') return <AdminUnlock />
+  if (adminState === 'no_pin') return <AdminPinSetup />
+  return <>{children}</>
 }
 
 export default function App() {
@@ -47,6 +52,8 @@ export default function App() {
         <Route path="/connexion" element={session ? <Navigate to="/" replace /> : <LoginPage />} />
 
         {!session && <Route path="/" element={<PublicPage />} />}
+
+        <Route path="/scene/:id" element={<Members><ScenePage /></Members>} />
 
         <Route
           element={

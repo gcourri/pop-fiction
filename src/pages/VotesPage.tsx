@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useMe } from '../lib/auth'
+import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { STATUS_LABEL, VOTE_LABEL, yesNeeded, type SongStatus, type VoteChoice } from '../lib/types'
 import { Button, ButtonLink, EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
@@ -146,6 +146,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
   const [vetoOpen, setVetoOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [why, setWhy] = useState<string | null>(null)
+  const { isAdmin } = useAuth()
 
   const active = [...data.members.values()].filter((m) => m.active)
   const votes = data.votes.filter((v) => v.song_id === song.id && data.members.get(v.member_id)?.active)
@@ -165,6 +166,24 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
     setWhy(null)
     if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la réserve !`)
     else if (status === 'refuse') onNotice(`Tout le monde a voté : « ${song.title} » n’a pas obtenu assez de oui.`)
+    onChange()
+  }
+
+  async function force(to: 'valide' | 'refuse') {
+    const yes = votes.filter((v) => v.choice === 'oui').length
+    const no = votes.filter((v) => v.choice === 'non').length
+    const what = to === 'valide' ? 'Valider' : 'Refuser'
+    if (!confirm(`${what} « ${song.title} » sans attendre la fin du vote ?\n\nPour l’instant : ${yes} oui, ${no} non, ${votes.length}/${active.length} ont voté.`)) return
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('admin_set_song_status', {
+      p_song: song.id,
+      p_status: to,
+      p_note: `${to === 'valide' ? 'Validé' : 'Refusé'} par un admin avant la fin du vote (${yes} oui, ${no} non, ${votes.length}/${active.length} votes)`,
+    })
+    setBusy(false)
+    if (error) return setError(error.message)
+    onNotice(to === 'valide' ? `« ${song.title} » est validé et rejoint la réserve.` : `« ${song.title} » est refusé.`)
     onChange()
   }
 
@@ -248,6 +267,14 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
       </p>
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
+
+      {isAdmin && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2">
+          <span className="text-sm font-semibold text-muted">Admin :</span>
+          <Button variant="secondary" disabled={busy} onClick={() => force('valide')}>Valider maintenant</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => force('refuse')}>Refuser</Button>
+        </div>
+      )}
 
       <div className="mt-3 border-t border-line pt-3">
         {vetoOpen ? (

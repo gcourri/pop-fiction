@@ -54,7 +54,7 @@ export default function PlayerBar() {
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
               <span className="block truncate font-semibold">{c.title}</span>
               <span className="block truncate text-sm text-muted">
-                {p.error ?? (p.loadingTrack ? 'Chargement…' : `${c.source.kind === 'audio' ? '🎧 audio' : '▶️ YouTube'}${p.queue.length > 1 ? ` · ${p.index + 1}/${p.queue.length}` : ''}${p.loop === 'one' ? ' · en boucle' : p.loop === 'all' ? ' · liste en boucle' : ''}`)}
+                {p.error ?? (p.loadingTrack ? 'Chargement…' : `${c.source.kind === 'audio' ? '🎧 audio' : '▶️ YouTube'}${p.queue.length > 1 ? ` · ${p.index + 1}/${p.queue.length}` : ''}${p.ab.b != null ? ' · passage en boucle' : p.loop === 'one' ? ' · en boucle' : p.loop === 'all' ? ' · liste en boucle' : ''}`)}
               </span>
             </button>
             <button
@@ -118,6 +118,20 @@ export default function PlayerBar() {
                 </select>
               </label>
             </div>
+
+            <section className="rounded-xl border border-line px-3 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">Boucle sur un passage</p>
+                <p className="text-sm text-muted">
+                  {p.ab.a == null ? 'Touche A au début du passage' : p.ab.b == null ? `A = ${formatDuration(Math.floor(p.ab.a))} · touche B à la fin` : `${formatDuration(Math.floor(p.ab.a))} → ${formatDuration(Math.floor(p.ab.b))} en boucle`}
+                </p>
+              </div>
+              <div className="mt-2 flex gap-2">
+                <button onClick={p.setA} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.a != null ? 'border-accent bg-accent-soft text-accent-dark' : 'border-line'}`} aria-label="Début du passage (A) : maintenant">A</button>
+                <button onClick={p.setB} disabled={p.ab.a == null} className={`min-h-11 flex-1 rounded-xl border font-bold disabled:opacity-40 ${p.ab.b != null ? 'border-accent bg-accent-soft text-accent-dark' : 'border-line'}`} aria-label="Fin du passage (B) : maintenant">B</button>
+                <button onClick={p.clearAB} disabled={p.ab.a == null} className="min-h-11 rounded-xl border border-line px-4 disabled:opacity-40">Effacer</button>
+              </div>
+            </section>
 
             {p.queue.length > 1 && (
               <section>

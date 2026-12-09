@@ -29,7 +29,7 @@ function Icon({ d }: { d: string }) {
 
 function ProfileMenu() {
   const me = useMe()
-  const { isAdmin, signOut } = useAuth()
+  const { isAdminRole, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const location = useLocation()
@@ -65,7 +65,7 @@ function ProfileMenu() {
         <div role="menu" className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
           <p className="truncate px-4 py-2 text-sm text-muted">{me.display_name}</p>
           <Link role="menuitem" to="/profil" className={item}>Mon profil</Link>
-          {isAdmin && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
+          {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
           <Link role="menuitem" to="/videos" className={item}>Page publique</Link>
           <button role="menuitem" onClick={signOut} className={`${item} text-red-700`}>Déconnexion</button>
         </div>
