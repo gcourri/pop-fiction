@@ -62,7 +62,7 @@ export default function SongPage() {
 
       <Players songId={song.id} meId={me.id} editable={song.status === 'au_travail'} />
       <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />
-      <Versions songId={song.id} referenceId={song.reference_version_id} names={names} onReferenceChange={(rid) => setSong({ ...song, reference_version_id: rid })} />
+      <Versions song={song} songId={song.id} referenceId={song.reference_version_id} names={names} onReferenceChange={(rid) => setSong({ ...song, reference_version_id: rid })} />
       <Played songId={song.id} />
       <Comments songId={song.id} names={names} />
     </div>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
 import { Avatar, Logo } from './ui'
+import PlayerBar from './PlayerBar'
+import { PlayerProvider, usePlayer } from '../lib/player'
 
 const icons = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -74,6 +76,15 @@ function ProfileMenu() {
 
 export default function Layout() {
   return (
+    <PlayerProvider>
+      <Shell />
+    </PlayerProvider>
+  )
+}
+
+function Shell() {
+  const { current } = usePlayer()
+  return (
     <div className="min-h-dvh md:flex">
       {/* Barre latérale (bureau) */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-card px-3 py-5 md:flex">
@@ -101,10 +112,12 @@ export default function Layout() {
           <ProfileMenu />
         </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-28 md:pb-10">
+        <main className={`mx-auto w-full max-w-3xl flex-1 px-4 pt-5 ${current ? 'pb-48 md:pb-28' : 'pb-28 md:pb-10'}`}>
           <Outlet />
         </main>
       </div>
+
+      <PlayerBar />
 
       {/* Barre du bas (téléphone) */}
       <nav

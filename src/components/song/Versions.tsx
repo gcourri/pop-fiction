@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
-import { removeAudio, signedAudioUrls, uploadAudio } from '../../lib/audio'
+import { removeAudio, uploadAudio } from '../../lib/audio'
+import { usePlayer, versionSource } from '../../lib/player'
 import { KIND_LABEL, type SongVersion, type VersionKind } from '../../lib/types'
 import { Button, Card, Field, Notice, Spinner } from '../ui'
 
@@ -13,7 +14,9 @@ export default function Versions({
   referenceId,
   names,
   onReferenceChange,
+  song,
 }: {
+  song: { title: string; artist: string }
   songId: string
   referenceId: string | null
   names: Map<string, string>
@@ -22,14 +25,13 @@ export default function Versions({
   const me = useMe()
   const { isAdmin } = useAuth()
   const [versions, setVersions] = useState<SongVersion[] | null>(null)
-  const [urls, setUrls] = useState<Map<string, string>>(new Map())
+  const player = usePlayer()
   const [adding, setAdding] = useState<'audio' | 'lien' | null>(null)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('song_versions').select('*').eq('song_id', songId).order('created_at', { ascending: false })
     const list = (data ?? []) as SongVersion[]
-    setUrls(await signedAudioUrls(list.map((v) => v.audio_path).filter((p): p is string => Boolean(p))))
     setVersions(list)
   }, [songId])
   useEffect(() => {
@@ -93,7 +95,8 @@ export default function Versions({
         <ul className="flex flex-col gap-2">
           {sorted.map((v) => {
             const canEdit = v.added_by === me.id || isAdmin
-            const src = v.audio_path ? urls.get(v.audio_path) : undefined
+            const source = versionSource(v)
+            const isCurrent = player.current?.key === `${songId}:${v.id}`
             return (
               <li key={v.id} className={`rounded-xl border bg-card px-4 py-3 ${v.id === referenceId ? 'border-accent' : 'border-line'}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -109,12 +112,19 @@ export default function Versions({
                     .join(' · ')}
                 </p>
                 {v.comment && <p className="mt-1 whitespace-pre-line">{v.comment}</p>}
-                {v.audio_path &&
-                  (src ? (
-                    <audio controls preload="none" src={src} className="mt-2 w-full" />
-                  ) : (
-                    <p className="mt-2 text-sm text-red-700">Fichier introuvable.</p>
-                  ))}
+                {source && (
+                  <Button
+                    variant={isCurrent ? 'primary' : 'secondary'}
+                    className="mt-2"
+                    onClick={() =>
+                      isCurrent
+                        ? player.toggle()
+                        : player.playQueue([{ key: `${songId}:${v.id}`, songId, title: song.title, artist: song.artist, label: v.label || KIND_LABEL[v.kind], source }])
+                    }
+                  >
+                    {isCurrent && player.playing ? '❚❚ Pause' : '▶ Écouter'}
+                  </Button>
+                )}
                 {v.url && (
                   <a href={v.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
                     ▶ Ouvrir le lien

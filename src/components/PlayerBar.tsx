@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { formatDuration } from '../lib/format'
+import { RATES, usePlayer, type LoopMode } from '../lib/player'
+
+const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
+const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
+
+function I({ d, className = 'h-6 w-6' }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
+      <path d={d} />
+    </svg>
+  )
+}
+const PLAY = 'M8 5v14l11-7z'
+const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
+const NEXT = 'M6 18l8.5-6L6 6v12zm10-12v12h2V6h-2z'
+const PREV = 'M6 6h2v12H6zm3.5 6 8.5 6V6z'
+const LOOP = 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z'
+
+export default function PlayerBar() {
+  const p = usePlayer()
+  const [open, setOpen] = useState(false)
+  if (!p.current) return null
+  const c = p.current
+  const isYT = c.source.kind === 'youtube'
+  const btn = 'flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-accent-soft disabled:opacity-40'
+
+  return (
+    <div
+      className={`fixed inset-x-0 z-30 border-t border-line bg-card shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:left-60 ${
+        open ? 'top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0'
+      }`}
+      role="region"
+      aria-label="Lecteur"
+    >
+      <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-24 md:pb-6' : 'px-3 py-2'}`}>
+        {open && (
+          <div className="mb-3 flex items-center justify-between">
+            <button onClick={() => setOpen(false)} className="min-h-11 px-2 font-semibold text-muted" aria-label="Réduire le lecteur">⌄ Réduire</button>
+            <button onClick={() => { setOpen(false); p.stop() }} className="min-h-11 px-2 text-red-700 hover:underline">Arrêter</button>
+          </div>
+        )}
+
+        {/* Le lecteur YouTube reste dans la page (règles YouTube : vidéo visible). */}
+        <div
+          ref={p.ytHost}
+          className={isYT ? (open ? 'mb-3 aspect-video w-full overflow-hidden rounded-xl bg-black' : 'mb-2 ml-auto aspect-video w-[200px] overflow-hidden rounded-lg bg-black') : 'hidden'}
+        />
+
+        {!open ? (
+          <div className="flex items-center gap-2">
+            <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
+              <span className="block truncate font-semibold">{c.title}</span>
+              <span className="block truncate text-sm text-muted">
+                {p.error ?? (p.loadingTrack ? 'Chargement…' : `${c.artist}${p.queue.length > 1 ? ` · ${p.index + 1}/${p.queue.length}` : ''}`)}
+              </span>
+            </button>
+            {p.loop === 'one' && <span className="text-sm font-semibold text-accent" title={LOOP_LABEL.one}>1×∞</span>}
+            <button className={btn} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}><I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" /></button>
+            <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} /></button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div>
+              <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
+              <p className="text-muted">{[c.artist, c.label].filter(Boolean).join(' · ')}</p>
+              {p.error && <p className="mt-1 text-red-700">{p.error}</p>}
+            </div>
+
+            <div>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(p.duration, 1)}
+                step={0.5}
+                value={Math.min(p.time, p.duration || 0)}
+                onChange={(e) => p.seek(Number(e.target.value))}
+                aria-label="Position dans le morceau"
+                className="w-full accent-accent"
+              />
+              <div className="flex justify-between text-sm text-muted">
+                <span>{formatDuration(Math.floor(p.time))}</span>
+                <span>{p.duration ? formatDuration(Math.floor(p.duration)) : '--:--'}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-4">
+              <button className={btn} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-8 w-8" /></button>
+              <button className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+                <I d={p.playing ? PAUSE : PLAY} className="h-9 w-9" />
+              </button>
+              <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-8 w-8" /></button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
+                aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
+                className={`flex min-h-11 items-center gap-2 rounded-full border px-4 font-semibold ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent bg-accent-soft text-accent-dark'}`}
+              >
+                <I d={LOOP} className="h-5 w-5" />
+                {p.loop === 'off' ? 'Boucle' : p.loop === 'all' ? 'Boucle : liste' : 'Boucle : ce morceau'}
+              </button>
+              <label className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4">
+                <span className="font-semibold text-muted">Vitesse</span>
+                <select value={p.rate} onChange={(e) => p.setRate(Number(e.target.value))} className="min-h-9 bg-transparent font-semibold">
+                  {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
+                </select>
+              </label>
+            </div>
+
+            {p.queue.length > 1 && (
+              <section>
+                <h2 className="mb-1 font-semibold">Liste de lecture · {p.queue.length} morceaux</h2>
+                <ol className="flex flex-col">
+                  {p.queue.map((q, i) => (
+                    <li key={q.key}>
+                      <button
+                        onClick={() => p.playAt(i)}
+                        className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-accent-soft ${i === p.index ? 'bg-accent-soft font-semibold text-accent-dark' : ''}`}
+                        aria-current={i === p.index}
+                      >
+                        <span className="w-6 shrink-0 text-center text-muted">{i === p.index && p.playing ? '♪' : i + 1}</span>
+                        <span className="min-w-0 flex-1 truncate">{q.title}</span>
+                        <span className="shrink-0 text-sm text-muted">{q.source.kind === 'youtube' ? 'YouTube' : 'audio'}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

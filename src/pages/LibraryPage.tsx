@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { STATUS_LABEL, type SongStatus } from '../lib/types'
 import { EmptyState, PageTitle, Spinner } from '../components/ui'
+import PlayListButton from '../components/PlayListButton'
 
 type Tab = 'reserve' | 'archives' | 'tout'
 interface Row { id: string; title: string; artist: string; status: SongStatus }
@@ -51,6 +52,8 @@ export default function LibraryPage() {
           text={needle ? undefined : 'Les morceaux validés par le groupe arriveront ici.'}
         />
       ) : (
+        <>
+        <div className="mb-3"><PlayListButton songs={shown} label={`▶ Tout lire (${shown.length})`} /></div>
         <ul className="flex flex-col gap-2">
           {shown.map((s) => (
             <li key={s.id}>
@@ -64,6 +67,7 @@ export default function LibraryPage() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   )

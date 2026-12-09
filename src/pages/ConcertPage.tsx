@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { formatDate, videoAt } from '../lib/format'
 import type { Concert, Progress } from '../lib/types'
 import { Avatar, EmptyState, PageTitle, Spinner } from '../components/ui'
+import PlayListButton from '../components/PlayListButton'
 
 interface ProgramRow {
   position: number
@@ -90,6 +91,11 @@ export default function ConcertPage() {
           .join(' · ')}
       </p>
 
+      {program.length > 0 && (
+        <div className="mb-4">
+          <PlayListButton songs={program.map((r) => r.songs)} label="▶ Lire le programme" variant="primary" />
+        </div>
+      )}
       {program.length === 0 ? (
         <EmptyState title="Le programme est vide" text="Les morceaux choisis dans la réserve apparaîtront ici." />
       ) : (

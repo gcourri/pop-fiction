@@ -36,12 +36,3 @@ export async function uploadAudio(songId: string, file: File): Promise<{ path?: 
 export async function removeAudio(paths: string[]) {
   if (paths.length) await supabase.storage.from('audio').remove(paths)
 }
-
-/** Liens d'écoute temporaires (1 h) pour les fichiers privés. */
-export async function signedAudioUrls(paths: string[]): Promise<Map<string, string>> {
-  if (!paths.length) return new Map()
-  const { data } = await supabase.storage.from('audio').createSignedUrls(paths, 3600)
-  const map = new Map<string, string>()
-  for (const d of data ?? []) if (d.path && d.signedUrl) map.set(d.path, d.signedUrl)
-  return map
-}
