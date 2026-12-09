@@ -106,12 +106,12 @@ export default function Versions({ song, onReferenceChange }: { song: Song; onRe
       <section>
         <div className="mb-1 flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Écouter</h2>
-          {!adding && <Button variant="ghost" onClick={() => setAdding(true)}>+ Ajouter</Button>}
+          {!adding && <Button variant={listen.length ? 'ghost' : 'secondary'} onClick={() => setAdding(true)}>+ Ajouter</Button>}
         </div>
         {adding && <AddVersion songId={song.id} meId={me.id} onDone={(added) => { setAdding(false); if (added) load() }} />}
         {error && <div className="mb-2"><Notice kind="error">{error}</Notice></div>}
-        {listen.length === 0 && videos.length === 0 && !adding ? (
-          <p className="text-muted">Rien à écouter pour l’instant.</p>
+        {listen.length === 0 && !adding ? (
+          <p className="text-muted">Pas encore d’audio. Touche « + Ajouter » pour déposer un fichier ou coller un lien.</p>
         ) : listen.length === 0 ? null : (
           <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
             {listen.map((v) => {

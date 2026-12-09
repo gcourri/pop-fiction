@@ -54,7 +54,16 @@ export default function SongList({ songs }: { songs: ListSong[] }) {
                 </svg>
               </button>
             ) : (
-              <span className="h-11 w-11 shrink-0" aria-hidden />
+              <Link
+                to={`/morceau/${s.id}`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted opacity-35 hover:bg-accent-soft"
+                aria-label={`${s.title} : pas encore d’audio. Ouvrir la fiche pour en ajouter un.`}
+                title="Pas encore d’audio : ajoute-le sur la fiche du morceau"
+              >
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
+                  <path d={PLAY} />
+                </svg>
+              </Link>
             )}
             <Link to={`/morceau/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center py-1 hover:underline">
               <span className="min-w-0">
