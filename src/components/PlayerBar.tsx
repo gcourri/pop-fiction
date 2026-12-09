@@ -54,10 +54,18 @@ export default function PlayerBar() {
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
               <span className="block truncate font-semibold">{c.title}</span>
               <span className="block truncate text-sm text-muted">
-                {p.error ?? (p.loadingTrack ? 'Chargement…' : `${c.artist}${p.queue.length > 1 ? ` · ${p.index + 1}/${p.queue.length}` : ''}`)}
+                {p.error ?? (p.loadingTrack ? 'Chargement…' : `${c.source.kind === 'audio' ? '🎧 audio' : '▶️ YouTube'}${p.queue.length > 1 ? ` · ${p.index + 1}/${p.queue.length}` : ''}${p.loop === 'one' ? ' · en boucle' : p.loop === 'all' ? ' · liste en boucle' : ''}`)}
               </span>
             </button>
-            {p.loop === 'one' && <span className="text-sm font-semibold text-accent" title={LOOP_LABEL.one}>1×∞</span>}
+            <button
+              className={`${btn} ${p.loop === 'off' ? 'text-muted' : 'bg-accent-soft text-accent-dark'} relative`}
+              onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
+              aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
+              title={LOOP_LABEL[p.loop]}
+            >
+              <I d={LOOP} className="h-5 w-5" />
+              {p.loop === 'one' && <span className="absolute right-1 bottom-1 text-[10px] font-bold">1</span>}
+            </button>
             <button className={btn} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}><I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" /></button>
             <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} /></button>
           </div>
@@ -65,7 +73,7 @@ export default function PlayerBar() {
           <div className="flex flex-col gap-4">
             <div>
               <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
-              <p className="text-muted">{[c.artist, c.label].filter(Boolean).join(' · ')}</p>
+              <p className="text-muted">{[c.artist, c.source.kind === 'audio' ? '🎧 audio' : '▶️ YouTube', c.label].filter(Boolean).join(' · ')}</p>
               {p.error && <p className="mt-1 text-red-700">{p.error}</p>}
             </div>
 

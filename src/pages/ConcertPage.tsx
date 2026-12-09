@@ -2,28 +2,28 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatDate, videoAt } from '../lib/format'
-import type { Concert, Progress } from '../lib/types'
-import { Avatar, EmptyState, PageTitle, Spinner } from '../components/ui'
+import type { Concert } from '../lib/types'
+import { EmptyState, PageTitle, Spinner } from '../components/ui'
+import ConcertProgram, { type ProgramSong } from '../components/ConcertProgram'
 import PlayListButton from '../components/PlayListButton'
 
 interface ProgramRow {
   position: number
-  songs: {
-    id: string
-    title: string
-    artist: string
-    duration_sec: number | null
-    song_members: { progress: Progress; profiles: { display_name: string; avatar_url: string | null } }[]
-  }
+  songs: ProgramSong
 }
-
-const RING: Record<Progress, string> = { a_apprendre: 'ring-gray-300', en_cours: 'ring-amber-500', pret: 'ring-green-600' }
 
 function totalDuration(rows: ProgramRow[]) {
   const sec = rows.reduce((t, r) => t + (r.songs.duration_sec ?? 0), 0)
   if (!sec) return null
   const m = Math.round(sec / 60)
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`
+}
+
+const cache = new WeakMap<ProgramRow[], ProgramSong[]>()
+/** Liste stable des morceaux (évite de recalculer la file de lecture à chaque rendu). */
+function songsOf(program: ProgramRow[]) {
+  if (!cache.has(program)) cache.set(program, program.map((r) => r.songs))
+  return cache.get(program)!
 }
 
 export default function ConcertPage() {
@@ -49,7 +49,7 @@ export default function ConcertPage() {
     setProgram(null)
     supabase
       .from('concert_songs')
-      .select('position, songs(id, title, artist, duration_sec, song_members(progress, profiles(display_name, avatar_url)))')
+      .select('position, songs(id, title, artist, duration_sec, song_members(member_id, progress, profiles(display_name, active)))')
       .eq('concert_id', selected)
       .order('position')
       .then(({ data }) => setProgram((data ?? []) as unknown as ProgramRow[]))
@@ -93,30 +93,13 @@ export default function ConcertPage() {
 
       {program.length > 0 && (
         <div className="mb-4">
-          <PlayListButton songs={program.map((r) => r.songs)} label="▶ Lire le programme" variant="primary" />
+          <PlayListButton songs={songsOf(program)} label="▶ Lire tout le programme" variant="primary" />
         </div>
       )}
       {program.length === 0 ? (
         <EmptyState title="Le programme est vide" text="Les morceaux choisis dans la réserve apparaîtront ici." />
       ) : (
-        <ol className="flex flex-col gap-2">
-          {program.map((r, i) => (
-            <li key={r.songs.id} className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3">
-              <span className="w-6 shrink-0 text-center font-semibold text-muted">{i + 1}</span>
-              <Link to={`/morceau/${r.songs.id}`} className="min-w-0 flex-1 hover:underline">
-                <span className="block truncate font-semibold">{r.songs.title}</span>
-                <span className="text-muted">{r.songs.artist}</span>
-              </Link>
-              <span className="flex shrink-0 -space-x-1">
-                {r.songs.song_members.map((m, k) => (
-                  <span key={k} className={`rounded-full ring-2 ${RING[m.progress]}`} title={m.profiles.display_name}>
-                    <Avatar name={m.profiles.display_name} url={m.profiles.avatar_url} size={28} />
-                  </span>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <ConcertProgram songs={songsOf(program)} />
       )}
       <div className="mt-8"><PastConcerts /></div>
     </div>
