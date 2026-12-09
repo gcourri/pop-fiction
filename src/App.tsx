@@ -17,7 +17,6 @@ import NotConfiguredPage from './pages/NotConfiguredPage'
 import AdminHome from './pages/admin/AdminHome'
 import AdminMembers from './pages/admin/AdminMembers'
 import AdminRules from './pages/admin/AdminRules'
-import AdminCorrections from './pages/admin/AdminCorrections'
 import AdminConcerts from './pages/admin/AdminConcerts'
 import { AdminPinSetup, AdminUnlock } from './pages/admin/AdminLock'
 
@@ -69,7 +68,6 @@ export default function App() {
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
           <Route path="/admin/regles" element={<AdminOnly><AdminRules /></AdminOnly>} />
           <Route path="/admin/concerts" element={<AdminOnly><AdminConcerts /></AdminOnly>} />
-          <Route path="/admin/corrections" element={<AdminOnly><AdminCorrections /></AdminOnly>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

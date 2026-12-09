@@ -164,7 +164,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
     setBusy(false)
     if (error) return setError(error.message)
     setWhy(null)
-    if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la réserve !`)
+    if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la bibliothèque !`)
     else if (status === 'refuse') onNotice(`Tout le monde a voté : « ${song.title} » n’a pas obtenu assez de oui.`)
     onChange()
   }
@@ -183,7 +183,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
     })
     setBusy(false)
     if (error) return setError(error.message)
-    onNotice(to === 'valide' ? `« ${song.title} » est validé et rejoint la réserve.` : `« ${song.title} » est refusé.`)
+    onNotice(to === 'valide' ? `« ${song.title} » est validé et rejoint la bibliothèque.` : `« ${song.title} » est refusé.`)
     onChange()
   }
 

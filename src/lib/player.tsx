@@ -1,10 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import { youtubeId } from './format'
-import { loadYouTube, YT_STATE, type YTPlayer } from './youtube'
 import type { SongVersion } from './types'
 
-export type Source = { kind: 'audio'; path: string } | { kind: 'youtube'; videoId: string }
+/** Fichier déposé sur le site (path) ou lien direct vers un fichier audio (url). */
+export type Source = { path: string; url?: undefined } | { url: string; path?: undefined }
 
 export interface QueueItem {
   key: string
@@ -34,8 +33,6 @@ interface PlayerState {
   setA: () => void
   setB: () => void
   clearAB: () => void
-  /** Élément où le lecteur YouTube doit s'afficher (fourni par la barre de lecture). */
-  ytHost: (el: HTMLDivElement | null) => void
   playQueue: (items: QueueItem[], start?: number) => void
   playAt: (i: number) => void
   toggle: () => void
@@ -49,19 +46,39 @@ interface PlayerState {
 
 const Ctx = createContext<PlayerState | null>(null)
 
-/** Source jouable d'une version : fichier audio ou vidéo YouTube (les autres liens ne sont pas lisibles ici). */
+/**
+ * Lien d'écoute → adresse lisible directement par le navigateur, ou null.
+ * Fichiers .mp3/.m4a/… directs, Dropbox (converti en lien brut) et Google Drive (lien de téléchargement).
+ */
+export function audioUrl(raw: string): string | null {
+  let u: URL
+  try {
+    u = new URL(raw)
+  } catch {
+    return null
+  }
+  if (/(^|\.)dropbox\.com$/.test(u.hostname)) {
+    u.searchParams.delete('dl')
+    u.searchParams.set('raw', '1')
+    return u.toString()
+  }
+  if (u.hostname === 'drive.google.com') {
+    const id = u.pathname.match(/\/file\/d\/([^/]+)/)?.[1] ?? u.searchParams.get('id')
+    return id ? `https://drive.google.com/uc?export=download&id=${id}` : null
+  }
+  return /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i.test(u.pathname) ? u.toString() : null
+}
+
+/** Source jouable d'une version : fichier déposé ou lien audio. YouTube n'est jamais dans le lecteur. */
 export function versionSource(v: Pick<SongVersion, 'audio_path' | 'url'>): Source | null {
-  if (v.audio_path) return { kind: 'audio', path: v.audio_path }
-  const id = v.url ? youtubeId(v.url) : null
-  return id ? { kind: 'youtube', videoId: id } : null
+  if (v.audio_path) return { path: v.audio_path }
+  const url = v.url ? audioUrl(v.url) : null
+  return url ? { url } : null
 }
 
 /**
- * Construit une liste de lecture à partir de morceaux. Pour chacun, l'audio passe avant YouTube :
- * 1. la référence si c'est un audio, 2. le dernier audio déposé,
- * 3. la référence si c'est une vidéo YouTube, 4. la dernière vidéo YouTube.
- * Audio et YouTube peuvent se suivre dans la même liste. Les morceaux sans rien de lisible
- * sont ignorés (leur nombre est renvoyé).
+ * Construit une liste de lecture : pour chaque morceau, l'audio de référence s'il y en a un,
+ * sinon le dernier audio ajouté. Les morceaux sans audio sont ignorés (leur nombre est renvoyé).
  */
 export async function buildQueue(songs: { id: string; title: string; artist: string }[]): Promise<{ items: QueueItem[]; skipped: number }> {
   if (!songs.length) return { items: [], skipped: 0 }
@@ -76,8 +93,7 @@ export async function buildQueue(songs: { id: string; title: string; artist: str
   for (const s of songs) {
     const mine = versions.filter((v) => v.song_id === s.id)
     const ref = mine.find((v) => v.id === refs.get(s.id))
-    const audio = mine.filter((v) => v.audio_path)
-    const pick = [ref?.audio_path ? ref : undefined, ...audio, ref, ...mine].find((v) => v && versionSource(v))
+    const pick = [ref, ...mine].find((v) => v && versionSource(v))
     if (!pick) continue
     items.push({ key: `${s.id}:${pick.id}`, songId: s.id, title: s.title, artist: s.artist, label: pick.label || '', source: versionSource(pick)! })
   }
@@ -97,10 +113,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [ab, setAb] = useState<{ a: number | null; b: number | null }>({ a: null, b: null })
 
   const audio = useRef<HTMLAudioElement | null>(null)
-  const yt = useRef<YTPlayer | null>(null)
-  const ytEl = useRef<HTMLDivElement | null>(null)
-  const ytMount = useRef<HTMLDivElement | null>(null)
-  const ytPoll = useRef<number | null>(null)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
   const live = useRef({ queue, index, loop, rate, ab, time: 0 })
   live.current = { ...live.current, queue, index, loop, rate, ab }
@@ -113,29 +125,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.current.preload = 'auto'
   }
 
-  const stopYtPoll = () => {
-    if (ytPoll.current) window.clearInterval(ytPoll.current)
-    ytPoll.current = null
-  }
-
   const pauseAll = useCallback(() => {
     audio.current?.pause()
-    try {
-      yt.current?.pauseVideo()
-    } catch {
-      /* lecteur pas prêt */
-    }
   }, [])
 
   const handleEnded = useCallback(() => {
     const { queue: q, index: i, loop: l } = live.current
     if (l === 'one') {
-      if (q[i]?.source.kind === 'audio' && audio.current) {
+      if (audio.current) {
         audio.current.currentTime = 0
         void audio.current.play()
-      } else {
-        yt.current?.seekTo(0, true)
-        yt.current?.playVideo()
       }
       return
     }
@@ -157,7 +156,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onPlay = () => setPlaying(true)
     const onPause = () => setPlaying(false)
     const onErr = () => {
-      if (live.current.queue[live.current.index]?.source.kind === 'audio') setError('Lecture impossible de ce fichier.')
+      if (live.current.queue[live.current.index]) setError('Lecture impossible de ce fichier.')
     }
     a.addEventListener('timeupdate', onTime)
     a.addEventListener('loadedmetadata', onMeta)
@@ -185,71 +184,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setAb({ a: null, b: null })
     setLoadingTrack(true)
     pauseAll()
-    stopYtPoll()
 
     ;(async () => {
-      if (current.source.kind === 'audio') {
+      let src = current.source.url
+      if (current.source.path) {
         const { data, error } = await supabase.storage.from('audio').createSignedUrl(current.source.path, 3600)
         if (cancelled) return
         if (error || !data?.signedUrl) {
           setLoadingTrack(false)
           return setError('Fichier introuvable.')
         }
-        const a = audio.current!
-        a.src = data.signedUrl
-        a.playbackRate = live.current.rate
-        setLoadingTrack(false)
-        a.play().catch(() => setPlaying(false))
-      } else {
-        try {
-          const YT = await loadYouTube()
-          if (cancelled) return
-          const videoId = current.source.videoId
-          if (yt.current) {
-            yt.current.loadVideoById({ videoId })
-          } else if (ytEl.current) {
-            const mount = document.createElement('div')
-            ytEl.current.appendChild(mount)
-            ytMount.current = mount
-            yt.current = new YT.Player(mount, {
-              videoId,
-              width: '100%',
-              height: '100%',
-              playerVars: { playsinline: 1, rel: 0, autoplay: 1 },
-              events: {
-                onReady: () => {
-                  yt.current?.setPlaybackRate(live.current.rate)
-                  yt.current?.playVideo()
-                },
-                onStateChange: (e) => {
-                  if (e.data === YT_STATE.PLAYING) setPlaying(true)
-                  if (e.data === YT_STATE.PAUSED) setPlaying(false)
-                  if (e.data === YT_STATE.ENDED) handleEnded()
-                },
-                onError: () => setError('Cette vidéo ne peut pas être lue ici (restriction du propriétaire).'),
-              },
-            })
-          }
-          setLoadingTrack(false)
-          ytPoll.current = window.setInterval(() => {
-            try {
-              const t = yt.current?.getCurrentTime() ?? 0
-              const { ab: l } = live.current
-              if (l.a != null && l.b != null && t >= l.b) yt.current?.seekTo(l.a, true)
-              live.current.time = t
-              setTime(t)
-              setDuration(yt.current?.getDuration() ?? 0)
-            } catch {
-              /* pas prêt */
-            }
-          }, 200)
-        } catch {
-          if (!cancelled) {
-            setLoadingTrack(false)
-            setError('YouTube ne répond pas.')
-          }
-        }
+        src = data.signedUrl
       }
+      const a = audio.current!
+      a.src = src!
+      a.playbackRate = live.current.rate
+      setLoadingTrack(false)
+      a.play().catch(() => setPlaying(false))
     })()
 
     return () => {
@@ -277,23 +228,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toggle = useCallback(() => {
-    const it = live.current.queue[live.current.index]
-    if (!it) return
-    if (it.source.kind === 'audio') {
-      const a = audio.current!
-      if (a.paused) void a.play()
-      else a.pause()
-    } else if (yt.current) {
-      if (yt.current.getPlayerState() === YT_STATE.PLAYING) yt.current.pauseVideo()
-      else yt.current.playVideo()
-    }
+    if (!live.current.queue[live.current.index]) return
+    const a = audio.current!
+    if (a.paused) void a.play()
+    else a.pause()
   }, [])
 
   const seek = useCallback((t: number) => {
-    const it = live.current.queue[live.current.index]
-    if (!it) return
-    if (it.source.kind === 'audio' && audio.current) audio.current.currentTime = t
-    else yt.current?.seekTo(t, true)
+    if (!live.current.queue[live.current.index] || !audio.current) return
+    audio.current.currentTime = t
     setTime(t)
   }, [])
 
@@ -320,25 +263,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const setRate = useCallback((r: number) => {
     setRateState(r)
     if (audio.current) audio.current.playbackRate = r
-    try {
-      yt.current?.setPlaybackRate(r)
-    } catch {
-      /* pas prêt */
-    }
   }, [])
 
   const stop = useCallback(() => {
     pauseAll()
-    stopYtPoll()
     if (audio.current) audio.current.removeAttribute('src')
-    try {
-      yt.current?.destroy()
-    } catch {
-      /* déjà détruit */
-    }
-    yt.current = null
-    ytMount.current?.remove()
-    ytMount.current = null
     setQueue([])
     setIndex(0)
     setPlaying(false)
@@ -359,15 +288,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Repartir tout de suite au début du passage.
     const a = live.current.ab.a ?? 0
     window.setTimeout(() => {
-      if (live.current.queue[live.current.index]?.source.kind === 'audio' && audio.current) audio.current.currentTime = a
-      else yt.current?.seekTo(a, true)
+      if (audio.current) audio.current.currentTime = a
     }, 0)
   }, [])
   const clearAB = useCallback(() => setAb({ a: null, b: null }), [])
-
-  const ytHost = useCallback((el: HTMLDivElement | null) => {
-    ytEl.current = el
-  }, [])
 
   return (
     <Ctx.Provider
@@ -386,7 +310,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setA,
         setB,
         clearAB,
-        ytHost,
         playQueue,
         playAt: (i) => setIndex(i),
         toggle,

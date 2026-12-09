@@ -54,7 +54,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
     setEditing(false)
   }
 
-  const facts = [info.key && `Tonalité ${info.key}`, info.bpm && `${info.bpm} bpm`, info.duration_sec != null && formatDuration(info.duration_sec)].filter(Boolean)
+  const facts = [info.key && `Tonalité ${info.key}`, info.bpm && `${info.bpm} bpm`, info.duration_sec != null && formatDuration(info.duration_sec)].filter(Boolean) as string[]
   const empty = !facts.length && !info.notes && !info.lyrics_url && !info.lyrics_text
   const area = 'w-full rounded-xl border border-line bg-white px-3 py-2 text-base'
 
@@ -62,7 +62,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
     <section>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Infos</h2>
-        {!editing && <Button variant="ghost" onClick={start}>Modifier</Button>}
+        {!editing && <Button variant="ghost" onClick={start}>{empty ? '+ Ajouter' : 'Modifier'}</Button>}
       </div>
       {editing ? (
         <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4">
@@ -87,10 +87,10 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
           </div>
         </form>
       ) : empty ? (
-        <p className="text-muted">Tonalité, tempo, durée, paroles… rien n’est encore renseigné.</p>
+        <p className="text-muted">Rien pour l’instant.</p>
       ) : (
         <div className="flex flex-col gap-2">
-          {facts.length > 0 && <p className="font-medium">{facts.join(' · ')}</p>}
+          {facts.length > 0 && <p className="flex flex-wrap gap-1.5">{facts.map((f) => <span key={f} className="rounded-full bg-accent-soft px-3 py-1 font-semibold text-accent-dark">{f}</span>)}</p>}
           {info.notes && <p className="whitespace-pre-line">{info.notes}</p>}
           {info.lyrics_url && (
             <a href={info.lyrics_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">Paroles / accords ↗</a>

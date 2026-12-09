@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { formatDate, formatDuration, videoAt, youtubeEmbed } from '../../lib/format'
+import { formatDate, videoAt, youtubeEmbed } from '../../lib/format'
 
 interface Row { video_url: string | null; start_seconds: number | null; concerts: { id: string; title: string; date: string | null } }
 
@@ -31,7 +31,7 @@ export default function Played({ songId }: { songId: string }) {
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{r.concerts.title}</span>
                   <span className="text-sm text-muted">
-                    {[r.concerts.date && formatDate(r.concerts.date), r.video_url && r.start_seconds ? `à ${formatDuration(r.start_seconds)} dans la vidéo` : null].filter(Boolean).join(' · ')}
+                    {r.concerts.date && formatDate(r.concerts.date)}
                   </span>
                 </span>
                 {r.video_url &&
@@ -54,7 +54,6 @@ export default function Played({ songId }: { songId: string }) {
                   />
                 </div>
               )}
-              {!r.video_url && <p className="pb-1 text-sm text-muted">Pas encore de vidéo reliée.</p>}
             </li>
           )
         })}

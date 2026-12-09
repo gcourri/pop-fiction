@@ -4,19 +4,18 @@ import type { SongStatus } from '../lib/types'
 import { EmptyState, PageTitle, Spinner } from '../components/ui'
 import SongList from '../components/SongList'
 
-type Tab = 'reserve' | 'archives' | 'tout'
+type Tab = 'morceaux' | 'archives'
 interface Row { id: string; title: string; artist: string; status: SongStatus }
 
 export default function LibraryPage() {
-  const [tab, setTab] = useState<Tab>('reserve')
+  const [tab, setTab] = useState<Tab>('morceaux')
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
 
   useEffect(() => {
     setRows(null)
     let q = supabase.from('songs').select('id, title, artist, status').order('title')
-    if (tab === 'reserve') q = q.eq('status', 'valide')
-    if (tab === 'archives') q = q.eq('status', 'archive')
+    q = tab === 'morceaux' ? q.in('status', ['valide', 'au_travail']) : q.eq('status', 'archive')
     q.then(({ data }) => setRows((data as Row[]) ?? []))
   }, [tab])
 
@@ -36,9 +35,9 @@ export default function LibraryPage() {
         className="mb-3 min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base"
       />
       <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-        {(['reserve', 'archives', 'tout'] as Tab[]).map((t) => (
+        {(['morceaux', 'archives'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tabCls(tab === t)} onClick={() => setTab(t)}>
-            {t === 'reserve' ? 'Réserve' : t === 'archives' ? 'Archives' : 'Tout'}
+            {t === 'morceaux' ? 'Morceaux' : 'Archives'}
           </button>
         ))}
       </div>
@@ -47,8 +46,7 @@ export default function LibraryPage() {
         <Spinner />
       ) : shown.length === 0 ? (
         <EmptyState
-          title={needle ? 'Aucun morceau ne correspond' : tab === 'reserve' ? 'La réserve est vide' : tab === 'archives' ? 'Aucun morceau archivé' : 'Aucun morceau pour l’instant'}
-          text={needle ? undefined : 'Les morceaux validés par le groupe arriveront ici.'}
+          title={needle ? 'Aucun morceau ne correspond' : tab === 'morceaux' ? 'Aucun morceau pour l’instant' : 'Aucun morceau archivé'}
         />
       ) : (
         <SongList songs={shown} />

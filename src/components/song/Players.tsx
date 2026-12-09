@@ -1,54 +1,71 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { PROGRESS_LABEL, type Progress } from '../../lib/types'
-import { Avatar } from '../ui'
+import { useAuth } from '../../lib/auth'
+import { initials } from '../../lib/format'
+import { colorMap } from '../../lib/members'
 
-interface Row { member_id: string; part: string | null; progress: Progress; profiles: { display_name: string; avatar_url: string | null; instruments: string; active: boolean } }
+interface Member { id: string; display_name: string; active: boolean }
 
-const NEXT: Record<Progress, Progress> = { a_apprendre: 'en_cours', en_cours: 'pret', pret: 'a_apprendre' }
-const DOT: Record<Progress, string> = { a_apprendre: 'bg-gray-300', en_cours: 'bg-amber-500', pret: 'bg-green-600' }
-
-/** Qui joue le morceau et où en est chacun. Chacun change sa progression tant que le morceau est « à travailler ». */
-export default function Players({ songId, meId, editable }: { songId: string; meId: string; editable: boolean }) {
-  const [rows, setRows] = useState<Row[] | null>(null)
+/** Qui joue : une pastille de couleur par membre, le nom apparaît au survol ou au toucher. L'admin touche pour ajouter/retirer. */
+export default function Players({ songId, members }: { songId: string; members: Member[] }) {
+  const { isAdmin } = useAuth()
+  const [ids, setIds] = useState<Set<string> | null>(null)
 
   useEffect(() => {
     supabase
       .from('song_members')
-      .select('member_id, part, progress, profiles(display_name, avatar_url, instruments, active)')
+      .select('member_id')
       .eq('song_id', songId)
-      .then(({ data }) => setRows(((data ?? []) as unknown as Row[]).filter((r) => r.profiles.active).sort((a, b) => a.profiles.display_name.localeCompare(b.profiles.display_name))))
+      .then(({ data }) => setIds(new Set(((data ?? []) as { member_id: string }[]).map((r) => r.member_id))))
   }, [songId])
 
-  async function bump(r: Row) {
-    const progress = NEXT[r.progress]
-    setRows((list) => list?.map((x) => (x.member_id === r.member_id ? { ...x, progress } : x)) ?? null)
-    await supabase.from('song_members').update({ progress }).eq('song_id', songId).eq('member_id', meId)
+  const active = members.filter((m) => m.active)
+  const colors = colorMap(active)
+  if (!ids) return null
+  const shown = isAdmin ? active : active.filter((m) => ids.has(m.id))
+  if (shown.length === 0) return null
+
+  async function toggle(m: Member) {
+    const on = !ids!.has(m.id)
+    const next = new Set(ids)
+    if (on) next.add(m.id)
+    else next.delete(m.id)
+    setIds(next)
+    const { error } = on
+      ? await supabase.from('song_members').insert({ song_id: songId, member_id: m.id })
+      : await supabase.from('song_members').delete().eq('song_id', songId).eq('member_id', m.id)
+    if (error) setIds(ids)
   }
 
-  if (!rows || rows.length === 0) return null
   return (
-    <section>
-      <h2 className="mb-2 text-lg font-semibold">Qui joue</h2>
-      <ul className="flex flex-col gap-2">
-        {rows.map((r) => {
-          const mine = r.member_id === meId && editable
-          return (
-            <li key={r.member_id} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-card px-3 py-2">
-              <Avatar name={r.profiles.display_name} url={r.profiles.avatar_url} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{r.profiles.display_name}</span>
-                <span className="text-sm text-muted">{r.part || r.profiles.instruments}</span>
+    <section className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h2 className="text-sm font-semibold text-muted">Qui joue</h2>
+      <ul className="flex flex-wrap gap-1.5">
+        {shown.map((m) => {
+          const on = ids.has(m.id)
+          const color = colors.get(m.id)
+          const dot = (
+            <>
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold"
+                style={on ? { background: color, borderColor: color, color: 'white' } : { borderColor: color, color, opacity: 0.45 }}
+              >
+                {initials(m.display_name)}
               </span>
-              {mine ? (
-                <button onClick={() => bump(r)} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line px-3 hover:bg-accent-soft" aria-label={`Ma progression : ${PROGRESS_LABEL[r.progress]}. Toucher pour changer.`}>
-                  <span className={`h-3 w-3 rounded-full ${DOT[r.progress]}`} />
-                  {PROGRESS_LABEL[r.progress]}
+              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+                {m.display_name}
+              </span>
+            </>
+          )
+          return (
+            <li key={m.id}>
+              {isAdmin ? (
+                <button onClick={() => toggle(m)} className="group relative block" aria-pressed={on} aria-label={`${m.display_name} : ${on ? 'joue' : 'ne joue pas'}. Toucher pour changer.`}>
+                  {dot}
                 </button>
               ) : (
-                <span className="flex shrink-0 items-center gap-2 text-muted">
-                  <span className={`h-3 w-3 rounded-full ${DOT[r.progress]}`} />
-                  {PROGRESS_LABEL[r.progress]}
+                <span tabIndex={0} className="group relative block outline-none" aria-label={m.display_name}>
+                  {dot}
                 </span>
               )}
             </li>

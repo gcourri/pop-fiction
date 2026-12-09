@@ -4,14 +4,14 @@ import { PageTitle } from '../../components/ui'
 const LINKS = [
   { to: '/admin/membres', title: 'Membres', text: 'Ajouter, nommer admin, ancien membre, mot de passe du groupe' },
   { to: '/admin/regles', title: 'Règles', text: 'Majorité, vetos, délai avant de reproposer' },
-  { to: '/admin/concerts', title: 'Concerts et vidéos', text: 'Créer un concert, programme, qui joue quoi, vidéos, page publique' },
-  { to: '/admin/corrections', title: 'Corrections', text: 'Changer le statut, archiver, corriger ou supprimer un morceau' },
+  { to: '/admin/concerts', title: 'Vidéos des concerts', text: 'Vidéos des concerts passés, page publique' },
 ]
 
 export default function AdminHome() {
   return (
     <div>
       <PageTitle>Admin</PageTitle>
+      <p className="-mt-3 mb-3 text-muted">Le reste (concerts, archiver un morceau, valider un vote) se fait directement dans les pages, avec les boutons que toi seul vois.</p>
       <ul className="flex flex-col gap-2">
         {LINKS.map((l) => (
           <li key={l.to}>

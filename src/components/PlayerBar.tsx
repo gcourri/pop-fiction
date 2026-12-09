@@ -46,7 +46,6 @@ export default function PlayerBar() {
 
   if (!p.current) return null
   const c = p.current
-  const isYT = c.source.kind === 'youtube'
   const btn = 'flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-accent-soft disabled:opacity-40'
 
   return (
@@ -67,16 +66,10 @@ export default function PlayerBar() {
         </div>
       )}
       <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-24 md:pb-6' : 'flex items-center gap-2 px-2 py-2'}`}>
-        {/* Le lecteur YouTube reste visible dans la page (règles YouTube). */}
-        <div
-          ref={p.ytHost}
-          className={isYT ? (open ? 'mb-3 aspect-video w-full overflow-hidden rounded-xl bg-black' : 'aspect-video w-[200px] shrink-0 overflow-hidden rounded-lg bg-black') : 'hidden'}
-        />
-
         {!open ? (
-          <div className={`flex min-w-0 flex-1 ${isYT ? 'flex-col' : 'items-center gap-1'}`}>
+          <div className="flex min-w-0 flex-1 items-center gap-1">
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 px-1 text-left" aria-label="Ouvrir le lecteur">
-              <span className={`block font-semibold ${isYT ? 'line-clamp-2 leading-tight' : 'truncate'}`}>{c.title}</span>
+              <span className="block truncate font-semibold">{c.title}</span>
               <span className="block truncate text-sm text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
             </button>
             <div className="flex shrink-0 items-center">
