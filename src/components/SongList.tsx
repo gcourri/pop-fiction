@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
+
+export interface ListSong {
+  id: string
+  title: string
+  artist: string
+}
+
+const PLAY = 'M8 5v14l11-7z'
+const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
+
+/** Liste de morceaux : ▶ lance la lecture à partir de ce morceau et enchaîne la suite. */
+export default function SongList({ songs }: { songs: ListSong[] }) {
+  const player = usePlayer()
+  const [items, setItems] = useState<QueueItem[] | null>(null)
+  const key = songs.map((s) => s.id).join(',')
+
+  useEffect(() => {
+    let alive = true
+    buildQueue(songs).then(({ items }) => alive && setItems(items))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  function play(songId: string) {
+    if (!items) return
+    const i = items.findIndex((it) => it.songId === songId)
+    if (i < 0) return
+    const sameQueue = player.queue.length === items.length && player.queue.every((q, k) => q.key === items[k]!.key)
+    if (sameQueue && player.index === i) return player.toggle()
+    if (sameQueue) player.playAt(i)
+    else player.playQueue(items, i)
+  }
+
+  return (
+    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
+      {songs.map((s) => {
+        const playable = items?.some((it) => it.songId === s.id)
+        const isCurrent = player.current?.songId === s.id
+        return (
+          <li key={s.id} className="flex items-center gap-2 px-2 py-1">
+            {playable ? (
+              <button
+                onClick={() => play(s.id)}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isCurrent ? 'bg-accent text-white' : 'text-accent hover:bg-accent-soft'}`}
+                aria-label={isCurrent && player.playing ? `Pause ${s.title}` : `Lire ${s.title}`}
+              >
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
+                  <path d={isCurrent && player.playing ? PAUSE : PLAY} />
+                </svg>
+              </button>
+            ) : (
+              <span className="h-11 w-11 shrink-0" aria-hidden />
+            )}
+            <Link to={`/morceau/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center py-1 hover:underline">
+              <span className="min-w-0">
+                <span className={`font-semibold ${isCurrent ? 'text-accent-dark' : ''}`}>{s.title}</span>
+                {s.artist && <span className="text-muted"> — {s.artist}</span>}
+              </span>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

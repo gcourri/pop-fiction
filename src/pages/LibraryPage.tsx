@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { STATUS_LABEL, type SongStatus } from '../lib/types'
+import type { SongStatus } from '../lib/types'
 import { EmptyState, PageTitle, Spinner } from '../components/ui'
-import PlayListButton from '../components/PlayListButton'
+import SongList from '../components/SongList'
 
 type Tab = 'reserve' | 'archives' | 'tout'
 interface Row { id: string; title: string; artist: string; status: SongStatus }
@@ -52,22 +51,7 @@ export default function LibraryPage() {
           text={needle ? undefined : 'Les morceaux validés par le groupe arriveront ici.'}
         />
       ) : (
-        <>
-        <div className="mb-3"><PlayListButton songs={shown} label={`▶ Tout lire (${shown.length})`} /></div>
-        <ul className="flex flex-col gap-2">
-          {shown.map((s) => (
-            <li key={s.id}>
-              <Link to={`/morceau/${s.id}`} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2 hover:border-accent">
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{s.title}</span>
-                  <span className="text-muted">{s.artist}</span>
-                </span>
-                {tab === 'tout' && <span className="shrink-0 text-muted">{STATUS_LABEL[s.status]}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        </>
+        <SongList songs={shown} />
       )}
     </div>
   )

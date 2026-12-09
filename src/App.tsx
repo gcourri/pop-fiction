@@ -6,11 +6,9 @@ import Layout from './components/Layout'
 import { Spinner } from './components/ui'
 import PublicPage from './pages/PublicPage'
 import LoginPage from './pages/LoginPage'
-import HomePage from './pages/HomePage'
 import VotesPage from './pages/VotesPage'
 import ProposePage from './pages/ProposePage'
 import SongPage from './pages/SongPage'
-import ScenePage from './pages/ScenePage'
 import ConcertPage from './pages/ConcertPage'
 import LibraryPage from './pages/LibraryPage'
 import ProfilePage from './pages/ProfilePage'
@@ -53,8 +51,6 @@ export default function App() {
 
         {!session && <Route path="/" element={<PublicPage />} />}
 
-        <Route path="/scene/:id" element={<Members><ScenePage /></Members>} />
-
         <Route
           element={
             <Members>
@@ -62,10 +58,10 @@ export default function App() {
             </Members>
           }
         >
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<ConcertPage />} />
           <Route path="/votes" element={<VotesPage />} />
           <Route path="/votes/proposer" element={<ProposePage />} />
-          <Route path="/concert" element={<ConcertPage />} />
+          <Route path="/concert" element={<Navigate to="/" replace />} />
           <Route path="/bibliotheque" element={<LibraryPage />} />
           <Route path="/morceau/:id" element={<SongPage />} />
           <Route path="/profil" element={<ProfilePage />} />

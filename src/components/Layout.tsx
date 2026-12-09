@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
+import { supabase } from '../lib/supabase'
 import { Avatar, Logo } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 
 const icons = {
-  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   votes: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
   concert: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   library: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z',
 }
 
 const NAV = [
-  { to: '/', label: 'Accueil', icon: icons.home, end: true },
+  { to: '/', label: 'Concerts', icon: icons.concert, end: true },
   { to: '/votes', label: 'Votes', icon: icons.votes, end: false },
-  { to: '/concert', label: 'Concert', icon: icons.concert, end: false },
   { to: '/bibliotheque', label: 'Bibliothèque', icon: icons.library, end: false },
 ]
 
@@ -24,6 +23,32 @@ function Icon({ d }: { d: string }) {
     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
+  )
+}
+
+/** Nombre de votes en cours où je n'ai pas encore voté (pastille sur l'onglet Votes). */
+function useVotesToDo() {
+  const me = useMe()
+  const location = useLocation()
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    Promise.all([
+      supabase.from('songs').select('id').eq('status', 'en_vote'),
+      supabase.from('votes').select('song_id').eq('member_id', me.id),
+    ]).then(([s, v]) => {
+      const done = new Set(((v.data ?? []) as { song_id: string }[]).map((r) => r.song_id))
+      setCount(((s.data ?? []) as { id: string }[]).filter((r) => !done.has(r.id)).length)
+    })
+  }, [me.id, location.pathname, location.key])
+  return count
+}
+
+function Badge({ n }: { n: number }) {
+  if (!n) return null
+  return (
+    <span className="absolute -top-1 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+      {n}
+    </span>
   )
 }
 
@@ -84,6 +109,7 @@ export default function Layout() {
 
 function Shell() {
   const { current } = usePlayer()
+  const todo = useVotesToDo()
   return (
     <div className="min-h-dvh md:flex">
       {/* Barre latérale (bureau) */}
@@ -99,7 +125,7 @@ function Shell() {
                 `flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium ${isActive ? 'bg-accent-soft text-accent-dark' : 'text-ink hover:bg-paper'}`
               }
             >
-              <Icon d={n.icon} />
+              <span className="relative"><Icon d={n.icon} />{n.to === '/votes' && <Badge n={todo} />}</span>
               {n.label}
             </NavLink>
           ))}
@@ -112,7 +138,7 @@ function Shell() {
           <ProfileMenu />
         </header>
 
-        <main className={`mx-auto w-full max-w-3xl flex-1 px-4 pt-5 ${current ? 'pb-48 md:pb-28' : 'pb-28 md:pb-10'}`}>
+        <main className={`mx-auto w-full max-w-3xl flex-1 px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+5.5rem)] md:pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-28 md:pb-10'}`}>
           <Outlet />
         </main>
       </div>
@@ -121,7 +147,7 @@ function Shell() {
 
       {/* Barre du bas (téléphone) */}
       <nav
-        className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-card md:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-card md:hidden"
         aria-label="Navigation principale"
       >
         {NAV.map((n) => (
@@ -133,7 +159,7 @@ function Shell() {
               `flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-base leading-tight tracking-tight font-medium ${isActive ? 'text-accent' : 'text-muted'}`
             }
           >
-            <Icon d={n.icon} />
+            <span className="relative"><Icon d={n.icon} />{n.to === '/votes' && <Badge n={todo} />}</span>
             {n.label}
           </NavLink>
         ))}
