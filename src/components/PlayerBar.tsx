@@ -48,7 +48,8 @@ export default function PlayerBar() {
 
   if (!p.current) return null
   const c = p.current
-  const btn = 'flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-accent-soft disabled:opacity-40'
+  const btn = 'ov flex min-h-11 min-w-11 items-center justify-center rounded disabled:opacity-40'
+  const btnSm = 'ov flex h-10 w-10 items-center justify-center rounded disabled:opacity-40'
 
   return (
     <div
@@ -61,15 +62,15 @@ export default function PlayerBar() {
     >
       {open && (
         <div className="sticky top-0 z-10 flex justify-center bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
-          <button onClick={() => setOpen(false)} className="flex h-10 w-16 items-center justify-center rounded-full bg-accent-soft text-accent-dark hover:bg-accent hover:text-white" aria-label="Réduire le lecteur">
-            <I d={CHEVRON_DOWN} className="h-7 w-7" />
+          <button onClick={() => setOpen(false)} className="ov flex h-9 w-14 items-center justify-center rounded border border-accent/60 bg-accent-soft text-accent-dark" aria-label="Réduire le lecteur">
+            <I d={CHEVRON_DOWN} className="h-6 w-6" />
           </button>
         </div>
       )}
       <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]' : 'flex items-center gap-2 px-2 py-2'}`}>
         {!open ? (
           <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">
+            <button onClick={() => setOpen(true)} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded border border-accent/60 bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">
               <I d={CHEVRON_UP} className="h-6 w-6" />
             </button>
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 px-1 text-left" aria-label="Ouvrir le lecteur">
@@ -77,26 +78,41 @@ export default function PlayerBar() {
               <span className="block truncate text-sm text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
             </button>
             <div className="flex shrink-0 items-center">
-              <button className={btn} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}><I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" /></button>
+              <button className={btn} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}><I d={p.playing ? PAUSE : PLAY} className="h-7 w-7" /></button>
               <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} /></button>
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <div>
-              <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
-              <p className="text-muted">{c.artist}</p>
-              {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
+                <p className="text-muted">{c.artist}</p>
+                {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5 pt-1">
+                <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
+                  className={`ov h-8 min-w-9 rounded border px-2 text-sm font-bold ${p.ab.a != null ? 'border-green-600/70 bg-green-950 text-green-400' : 'border-line text-muted'}`}>
+                  In
+                </button>
+                <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
+                  className={`ov h-8 min-w-9 rounded border px-2 text-sm font-bold ${p.ab.b != null ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}>
+                  Out
+                </button>
+                {(p.ab.a != null || p.ab.b != null) && (
+                  <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="ov flex h-8 w-8 items-center justify-center rounded text-muted"><X className="h-4 w-4" aria-hidden /></button>
+                )}
+              </div>
             </div>
 
             <Timeline />
 
-            <div className="flex items-center justify-center gap-4">
-              <button className={btn} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-8 w-8" /></button>
-              <button className="flex h-16 w-16 items-center justify-center round rounded-full bg-accent text-white hover:bg-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
-                <I d={p.playing ? PAUSE : PLAY} className="h-9 w-9" />
+            <div className="flex items-center justify-center gap-5">
+              <button className={btnSm} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-6 w-6" /></button>
+              <button className="ov flex h-12 w-12 items-center justify-center round rounded-full border border-accent/60 bg-accent-soft text-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+                <I d={p.playing ? PAUSE : PLAY} className="h-7 w-7" />
               </button>
-              <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-8 w-8" /></button>
+              <button className={btnSm} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-6 w-6" /></button>
             </div>
 
             <div className="flex items-center justify-center gap-2">
@@ -104,34 +120,21 @@ export default function PlayerBar() {
                 onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                 aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
                 title={LOOP_LABEL[p.loop]}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-full border ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent bg-accent-soft text-accent-dark'}`}
+                className={`ov relative flex h-9 w-9 items-center justify-center rounded border ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent/60 bg-accent-soft text-accent-dark'}`}
               >
-                <I d={LOOP} className="h-5 w-5" />
-                {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white">1</span>}
+                <I d={LOOP} className="h-4 w-4" />
+                {p.loop === 'one' && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded border border-accent/60 bg-accent-soft text-[10px] font-bold text-accent-dark">1</span>}
               </button>
               <select
                 value={p.rate}
                 onChange={(e) => p.setRate(Number(e.target.value))}
                 aria-label="Vitesse de lecture"
                 title="Vitesse"
-                className={`h-11 appearance-none rounded-full border bg-transparent px-3 text-center font-semibold ${p.rate !== 1 ? 'border-accent text-accent-dark' : 'border-line text-muted'}`}
+                className={`h-9 appearance-none rounded border bg-transparent px-2.5 text-center text-sm font-semibold ${p.rate !== 1 ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
               >
                 {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
               </select>
               <PitchControl />
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
-                className={`h-11 min-w-11 rounded-full border px-3 font-bold ${p.ab.a != null ? 'border-green-700 bg-green-700 text-white' : 'border-line text-muted'}`}>
-                In
-              </button>
-              <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
-                className={`h-11 min-w-11 rounded-full border px-3 font-bold ${p.ab.b != null ? 'border-red-700 bg-red-700 text-white' : 'border-line text-muted'}`}>
-                Out
-              </button>
-              {(p.ab.a != null || p.ab.b != null) && (
-                <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="flex h-11 w-11 items-center justify-center rounded-full text-xl text-muted hover:bg-white/10"><X className="h-5 w-5" aria-hidden /></button>
-              )}
             </div>
 
             {p.queue.length > 1 && (
@@ -207,8 +210,8 @@ function Timeline() {
         style={{ left: pct(t) }}
         aria-label={`Marqueur ${kind === 'a' ? 'In' : 'Out'} à ${formatDuration(Math.floor(t))}`}
       >
-        <span className={`rounded px-1 text-[11px] font-bold leading-4 text-white ${kind === 'a' ? 'bg-green-700' : 'bg-red-700'}`}>{kind === 'a' ? 'In' : 'Out'}</span>
-        <span className={`w-0.5 flex-1 ${kind === 'a' ? 'bg-green-700' : 'bg-red-700'}`} />
+        <span className={`rounded border px-1 text-[11px] font-bold leading-4 ${kind === 'a' ? 'border-green-600/70 bg-green-950 text-green-400' : 'border-accent/60 bg-accent-soft text-accent-dark'}`}>{kind === 'a' ? 'In' : 'Out'}</span>
+        <span className={`w-0.5 flex-1 ${kind === 'a' ? 'bg-green-600' : 'bg-accent'}`} />
       </div>
     )
   }
@@ -257,16 +260,16 @@ function PitchControl() {
   const off = !p.pitchAvailable
   const label = n === 0 ? '0' : n > 0 ? `+${n}` : `−${-n}`
   const why = off ? 'Tonalité modifiable seulement pour les fichiers déposés sur le site' : undefined
-  const b = 'flex h-11 w-10 items-center justify-center text-xl font-semibold disabled:opacity-30'
+  const b = 'ov flex h-9 w-8 items-center justify-center text-lg font-semibold disabled:opacity-30'
   return (
     <div
-      className={`flex items-center rounded-full border ${n !== 0 && !off ? 'border-accent text-accent-dark' : 'border-line text-muted'}`}
+      className={`flex items-center rounded border ${n !== 0 && !off ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
       title={why ?? 'Tonalité (demi-tons)'}
       role="group"
       aria-label="Tonalité"
     >
       <button className={b} disabled={off || n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton">♭</button>
-      <button className="h-11 min-w-8 font-semibold disabled:opacity-30" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
+      <button className="ov h-9 min-w-7 text-sm font-semibold disabled:opacity-30" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
         {label}
       </button>
       <button className={b} disabled={off || n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton">♯</button>

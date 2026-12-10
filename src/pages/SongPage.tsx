@@ -122,7 +122,7 @@ export default function SongPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(tab === t.key ? null : t.key)}
-            className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 font-semibold ${tab === t.key ? 'border-accent bg-accent text-white' : 'border-line bg-card text-ink hover:border-accent'}`}
+            className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 font-semibold ${tab === t.key ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink hover:border-accent'}`}
           >
             {t.label}
             {t.n ? <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-accent-soft text-accent-dark'}`}>{t.n}</span> : null}

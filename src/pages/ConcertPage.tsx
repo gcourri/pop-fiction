@@ -38,7 +38,7 @@ export default function ConcertPage() {
 
   if (concerts === undefined) return <Spinner />
   const concert = concerts.find((c) => c.id === selected)
-  const pill = (on: boolean) => `min-h-11 shrink-0 rounded-full border px-4 font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-line bg-card text-ink'}`
+  const pill = (on: boolean) => `min-h-11 shrink-0 rounded-full border px-4 font-semibold ${on ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink'}`
 
   return (
     <div>

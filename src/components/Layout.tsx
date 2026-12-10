@@ -36,7 +36,7 @@ function useVotesToDo() {
 function Badge({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center round rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+    <span className="flex h-5 min-w-5 items-center justify-center round rounded-full border border-accent/60 bg-accent-soft px-1 text-xs font-bold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
       {n}
     </span>
   )
@@ -114,7 +114,7 @@ function Shell() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent' : 'text-muted hover:text-ink'}`
+                `navlink flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent-dark' : 'text-muted hover:text-ink'}`
               }
             >
               {n.label}

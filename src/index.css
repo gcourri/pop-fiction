@@ -129,43 +129,31 @@ summary:active {
 
 /* ------------------------------------------------------- calques au survol */
 
-/* Menu principal : un voile rouge apparaît en fondu au survol,
-   et le soulignement de la page active s'étire depuis le centre. */
+/* Menu principal : un voile rouge apparaît en fondu au survol. */
 .navlink {
   position: relative;
   isolation: isolate;
 }
-.navlink::before,
-.navlink::after {
+.navlink::before {
   content: '';
   position: absolute;
-  pointer-events: none;
-}
-.navlink::before {
   inset: 6px -2px;
   z-index: -1;
   border-radius: 3px;
+  pointer-events: none;
   background: var(--color-accent);
   opacity: 0;
-  transition: opacity 500ms var(--ease-soft);
+  transition:
+    opacity 500ms var(--ease-soft),
+    background-color 500ms var(--ease-soft);
 }
 .navlink:hover::before {
   opacity: 0.1;
 }
-.navlink::after {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--color-accent);
-  transform: scaleX(0);
-  opacity: 0;
-  transition:
-    transform 600ms var(--ease-soft),
-    opacity 400ms var(--ease-soft);
-}
-.navlink[aria-current='page']::after {
-  transform: scaleX(1);
+/* Page active : rouge sur rouge (fond rouge foncé, texte rouge clair). */
+.navlink[aria-current='page']::before {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
   opacity: 1;
 }
 
@@ -203,4 +191,24 @@ summary:active {
   transition:
     background-color 500ms var(--ease-soft),
     border-color 500ms var(--ease-soft);
+}
+
+/* Boutons du lecteur et boutons « rouge sur rouge » : voile rouge en fondu au survol. */
+.ov {
+  position: relative;
+  isolation: isolate;
+}
+.ov::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity 500ms var(--ease-soft);
+}
+.ov:not(:disabled):hover::after {
+  opacity: 0.16;
 }
