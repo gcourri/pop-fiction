@@ -114,7 +114,7 @@ function Shell() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent shadow-[inset_0_-3px_0_var(--color-accent)]' : 'text-muted hover:text-ink'}`
+                `navlink flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent' : 'text-muted hover:text-ink'}`
               }
             >
               {n.label}
