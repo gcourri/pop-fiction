@@ -54,7 +54,7 @@ select t('ajout à un concert passé refusé', '0a', $q$select concert_add_song(
 select t('admin ajoute une vidéo YouTube', '0a', $q$insert into concert_videos(concert_id,url,title) values (cid(),'https://youtu.be/abc','Le concert entier')$q$);
 select t('admin relie S1 à 12:34 de la vidéo', '0a', $q$update performances set video_url='https://youtu.be/abc', start_seconds=754 where song_id=sid('S1')$q$);
 select t('anon ne voit pas le concert non public', 'anon', $q$do $d$ begin if exists(select 1 from concerts) then raise exception 'visible'; end if; end $d$$q$);
-select t('admin rend le concert public', '0a', $q$update concerts set is_public=true where id=cid()$q$);
+select t('admin rend la vidéo publique', '0a', $q$update concert_videos set is_public=true where concert_id=cid()$q$);
 select t('anon voit le concert public et sa vidéo', 'anon', $q$do $d$ begin if not exists(select 1 from concerts) or not exists(select 1 from concert_videos) then raise exception 'invisible'; end if; end $d$$q$);
 select t('anon ne voit pas les morceaux', 'anon', $q$select 1 from songs$q$, 'permission denied');
 

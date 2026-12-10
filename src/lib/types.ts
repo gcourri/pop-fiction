@@ -28,6 +28,7 @@ export interface ConcertVideo {
   url: string
   title: string | null
   position: number
+  is_public: boolean
 }
 
 export const STATUS_LABEL: Record<SongStatus, string> = {

@@ -17,7 +17,7 @@ import NotConfiguredPage from './pages/NotConfiguredPage'
 import AdminHome from './pages/admin/AdminHome'
 import AdminMembers from './pages/admin/AdminMembers'
 import AdminRules from './pages/admin/AdminRules'
-import AdminConcerts from './pages/admin/AdminConcerts'
+import VideosPage from './pages/VideosPage'
 import { AdminPinSetup, AdminUnlock } from './pages/admin/AdminLock'
 
 function Members({ children }: { children: ReactNode }) {
@@ -67,7 +67,8 @@ export default function App() {
           <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
           <Route path="/admin/regles" element={<AdminOnly><AdminRules /></AdminOnly>} />
-          <Route path="/admin/concerts" element={<AdminOnly><AdminConcerts /></AdminOnly>} />
+          <Route path="/video" element={<VideosPage />} />
+          <Route path="/admin/concerts" element={<Navigate to="/video" replace />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../../lib/supabase'
-import { formatDuration, parseDuration, youtubeId } from '../../../lib/format'
+import { formatDuration, parseDuration } from '../../../lib/format'
 import { Button, Card, Field, Notice, Spinner } from '../../../components/ui'
 import ConcertForm from './ConcertForm'
 import type { ConcertRow, Msg } from './shared'
@@ -28,18 +28,6 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
     load()
   }, [load])
 
-  async function togglePublic() {
-    const { error } = await supabase.from('concerts').update({ is_public: !concert.is_public }).eq('id', concert.id)
-    if (error) return setMsg({ kind: 'error', text: 'Modification impossible.' })
-    onChange(concert.is_public ? `« ${concert.title} » n’est plus sur la page publique.` : `« ${concert.title} » est maintenant visible sur la page publique.`)
-  }
-
-  async function removeVideo(v: Video) {
-    if (!confirm(`Retirer la vidéo « ${v.title || v.url} » ?`)) return
-    await supabase.from('concert_videos').delete().eq('id', v.id)
-    load()
-  }
-
   async function removeConcert() {
     if (!confirm(`Supprimer définitivement « ${concert.title} » ?\n\nSes vidéos et l’historique des morceaux joués ce jour-là seront effacés. Les morceaux eux-mêmes restent.`)) return
     const { error } = await supabase.rpc('concert_delete', { p_concert: concert.id })
@@ -66,39 +54,24 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setEditing(true)}>Modifier nom, date, lieu</Button>
-          <Button variant={concert.is_public ? 'secondary' : 'primary'} onClick={togglePublic}>
-            {concert.is_public ? 'Retirer de la page publique' : 'Mettre sur la page publique'}
-          </Button>
         </div>
       )}
 
       <section>
-        <h3 className="mb-2 text-lg font-semibold">Vidéos</h3>
+        <h3 className="mb-2 font-semibold">Ajouter une vidéo</h3>
+        <p className="mb-2 text-sm text-muted">Mets la vidéo sur YouTube (en « non répertoriée » si tu veux), puis colle le lien. Elle reste privée tant que tu ne la passes pas en « Public ».</p>
         {videos === null ? (
           <Spinner />
         ) : (
           <>
-            {videos.length === 0 && <p className="mb-2 text-muted">Aucune vidéo. Mets les vidéos sur YouTube (en « non répertoriée » si tu veux), puis colle le lien ici.</p>}
-            <ul className="mb-3 flex flex-col gap-2">
-              {videos.map((v) => (
-                <li key={v.id} className="flex items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{v.title || 'Vidéo'}</span>
-                    <a href={v.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm text-accent hover:underline">{v.url}</a>
-                    {!youtubeId(v.url) && <span className="text-sm text-amber-300">Pas un lien YouTube : il apparaîtra comme simple lien sur la page publique.</span>}
-                  </span>
-                  <button onClick={() => removeVideo(v)} className="min-h-11 shrink-0 text-red-400 hover:underline">Retirer</button>
-                </li>
-              ))}
-            </ul>
-            <AddVideo concertId={concert.id} nextPosition={videos.length} onAdded={load} />
+            <AddVideo concertId={concert.id} nextPosition={videos.length} onAdded={() => { load(); onChange('Vidéo ajoutée. Elle est privée : passe-la en « Public » pour la partager.') }} />
           </>
         )}
       </section>
 
       {perfs.length > 0 && (
         <section>
-          <h3 className="mb-1 text-lg font-semibold">Morceaux joués</h3>
+          <h3 className="mb-1 font-semibold">Morceaux joués</h3>
           <p className="mb-2 text-muted">Pour chaque morceau, indique la vidéo et le moment où il commence : on pourra le retrouver depuis sa fiche.</p>
           <ul className="flex flex-col gap-2">
             {perfs.map((p) => <PerfRow key={p.id + (p.video_url ?? '') + (p.start_seconds ?? '')} perf={p} videos={videos ?? []} onSaved={load} />)}

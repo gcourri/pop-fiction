@@ -16,13 +16,16 @@ export default function PublicPage() {
   useEffect(() => {
     supabase
       .from('concerts')
-      .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position)')
-      .eq('is_public', true)
+      .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public)')
       .eq('status', 'passe')
       .order('date', { ascending: false, nullsFirst: false })
       .then(({ data, error }) => {
         if (error) setFailed(true)
-        setConcerts((data as ConcertWithVideos[] | null) ?? [])
+        // Seulement les vidéos partagées (un membre connecté voit aussi les autres dans l'onglet Vidéos).
+        const rows = ((data as ConcertWithVideos[] | null) ?? [])
+          .map((c) => ({ ...c, concert_videos: c.concert_videos.filter((v) => v.is_public) }))
+          .filter((c) => c.concert_videos.length > 0)
+        setConcerts(rows)
       })
   }, [])
 
