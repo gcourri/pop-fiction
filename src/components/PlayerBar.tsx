@@ -52,8 +52,8 @@ export default function PlayerBar() {
   return (
     <div
       ref={box}
-      className={`fixed inset-x-0 z-30 border-t border-line bg-card shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:left-60 ${
-        open ? 'top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0'
+      className={`fixed inset-x-0 z-30 border-t border-line bg-card shadow-[0_-4px_16px_rgba(0,0,0,0.3)] ${
+        open ? 'top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-0 pb-[env(safe-area-inset-bottom)]'
       }`}
       role="region"
       aria-label="Lecteur"
@@ -65,7 +65,7 @@ export default function PlayerBar() {
           </button>
         </div>
       )}
-      <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-24 md:pb-6' : 'flex items-center gap-2 px-2 py-2'}`}>
+      <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]' : 'flex items-center gap-2 px-2 py-2'}`}>
         {!open ? (
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">

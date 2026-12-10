@@ -13,20 +13,21 @@
   --color-gold: #f7c51e;
   --color-ok: #4ade80;
   --color-warn: #fbbf24;
-  --font-display: "Georgia", "Iowan Old Style", "Times New Roman", serif;
+  --font-display: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-logo: "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", "Oswald", "Franklin Gothic Bold", sans-serif;
 }
 
 html {
   color-scheme: dark;
-  font-size: 100%;
+  font-size: 93.75%;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.5;
 }

@@ -6,25 +6,13 @@ import { Avatar, Logo } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 
-const icons = {
-  votes: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
-  concert: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
-  library: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z',
-}
 
 const NAV = [
-  { to: '/', label: 'Concerts', icon: icons.concert, end: true },
-  { to: '/votes', label: 'Votes', icon: icons.votes, end: false },
-  { to: '/bibliotheque', label: 'Bibliothèque', icon: icons.library, end: false },
+  { to: '/', label: 'Concerts', end: true },
+  { to: '/votes', label: 'Votes', end: false },
+  { to: '/bibliotheque', label: 'Bibliothèque', end: false },
 ]
 
-function Icon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
-  )
-}
 
 /** Nombre de votes en cours où je n'ai pas encore voté (pastille sur l'onglet Votes). */
 function useVotesToDo() {
@@ -46,7 +34,7 @@ function useVotesToDo() {
 function Badge({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="absolute -top-1 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
       {n}
     </span>
   )
@@ -111,59 +99,34 @@ function Shell() {
   const { current } = usePlayer()
   const todo = useVotesToDo()
   return (
-    <div className="min-h-dvh md:flex">
-      {/* Barre latérale (bureau) */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-card px-3 py-5 md:flex">
-        <Link to="/" className="mb-8 px-3"><Logo /></Link>
-        <nav className="flex flex-col gap-1" aria-label="Navigation principale">
+    <div className="min-h-dvh">
+      <div className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
+        <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-2">
+          <Link to="/"><Logo className="text-xl" /></Link>
+          <ProfileMenu />
+        </header>
+        <nav className="mx-auto flex w-full max-w-3xl justify-around px-2 sm:justify-start sm:gap-6 sm:px-4" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium ${isActive ? 'bg-accent-soft text-accent-dark' : 'text-ink hover:bg-paper'}`
+                `flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent shadow-[inset_0_-3px_0_var(--color-accent)]' : 'text-muted hover:text-ink'}`
               }
             >
-              <span className="relative"><Icon d={n.icon} />{n.to === '/votes' && <Badge n={todo} />}</span>
               {n.label}
+              {n.to === '/votes' && <Badge n={todo} />}
             </NavLink>
           ))}
         </nav>
-      </aside>
-
-      <div className="flex min-h-dvh flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-paper/95 px-4 py-2 backdrop-blur md:justify-end">
-          <Link to="/" className="md:hidden"><Logo className="text-xl" /></Link>
-          <ProfileMenu />
-        </header>
-
-        <main className={`mx-auto w-full max-w-3xl flex-1 px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+5.5rem)] md:pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-28 md:pb-10'}`}>
-          <Outlet />
-        </main>
       </div>
 
-      <PlayerBar />
+      <main className={`mx-auto w-full max-w-3xl px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-10'}`}>
+        <Outlet />
+      </main>
 
-      {/* Barre du bas (téléphone) */}
-      <nav
-        className="pb-safe fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-card md:hidden"
-        aria-label="Navigation principale"
-      >
-        {NAV.map((n) => (
-          <NavLink
-            key={n.to}
-            to={n.to}
-            end={n.end}
-            className={({ isActive }) =>
-              `flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-base leading-tight tracking-tight font-medium ${isActive ? 'text-accent' : 'text-muted'}`
-            }
-          >
-            <span className="relative"><Icon d={n.icon} />{n.to === '/votes' && <Badge n={todo} />}</span>
-            {n.label}
-          </NavLink>
-        ))}
-      </nav>
+      <PlayerBar />
     </div>
   )
 }
