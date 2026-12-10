@@ -51,3 +51,78 @@ body {
 .rounded-full:not(.round) {
   border-radius: 3px;
 }
+
+/* ---------------------------------------------------------------- confort */
+
+/* Courbe douce : départ franc, arrivée très progressive. */
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Retour tactile et transitions douces sur tout ce qui se touche. */
+a,
+button,
+summary,
+[role='tab'] {
+  transition:
+    background-color 220ms var(--ease-soft),
+    border-color 220ms var(--ease-soft),
+    color 220ms var(--ease-soft),
+    opacity 220ms var(--ease-soft),
+    box-shadow 220ms var(--ease-soft),
+    transform 180ms var(--ease-soft);
+}
+button:not(:disabled):active,
+summary:active {
+  transform: scale(0.98);
+}
+
+/* Bloc qui réagit au survol (cartes cliquables). */
+.lift:hover {
+  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-line));
+  background-color: color-mix(in oklab, var(--color-card) 92%, white);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet {
+  from { opacity: 0.4; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes menu {
+  from { opacity: 0; transform: translateY(-3px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Arrivée d'une page. */
+  .rise { animation: rise 450ms var(--ease-soft) both; }
+  /* Éléments d'une liste qui arrivent l'un après l'autre (vite, pour ne pas fatiguer l'œil). */
+  .stagger > * { animation: rise 500ms var(--ease-soft) both; }
+  .stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .stagger > *:nth-child(7) { animation-delay: 230ms; }
+  .stagger > *:nth-child(n + 8) { animation-delay: 250ms; }
+  /* Contenu qui se déplie. */
+  .reveal { animation: reveal 340ms var(--ease-soft) both; }
+  /* Lecteur qui s'ouvre, menus. */
+  .sheet-up { animation: sheet 420ms var(--ease-soft) both; }
+  .menu-in { animation: menu 240ms var(--ease-soft) both; transform-origin: top right; }
+  /* Choix qui vient d'être fait. */
+  .pop { animation: pop 320ms var(--ease-soft); }
+  details[open] > :not(summary) { animation: menu 240ms var(--ease-soft) both; transform-origin: top right; }
+}

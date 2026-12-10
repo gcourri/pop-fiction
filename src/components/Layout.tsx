@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
@@ -124,7 +125,9 @@ function Shell() {
       </div>
 
       <main className={`mx-auto w-full max-w-3xl px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-10'}`}>
-        <Outlet />
+        <RouteFade>
+          <Outlet />
+        </RouteFade>
       </main>
 
       <PlayerBar />
@@ -133,3 +136,8 @@ function Shell() {
 }
 
 /** Chaque page arrive en fondu léger. */
+
+function RouteFade({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation()
+  return <div key={pathname} className="rise">{children}</div>
+}
