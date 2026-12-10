@@ -1,3 +1,5 @@
+import { SoundTouchNode } from '@soundtouchjs/audio-worklet'
+import processorUrl from '@soundtouchjs/audio-worklet/processor?url'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import type { SongVersion } from './types'
@@ -16,6 +18,7 @@ export interface QueueItem {
 
 export type LoopMode = 'off' | 'all' | 'one'
 export const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const
+export const MAX_SEMITONES = 6
 
 interface PlayerState {
   queue: QueueItem[]
@@ -26,6 +29,10 @@ interface PlayerState {
   duration: number
   loop: LoopMode
   rate: number
+  /** Transposition en demi-tons (0 = tonalité d'origine). */
+  semitones: number
+  /** La tonalité peut-elle être changée pour le morceau en cours ? */
+  pitchAvailable: boolean
   loadingTrack: boolean
   error: string | null
   /** Boucle sur un passage (A → B), en secondes. */
@@ -46,6 +53,7 @@ interface PlayerState {
   seek: (t: number) => void
   setLoop: (l: LoopMode) => void
   setRate: (r: number) => void
+  setSemitones: (n: number) => void
   stop: () => void
 }
 
@@ -105,6 +113,16 @@ export async function buildQueue(songs: { id: string; title: string; artist: str
   return { items, skipped: songs.length - items.length }
 }
 
+/** Le son d'un autre site ne peut être retravaillé que s'il l'autorise : on s'en tient aux fichiers du site et de Supabase. */
+function canProcess(source: Source) {
+  if (source.path) return true
+  try {
+    return new URL(source.url!, location.href).origin === location.origin
+  } catch {
+    return false
+  }
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [index, setIndex] = useState(0)
@@ -116,23 +134,62 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [loadingTrack, setLoadingTrack] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ab, setAb] = useState<{ a: number | null; b: number | null }>({ a: null, b: null })
+  const [semitones, setSemitonesState] = useState(0)
+  const [fxBroken, setFxBroken] = useState(false)
 
+  // Deux lecteurs : « plain » pour l'écoute normale, « fx » branché sur le changement de tonalité.
+  // audio.current désigne celui qui joue. On ne passe par « fx » que si la tonalité est changée,
+  // pour garder la lecture écran verrouillé sur téléphone dans le cas normal.
   const audio = useRef<HTMLAudioElement | null>(null)
+  const plain = useRef<HTMLAudioElement | null>(null)
+  const fx = useRef<HTMLAudioElement | null>(null)
+  const graph = useRef<{ ctx: AudioContext; node: SoundTouchNode } | null>(null)
+  const srcRef = useRef<string | null>(null)
   const autoplay = useRef(true)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
-  const live = useRef({ queue, index, loop, rate, ab, time: 0 })
-  live.current = { ...live.current, queue, index, loop, rate, ab }
+  const live = useRef({ queue, index, loop, rate, ab, semitones, time: 0 })
+  live.current = { ...live.current, queue, index, loop, rate, ab, semitones }
 
   const current = queue[index] ?? null
 
   // ------------------------------------------------------------------ audio
-  if (!audio.current && typeof Audio !== 'undefined') {
-    audio.current = new Audio()
-    audio.current.preload = 'auto'
+  if (!plain.current && typeof Audio !== 'undefined') {
+    plain.current = new Audio()
+    plain.current.preload = 'auto'
+    fx.current = new Audio()
+    fx.current.preload = 'auto'
+    fx.current.crossOrigin = 'anonymous'
+    fx.current.preservesPitch = false
+    audio.current = plain.current
   }
 
   const pauseAll = useCallback(() => {
-    audio.current?.pause()
+    plain.current?.pause()
+    fx.current?.pause()
+  }, [])
+
+  const wantFx = useCallback(() => {
+    const it = live.current.queue[live.current.index]
+    return Boolean(graph.current && it && live.current.semitones !== 0 && canProcess(it.source))
+  }, [])
+
+  // Passe d'un lecteur à l'autre en gardant la position et l'état lecture/pause.
+  const switchTo = useCallback((el: HTMLAudioElement) => {
+    const old = audio.current
+    if (!old || old === el || !srcRef.current) return
+    const t = old.currentTime
+    const wasPlaying = !old.paused
+    old.pause()
+    audio.current = el
+    el.playbackRate = live.current.rate
+    const resume = () => {
+      el.currentTime = t
+      if (wasPlaying) el.play().catch(() => setPlaying(false))
+    }
+    if (el.src !== srcRef.current) {
+      el.src = srcRef.current
+      el.addEventListener('loadedmetadata', resume, { once: true })
+    } else resume()
   }, [])
 
   const handleEnded = useCallback(() => {
@@ -156,8 +213,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const a = audio.current
-    if (!a) return
+    const els = [plain.current, fx.current].filter((e): e is HTMLAudioElement => Boolean(e))
+    const cleanups = els.map((a) => attach(a))
+    return () => cleanups.forEach((c) => c())
+  }, [handleEnded])
+
+  function attach(a: HTMLAudioElement) {
+    const mine = (fn: () => void) => () => {
+      if (audio.current === a) fn()
+    }
     const onTime = () => {
       const { ab: l } = live.current
       if (l.b != null && a.currentTime >= l.b) a.currentTime = l.a ?? 0
@@ -168,23 +232,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onPlay = () => setPlaying(true)
     const onPause = () => setPlaying(false)
     const onErr = () => {
-      if (live.current.queue[live.current.index]) setError('Lecture impossible de ce fichier.')
+      if (!live.current.queue[live.current.index]) return
+      // Le changement de tonalité n'a pas pu lire ce fichier : on revient à la lecture normale.
+      if (a === fx.current && plain.current) {
+        setFxBroken(true)
+        switchTo(plain.current)
+        return
+      }
+      setError('Lecture impossible de ce fichier.')
     }
-    a.addEventListener('timeupdate', onTime)
-    a.addEventListener('loadedmetadata', onMeta)
-    a.addEventListener('play', onPlay)
-    a.addEventListener('pause', onPause)
-    a.addEventListener('ended', handleEnded)
-    a.addEventListener('error', onErr)
-    return () => {
-      a.removeEventListener('timeupdate', onTime)
-      a.removeEventListener('loadedmetadata', onMeta)
-      a.removeEventListener('play', onPlay)
-      a.removeEventListener('pause', onPause)
-      a.removeEventListener('ended', handleEnded)
-      a.removeEventListener('error', onErr)
-    }
-  }, [handleEnded])
+    const handlers: [string, () => void][] = [
+      ['timeupdate', mine(onTime)],
+      ['loadedmetadata', mine(onMeta)],
+      ['play', mine(onPlay)],
+      ['pause', mine(onPause)],
+      ['ended', mine(handleEnded)],
+      ['error', mine(onErr)],
+    ]
+    handlers.forEach(([ev, fn]) => a.addEventListener(ev, fn))
+    return () => handlers.forEach(([ev, fn]) => a.removeEventListener(ev, fn))
+  }
 
   // ------------------------------------------------------------- chargement
   useEffect(() => {
@@ -194,6 +261,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setTime(0)
     setDuration(0)
     setAb({ a: null, b: null })
+    setFxBroken(false)
     setLoadingTrack(true)
     pauseAll()
 
@@ -208,7 +276,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         src = data.signedUrl
       }
-      const a = audio.current!
+      srcRef.current = src!
+      const a = wantFx() ? fx.current! : plain.current!
+      audio.current = a
       a.src = src!
       a.playbackRate = live.current.rate
       setLoadingTrack(false)
@@ -283,12 +353,46 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const setRate = useCallback((r: number) => {
     setRateState(r)
-    if (audio.current) audio.current.playbackRate = r
+    if (plain.current) plain.current.playbackRate = r
+    if (fx.current) fx.current.playbackRate = r
+    if (graph.current) graph.current.node.playbackRate.value = r
   }, [])
+
+  // Appelé depuis un bouton : le navigateur n'autorise le son retravaillé qu'après un geste.
+  const setSemitones = useCallback(
+    async (n: number) => {
+      const v = Math.max(-MAX_SEMITONES, Math.min(MAX_SEMITONES, Math.round(n)))
+      setSemitonesState(v)
+      live.current.semitones = v
+      if (v !== 0 && !graph.current && fx.current) {
+        try {
+          const ctx = new AudioContext()
+          await SoundTouchNode.register(ctx, processorUrl)
+          const node = new SoundTouchNode({ context: ctx })
+          node.connect(ctx.destination)
+          ctx.createMediaElementSource(fx.current).connect(node)
+          graph.current = { ctx, node }
+        } catch {
+          setFxBroken(true)
+          return
+        }
+      }
+      if (graph.current) {
+        void graph.current.ctx.resume()
+        graph.current.node.pitchSemitones.value = v
+        graph.current.node.playbackRate.value = live.current.rate
+      }
+      const target = wantFx() ? fx.current : plain.current
+      if (target) switchTo(target)
+    },
+    [wantFx, switchTo],
+  )
 
   const stop = useCallback(() => {
     pauseAll()
-    if (audio.current) audio.current.removeAttribute('src')
+    plain.current?.removeAttribute('src')
+    fx.current?.removeAttribute('src')
+    srcRef.current = null
     setQueue([])
     setIndex(0)
     setPlaying(false)
@@ -323,6 +427,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         duration,
         loop,
         rate,
+        semitones,
+        pitchAvailable: Boolean(current && canProcess(current.source) && !fxBroken),
         loadingTrack,
         error,
         ab,
@@ -339,6 +445,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         seek,
         setLoop: setLoopState,
         setRate,
+        setSemitones: (n) => void setSemitones(n),
         stop,
       }}
     >

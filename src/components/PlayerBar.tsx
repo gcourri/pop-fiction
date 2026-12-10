@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDuration } from '../lib/format'
-import { RATES, usePlayer, type LoopMode } from '../lib/player'
+import { MAX_SEMITONES, RATES, usePlayer, type LoopMode } from '../lib/player'
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
 const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
@@ -117,7 +117,9 @@ export default function PlayerBar() {
               >
                 {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
               </select>
-              <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+              <PitchControl />
+            </div>
+            <div className="flex items-center justify-center gap-2">
               <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
                 className={`h-11 min-w-11 rounded-full border px-3 font-bold ${p.ab.a != null ? 'border-green-700 bg-green-700 text-white' : 'border-line text-muted'}`}>
                 In
@@ -243,6 +245,30 @@ function Timeline() {
         <span>{formatDuration(Math.floor(p.time))}</span>
         <span>{dur ? formatDuration(Math.floor(dur)) : '--:--'}</span>
       </div>
+    </div>
+  )
+}
+
+/** ♭ / ♯ : transposer le morceau par demi-tons, sans changer le tempo. Toucher le nombre revient à l'original. */
+function PitchControl() {
+  const p = usePlayer()
+  const n = p.semitones
+  const off = !p.pitchAvailable
+  const label = n === 0 ? '0' : n > 0 ? `+${n}` : `−${-n}`
+  const why = off ? 'Tonalité modifiable seulement pour les fichiers déposés sur le site' : undefined
+  const b = 'flex h-11 w-10 items-center justify-center text-xl font-semibold disabled:opacity-30'
+  return (
+    <div
+      className={`flex items-center rounded-full border ${n !== 0 && !off ? 'border-accent text-accent-dark' : 'border-line text-muted'}`}
+      title={why ?? 'Tonalité (demi-tons)'}
+      role="group"
+      aria-label="Tonalité"
+    >
+      <button className={b} disabled={off || n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton">♭</button>
+      <button className="h-11 min-w-8 font-semibold disabled:opacity-30" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
+        {label}
+      </button>
+      <button className={b} disabled={off || n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton">♯</button>
     </div>
   )
 }
