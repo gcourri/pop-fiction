@@ -85,7 +85,7 @@ export default function PlayerBar() {
             <div>
               <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
               <p className="text-muted">{c.artist}</p>
-              {p.error && <p className="mt-1 text-red-700">{p.error}</p>}
+              {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
             </div>
 
             <Timeline />
@@ -230,7 +230,7 @@ function Timeline() {
       >
         <div className="absolute inset-x-0 top-7 h-1.5 rounded-full bg-line" />
         {regionStart != null && regionEnd != null && (
-          <div className="absolute top-6 h-3.5 rounded bg-amber-300/60" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
+          <div className="absolute top-6 h-3.5 rounded bg-gold/35" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
         )}
         <div className="absolute top-7 left-0 h-1.5 rounded-full bg-accent" style={{ width: pct(p.time) }} />
         <div className="absolute top-[22px] h-4 w-4 -translate-x-1/2 rounded-full bg-accent shadow" style={{ left: pct(p.time) }} />

@@ -202,9 +202,9 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
   const choiceCls = (c: VoteChoice) => {
     const on = mine === c
     const colors: Record<VoteChoice, string> = {
-      oui: on ? 'bg-green-600 text-white border-green-600' : 'hover:bg-green-50',
-      non: on ? 'bg-red-600 text-white border-red-600' : 'hover:bg-red-50',
-      sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-gray-100',
+      oui: on ? 'bg-green-600 text-white border-green-600' : 'hover:bg-green-950/50',
+      non: on ? 'bg-red-600 text-white border-red-600' : 'hover:bg-red-950/50',
+      sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-white/10',
     }
     return `min-h-12 flex-1 rounded-xl border border-line px-2 font-semibold disabled:opacity-60 ${colors[c]}`
   }
@@ -249,7 +249,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
                 value={why}
                 onChange={(e) => setWhy(e.target.value)}
                 placeholder="ex. Trop aigu pour moi, parfait pour finir le concert…"
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base focus:border-accent"
+                className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base focus:border-accent"
               />
             </label>
             <div className="flex gap-2">
@@ -288,7 +288,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
                 rows={2}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base focus:border-accent"
+                className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base focus:border-accent"
               />
             </label>
             <div className="flex gap-2">
@@ -297,7 +297,7 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
             </div>
           </form>
         ) : data.vetoesLeft > 0 ? (
-          <button onClick={() => setVetoOpen(true)} className="min-h-11 text-red-700 hover:underline">
+          <button onClick={() => setVetoOpen(true)} className="min-h-11 text-red-400 hover:underline">
             Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''})
           </button>
         ) : (
@@ -313,9 +313,9 @@ function ResultCard({ song, data }: { song: SongRow; data: Data }) {
   const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
   const badge: Record<string, string> = {
-    valide: 'bg-green-50 text-green-900 border-green-200',
-    refuse: 'bg-gray-100 text-gray-800 border-gray-200',
-    veto: 'bg-red-50 text-red-800 border-red-200',
+    valide: 'bg-green-950/50 text-green-300 border-green-900',
+    refuse: 'bg-white/10 text-gray-200 border-white/15',
+    veto: 'bg-red-950/50 text-red-300 border-red-900',
   }
 
   return (
@@ -327,14 +327,14 @@ function ResultCard({ song, data }: { song: SongRow; data: Data }) {
         </span>
       </div>
       <p className="mt-3">
-        <span className="font-semibold text-green-800">{count('oui')} oui</span> ·{' '}
-        <span className="font-semibold text-red-800">{count('non')} non</span> ·{' '}
+        <span className="font-semibold text-green-400">{count('oui')} oui</span> ·{' '}
+        <span className="font-semibold text-red-300">{count('non')} non</span> ·{' '}
         <span className="text-muted">{count('sans_avis')} sans avis</span>
         <span className="text-muted"> — {formatDate(song.status_changed_at, { day: 'numeric', month: 'long' })}</span>
       </p>
       <Explanations votes={votes} data={data} />
       {vetoes.map((v) => (
-        <p key={v.member_id + v.created_at} className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-red-900">
+        <p key={v.member_id + v.created_at} className="mt-2 rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
           <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
         </p>
       ))}
@@ -345,7 +345,7 @@ function ResultCard({ song, data }: { song: SongRow; data: Data }) {
 function Explanations({ votes, data }: { votes: VoteRow[]; data: Data }) {
   const withText = votes.filter((v) => v.comment)
   if (withText.length === 0) return null
-  const color: Record<VoteChoice, string> = { oui: 'text-green-800', non: 'text-red-800', sans_avis: 'text-muted' }
+  const color: Record<VoteChoice, string> = { oui: 'text-green-400', non: 'text-red-300', sans_avis: 'text-muted' }
   return (
     <ul className="mt-3 flex flex-col gap-1">
       {withText.map((v) => (

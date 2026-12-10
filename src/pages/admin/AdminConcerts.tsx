@@ -53,7 +53,7 @@ export default function AdminConcerts() {
                     <span className="block truncate font-semibold">{c.title}</span>
                     <span className="text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <span className={`shrink-0 text-sm ${c.is_public ? 'font-semibold text-green-800' : 'text-muted'}`}>{c.is_public ? 'Public' : 'Privé'}</span>
+                  <span className={`shrink-0 text-sm ${c.is_public ? 'font-semibold text-green-400' : 'text-muted'}`}>{c.is_public ? 'Public' : 'Privé'}</span>
                 </button>
                 {openPast === c.id && <PastConcert concert={c} onChange={done} onDeleted={(t) => { setOpenPast(null); done(t) }} />}
               </li>

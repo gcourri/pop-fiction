@@ -48,7 +48,7 @@ function Menu({ v, song, onFirst, onDelete }: { v: SongVersion; song: SongLite; 
       <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}>⋯</summary>
       <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
         {canFirst && <button onClick={onFirst} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
-        {canDelete && <button onClick={onDelete} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer</button>}
+        {canDelete && <button onClick={onDelete} className="flex min-h-11 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>}
       </div>
     </details>
   )
@@ -159,7 +159,7 @@ function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string;
     onDone(true)
   }
 
-  const input = 'min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base'
+  const input = 'min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base'
   const tab = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-line bg-card p-3">

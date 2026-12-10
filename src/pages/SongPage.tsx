@@ -96,7 +96,7 @@ export default function SongPage() {
             <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
               {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
-              <button onClick={remove} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer le morceau</button>
+              <button onClick={remove} className="flex min-h-11 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
             </div>
           </details>
         )}

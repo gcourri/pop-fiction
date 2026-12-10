@@ -92,7 +92,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Chercher un morceau"
               aria-label="Chercher un morceau"
-              className="min-h-11 flex-1 rounded-xl border border-line bg-white px-3 text-base"
+              className="min-h-11 flex-1 rounded-xl border border-line bg-field px-3 text-base"
             />
             <Button variant="ghost" onClick={() => { setAdding(false); setSearch('') }}>Fermer</Button>
           </div>
@@ -127,7 +127,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
               </span>
               <button aria-label="Monter" disabled={busy || i === 0} onClick={() => move(i, -1)} className="min-h-11 min-w-11 rounded-lg text-xl hover:bg-accent-soft disabled:opacity-30">↑</button>
               <button aria-label="Descendre" disabled={busy || i === program.length - 1} onClick={() => move(i, 1)} className="min-h-11 min-w-11 rounded-lg text-xl hover:bg-accent-soft disabled:opacity-30">↓</button>
-              <button aria-label={`Retirer ${p.songs.title}`} disabled={busy} onClick={() => remove(p)} className="min-h-11 min-w-11 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-30">✕</button>
+              <button aria-label={`Retirer ${p.songs.title}`} disabled={busy} onClick={() => remove(p)} className="min-h-11 min-w-11 rounded-lg text-red-400 hover:bg-red-950/50 disabled:opacity-30">✕</button>
             </li>
           ))}
         </ol>

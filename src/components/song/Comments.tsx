@@ -57,7 +57,7 @@ export default function Comments({ songId, names, onCount }: { songId: string; n
                   </p>
                   <p className="whitespace-pre-line break-words">{r.body}</p>
                   {(r.author_id === me.id || isAdmin) && (
-                    <button onClick={() => remove(r)} className="min-h-11 text-sm text-red-700 hover:underline">Supprimer</button>
+                    <button onClick={() => remove(r)} className="min-h-11 text-sm text-red-400 hover:underline">Supprimer</button>
                   )}
                 </div>
               </li>
@@ -73,7 +73,7 @@ export default function Comments({ songId, names, onCount }: { songId: string; n
           onChange={(e) => setBody(e.target.value)}
           placeholder="Une remarque, une idée d’arrangement…"
           aria-label="Nouveau commentaire"
-          className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base"
+          className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base"
         />
         {error && <Notice kind="error">{error}</Notice>}
         <div><Button type="submit" variant="secondary" disabled={busy || !body.trim()}>Commenter</Button></div>

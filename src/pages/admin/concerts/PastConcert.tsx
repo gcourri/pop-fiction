@@ -85,9 +85,9 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{v.title || 'Vidéo'}</span>
                     <a href={v.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm text-accent hover:underline">{v.url}</a>
-                    {!youtubeId(v.url) && <span className="text-sm text-amber-800">Pas un lien YouTube : il apparaîtra comme simple lien sur la page publique.</span>}
+                    {!youtubeId(v.url) && <span className="text-sm text-amber-300">Pas un lien YouTube : il apparaîtra comme simple lien sur la page publique.</span>}
                   </span>
-                  <button onClick={() => removeVideo(v)} className="min-h-11 shrink-0 text-red-700 hover:underline">Retirer</button>
+                  <button onClick={() => removeVideo(v)} className="min-h-11 shrink-0 text-red-400 hover:underline">Retirer</button>
                 </li>
               ))}
             </ul>
@@ -157,7 +157,7 @@ function PerfRow({ perf, videos, onSaved }: { perf: Perf; videos: Video[]; onSav
     onSaved()
   }
 
-  const select = 'min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-base'
+  const select = 'min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-field px-3 text-base'
   return (
     <li className="rounded-xl bg-paper px-3 py-2">
       <p className="font-medium">{perf.songs.title}</p>
@@ -168,11 +168,11 @@ function PerfRow({ perf, videos, onSaved }: { perf: Perf; videos: Video[]; onSav
           {perf.video_url && !videos.some((v) => v.url === perf.video_url) && <option value={perf.video_url}>{perf.video_url}</option>}
         </select>
         {video && (
-          <input value={start} onChange={(e) => setStart(e.target.value)} placeholder="début 12:34" aria-label="Début dans la vidéo" inputMode="numeric" className="min-h-11 w-28 rounded-xl border border-line bg-white px-3 text-base" />
+          <input value={start} onChange={(e) => setStart(e.target.value)} placeholder="début 12:34" aria-label="Début dans la vidéo" inputMode="numeric" className="min-h-11 w-28 rounded-xl border border-line bg-field px-3 text-base" />
         )}
         {dirty && <Button variant="secondary" onClick={save}>Enregistrer</Button>}
       </div>
-      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
     </li>
   )
 }

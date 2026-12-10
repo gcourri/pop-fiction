@@ -92,7 +92,7 @@ function ProfileMenu() {
           <Link role="menuitem" to="/profil" className={item}>Mon profil</Link>
           {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
           <Link role="menuitem" to="/videos" className={item}>Page publique</Link>
-          <button role="menuitem" onClick={signOut} className={`${item} text-red-700`}>Déconnexion</button>
+          <button role="menuitem" onClick={signOut} className={`${item} text-red-400`}>Déconnexion</button>
         </div>
       )}
     </div>

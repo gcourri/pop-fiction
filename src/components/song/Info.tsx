@@ -56,7 +56,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
 
   const facts = [info.key && `Tonalité ${info.key}`, info.bpm && `${info.bpm} bpm`, info.duration_sec != null && formatDuration(info.duration_sec)].filter(Boolean) as string[]
   const empty = !facts.length && !info.notes && !info.lyrics_url && !info.lyrics_text
-  const area = 'w-full rounded-xl border border-line bg-white px-3 py-2 text-base'
+  const area = 'w-full rounded-xl border border-line bg-field px-3 py-2 text-base'
 
   return (
     <section>

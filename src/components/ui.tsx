@@ -4,8 +4,11 @@ import { initials } from '../lib/format'
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className={`font-display text-2xl font-bold tracking-tight text-ink ${className}`}>
-      Pop <span className="text-accent">Fiction</span>
+    <span
+      className={`inline-block font-logo text-[1.7rem] leading-none tracking-wide text-gold uppercase ${className}`}
+      style={{ textShadow: '2px 2px 0 var(--color-accent), 3px 3px 0 #000' }}
+    >
+      Pop Fiction
     </span>
   )
 }
@@ -15,7 +18,7 @@ const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-white hover:bg-accent-dark disabled:opacity-60',
   secondary: 'bg-card text-ink border border-line hover:bg-accent-soft disabled:opacity-60',
   ghost: 'text-accent hover:bg-accent-soft disabled:opacity-60',
-  danger: 'bg-card text-red-700 border border-red-200 hover:bg-red-50 disabled:opacity-60',
+  danger: 'bg-card text-red-400 border border-red-900 hover:bg-red-950/50 disabled:opacity-60',
 }
 const BASE =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition-colors'
@@ -86,7 +89,7 @@ export function Field({
     <label className="block">
       <span className="mb-1 block font-medium">{label}</span>
       <input
-        className="min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-accent"
+        className="min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-accent"
         {...props}
       />
       {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}
@@ -120,8 +123,8 @@ export function Spinner({ label = 'Chargement…' }: { label?: string }) {
 export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'ok'; children: ReactNode }) {
   const styles = {
     info: 'bg-accent-soft text-ink',
-    error: 'bg-red-50 text-red-800 border border-red-200',
-    ok: 'bg-green-50 text-green-900 border border-green-200',
+    error: 'bg-red-950/50 text-red-300 border border-red-900',
+    ok: 'bg-green-950/50 text-green-300 border border-green-900',
   }
   return (
     <p className={`rounded-xl px-3 py-2 ${styles[kind]}`} role={kind === 'error' ? 'alert' : 'status'}>
