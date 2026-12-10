@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { initials } from '../../lib/format'
-import { colorMap } from '../../lib/members'
+import { colorMap, memberLabels } from '../../lib/members'
 
 interface Member { id: string; display_name: string; active: boolean }
 
@@ -21,6 +21,7 @@ export default function Players({ songId, members }: { songId: string; members: 
 
   const active = members.filter((m) => m.active)
   const colors = colorMap(active)
+  const labels = memberLabels(active)
   if (!ids) return null
   const shown = isAdmin ? active : active.filter((m) => ids.has(m.id))
   if (shown.length === 0) return null
@@ -50,9 +51,9 @@ export default function Players({ songId, members }: { songId: string; members: 
                 className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold"
                 style={on ? { background: color, borderColor: color, color: 'white' } : { borderColor: color, color, opacity: 0.45 }}
               >
-                {initials(m.display_name)}
+                {labels.get(m.id) ?? initials(m.display_name)}
               </span>
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
+              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                 {m.display_name}
               </span>
             </>

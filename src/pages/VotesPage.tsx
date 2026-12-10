@@ -5,6 +5,8 @@ import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { STATUS_LABEL, VOTE_LABEL, type SongStatus, type VoteChoice } from '../lib/types'
 import { Button, ButtonLink, EmptyState, Notice, Spinner } from '../components/ui'
+import MemberDot from '../components/MemberDot'
+import { colorMap, memberLabels } from '../lib/members'
 
 interface SongRow {
   id: string
@@ -33,6 +35,36 @@ interface Data {
   links: Map<string, string>
   vetoesLeft: number
   windowDays: number
+  colors: Map<string, string>
+  labels: Map<string, string>
+}
+
+/** Pastille d'un membre, entourée de la couleur de son vote si on le donne. */
+function Dot({ data, id, vote, size }: { data: Data; id: string; vote?: VoteChoice; size?: number }) {
+  const m = data.members.get(id)
+  return <MemberDot name={m?.display_name ?? 'Ancien membre'} label={data.labels.get(id) ?? '?'} color={data.colors.get(id)} vote={vote} size={size} />
+}
+
+/** Qui a voté quoi : pour chaque choix, le nombre puis les pastilles. */
+function Voters({ votes, data }: { votes: VoteRow[]; data: Data }) {
+  const groups: { c: VoteChoice; cls: string }[] = [
+    { c: 'oui', cls: 'bg-green-950/60 text-green-400' },
+    { c: 'non', cls: 'bg-red-950/60 text-red-400' },
+    { c: 'sans_avis', cls: 'bg-white/10 text-muted' },
+  ]
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      {groups.map(({ c, cls }) => {
+        const list = votes.filter((v) => v.choice === c)
+        return (
+          <div key={c} className="flex items-center gap-2">
+            <span title={VOTE_LABEL[c]} className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-bold ${cls}`}>{list.length}</span>
+            {list.map((v) => <Dot key={v.member_id} data={data} id={v.member_id} vote={v.choice} size={26} />)}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 const PAGE = 20
@@ -97,6 +129,8 @@ export default function VotesPage() {
       votes: (votesRes.data ?? []) as VoteRow[],
       vetoes: (vetoesRes.data ?? []) as VetoRow[],
       members: new Map(((membersRes.data ?? []) as Member[]).map((m) => [m.id, m])),
+      colors: colorMap(((membersRes.data ?? []) as Member[]).filter((m) => m.active)),
+      labels: memberLabels((membersRes.data ?? []) as Member[]),
       links: new Map(((versionsRes.data ?? []) as { id: string; url: string | null }[]).filter((v) => v.url).map((v) => [v.id, v.url!])),
       vetoesLeft: typeof leftRes.data === 'number' ? leftRes.data : 0,
       windowDays: (setRes.data as { veto_window_days?: number } | null)?.veto_window_days ?? 7,
@@ -197,7 +231,6 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const voted = new Set(votes.map((v) => v.member_id))
   const waiting = active.filter((m) => !voted.has(m.id))
   const ratio = song.vote_rules?.majority_ratio ?? 0.5
-  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
   const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
 
   async function vote(choice: VoteChoice, comment?: string) {
@@ -264,9 +297,14 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="text-sm text-muted">
-          {votes.length}/{active.length} ont voté
-          {waiting.length > 0 && <> · on attend {waiting.map((m) => m.display_name).join(', ')}</>}
+          {votes.length}/{active.length}
         </p>
+        {waiting.length > 0 && (
+          <div className="flex flex-1 flex-wrap items-center gap-1.5" aria-label={`On attend ${waiting.map((m) => m.display_name).join(', ')}`}>
+            <span className="text-sm text-muted">on attend</span>
+            {waiting.map((m) => <Dot key={m.id} data={data} id={m.id} size={24} />)}
+          </div>
+        )}
         <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
           {more ? 'Moins' : 'Plus'} <span className={`transition-transform ${more ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
         </button>
@@ -274,19 +312,12 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
 
-      {more && (
-        <div className="mt-2 flex flex-col gap-1 border-t border-line pt-3 text-sm">
-          <p className="text-muted">
-            {proposer ? `Proposé par ${proposer}` : 'Proposé'} le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · validé s’il y a {majorityText(ratio)} (Sans avis ne compte pas)
-          </p>
-          {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
-          <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
       {mine &&
         (why === null ? (
-          <div className="mt-2">
-            {myVote?.comment && <p className="text-sm italic">Ton explication : « {myVote.comment} »</p>}
-            <button onClick={() => setWhy(myVote?.comment ?? '')} className="min-h-11 text-accent hover:underline">
-              {myVote?.comment ? 'Modifier ton explication' : 'Expliquer ton vote (facultatif)'}
+          <div className="mt-2 flex items-center gap-2">
+            {myVote?.comment && <p className="min-w-0 flex-1 rounded-xl bg-paper px-3 py-2 text-sm">{myVote.comment}</p>}
+            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
+              💬 {myVote?.comment ? 'Modifier' : 'Ajouter un commentaire'}
             </button>
           </div>
         ) : (
@@ -298,7 +329,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
             }}
           >
             <label className="block">
-              <span className="mb-1 block font-medium">Pourquoi « {VOTE_LABEL[mine]} » ?</span>
+              <span className="mb-1 block text-sm font-medium">Ton commentaire (vote « {VOTE_LABEL[mine]} »)</span>
               <textarea
                 autoFocus
                 rows={2}
@@ -315,6 +346,18 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
             </div>
           </form>
         ))}
+
+      {more && (
+        <div className="mt-2 flex flex-col gap-1 border-t border-line pt-3 text-sm">
+          <div className="flex items-start gap-3">
+            <span className="pt-0.5">{song.proposed_by ? <Dot data={data} id={song.proposed_by} /> : <span className="inline-block w-7" />}</span>
+            <div className="min-w-0 flex-1">
+              {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
+              <p className="text-muted">Proposé le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}</p>
+            </div>
+          </div>
+          <p className="text-muted">Validé s’il y a {majorityText(ratio)} (Sans avis ne compte pas).</p>
+          <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
       {isAdmin && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2">
           <span className="text-sm font-semibold text-muted">Admin :</span>
@@ -338,7 +381,6 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const votes = data.votes.filter((v) => v.song_id === song.id)
-  const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
   const votedNo = votes.some((v) => v.member_id === meId && v.choice === 'non')
   const until = formatDate(song.veto_until!, { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -363,9 +405,8 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
         </Link>
         <span className="shrink-0 rounded-full bg-green-950/60 px-2.5 py-0.5 text-sm font-semibold text-green-400">Validé</span>
       </div>
-      <p className="mt-1 text-sm text-muted">
-        {count('oui')} oui · {count('non')} non · {count('sans_avis')} sans avis — entre dans la bibliothèque {until}
-      </p>
+      <div className="mt-3"><Voters votes={votes} data={data} /></div>
+      <p className="mt-2 text-sm text-muted">Entre dans la bibliothèque {until}</p>
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
       {votedNo &&
         (open ? (
@@ -405,20 +446,13 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   const [error, setError] = useState<string | null>(null)
   const { isAdmin } = useAuth()
   const votes = data.votes.filter((v) => v.song_id === song.id)
-  const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
-  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
   const badge: Record<string, { label: string; cls: string }> = {
     valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
     refuse: { label: 'Refusé', cls: 'bg-red-950/60 text-red-400' },
     veto: { label: 'Veto', cls: 'bg-red-600 text-white' },
   }
   const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
-  const pills: { c: VoteChoice; cls: string }[] = [
-    { c: 'oui', cls: 'bg-green-950/60 text-green-400' },
-    { c: 'non', cls: 'bg-red-950/60 text-red-400' },
-    { c: 'sans_avis', cls: 'bg-white/10 text-muted' },
-  ]
   const canRevote = isAdmin && (song.current === 'refuse' || song.current === 'veto')
 
   async function revote() {
@@ -444,34 +478,33 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
       </button>
       {open && (
         <div className="flex flex-col gap-4 border-t border-line/60 px-4 pt-3 pb-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-1.5" aria-label={`${count('oui')} oui, ${count('non')} non, ${count('sans_avis')} sans avis`}>
-              {pills.map(({ c, cls }) => (
-                <span key={c} title={VOTE_LABEL[c]} className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 font-bold ${cls}`}>
-                  {count(c)}
-                </span>
-              ))}
-            </div>
-            <span className="text-muted">
-              {proposer ?? 'Proposé'} · {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}
-            </span>
-          </div>
-          {song.proposal_reason && <p className="whitespace-pre-line italic text-muted">« {song.proposal_reason} »</p>}
+          <Voters votes={votes} data={data} />
           {vetoes.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2">
               {vetoes.map((v) => (
-                <p key={v.member_id + v.created_at} className="rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
-                  <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
-                </p>
+                <li key={v.member_id + v.created_at} className="flex items-start gap-3">
+                  <span className="pt-1"><Dot data={data} id={v.member_id} vote="non" /></span>
+                  <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-red-950/60 px-3 py-2 text-red-200"><span className="font-bold">Veto</span> · {v.reason}</p>
+                </li>
               ))}
+            </ul>
+          )}
+          <Explanations votes={votes} data={data} />
+          {song.proposal_reason && (
+            <div className="flex items-start gap-3">
+              <span className="pt-1">{song.proposed_by ? <Dot data={data} id={song.proposed_by} /> : <span className="inline-block w-7" />}</span>
+              <p className="min-w-0 flex-1 italic text-muted">« {song.proposal_reason} »</p>
             </div>
           )}
-          {votes.some((v) => v.comment) && <Explanations votes={votes} data={data} />}
           {error && <Notice kind="error">{error}</Notice>}
           <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 whitespace-nowrap text-sm text-muted">
+              {song.proposed_by && !song.proposal_reason && <Dot data={data} id={song.proposed_by} size={24} />}
+              {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
             {canRevote ? (
-              <Button variant="secondary" disabled={busy} onClick={revote}>↻ Remettre en vote</Button>
-            ) : <span />}
+              <button disabled={busy} onClick={revote} className="ml-auto min-h-11 rounded-full border border-line px-3 text-sm font-semibold hover:bg-white/5 disabled:opacity-60">↻ Remettre en vote</button>
+            ) : null}
             <Link
               to={`/morceau/${song.id}`}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-lg text-accent hover:bg-accent-soft"
@@ -490,13 +523,12 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
 function Explanations({ votes, data }: { votes: VoteRow[]; data: Data }) {
   const withText = votes.filter((v) => v.comment)
   if (withText.length === 0) return null
-  const color: Record<VoteChoice, string> = { oui: 'text-green-400', non: 'text-red-300', sans_avis: 'text-muted' }
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-2">
       {withText.map((v) => (
-        <li key={v.member_id} className="rounded-xl bg-paper px-3 py-2">
-          <span className="font-semibold">{data.members.get(v.member_id)?.display_name ?? 'Un membre'}</span>
-          <span className={`font-semibold ${color[v.choice]}`}> · {VOTE_LABEL[v.choice]}</span> : {v.comment}
+        <li key={v.member_id} className="flex items-start gap-3">
+          <span className="pt-1"><Dot data={data} id={v.member_id} vote={v.choice} /></span>
+          <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-paper px-3 py-2">{v.comment}</p>
         </li>
       ))}
     </ul>
