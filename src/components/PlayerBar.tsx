@@ -98,36 +98,38 @@ export default function PlayerBar() {
               <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-8 w-8" /></button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-2">
               <button
                 onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                 aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
-                className={`flex min-h-11 items-center gap-2 rounded-full border px-4 font-semibold ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent bg-accent-soft text-accent-dark'}`}
+                title={LOOP_LABEL[p.loop]}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full border ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent bg-accent-soft text-accent-dark'}`}
               >
                 <I d={LOOP} className="h-5 w-5" />
-                {p.loop === 'off' ? 'Boucle' : p.loop === 'all' ? 'Boucle : liste' : 'Boucle : ce morceau'}
+                {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white">1</span>}
               </button>
-              <label className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4">
-                <span className="font-semibold text-muted">Vitesse</span>
-                <select value={p.rate} onChange={(e) => p.setRate(Number(e.target.value))} className="min-h-9 bg-transparent font-semibold">
-                  {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
-                </select>
-              </label>
+              <select
+                value={p.rate}
+                onChange={(e) => p.setRate(Number(e.target.value))}
+                aria-label="Vitesse de lecture"
+                title="Vitesse"
+                className={`h-11 appearance-none rounded-full border bg-transparent px-3 text-center font-semibold ${p.rate !== 1 ? 'border-accent text-accent-dark' : 'border-line text-muted'}`}
+              >
+                {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
+              </select>
+              <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+              <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
+                className={`h-11 min-w-11 rounded-full border px-3 font-bold ${p.ab.a != null ? 'border-green-700 bg-green-700 text-white' : 'border-line text-muted'}`}>
+                In
+              </button>
+              <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
+                className={`h-11 min-w-11 rounded-full border px-3 font-bold ${p.ab.b != null ? 'border-red-700 bg-red-700 text-white' : 'border-line text-muted'}`}>
+                Out
+              </button>
+              {(p.ab.a != null || p.ab.b != null) && (
+                <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="flex h-11 w-11 items-center justify-center rounded-full text-xl text-muted hover:bg-white/10">✕</button>
+              )}
             </div>
-
-            <section className="rounded-xl border border-line px-3 py-3">
-              <p className="font-semibold">Boucler un passage</p>
-              <p className="mb-2 text-sm text-muted">Touche In au début du passage et Out à la fin, ou fais glisser les marqueurs sur la barre. Retouche un bouton pour enlever son marqueur.</p>
-              <div className="flex gap-2">
-                <button onClick={p.setA} aria-pressed={p.ab.a != null} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.a != null ? 'border-green-700 bg-green-700 text-white' : 'border-line'}`}>
-                  In{p.ab.a != null && <span className="font-normal"> · {formatDuration(Math.floor(p.ab.a))}</span>}
-                </button>
-                <button onClick={p.setB} aria-pressed={p.ab.b != null} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.b != null ? 'border-red-700 bg-red-700 text-white' : 'border-line'}`}>
-                  Out{p.ab.b != null && <span className="font-normal"> · {formatDuration(Math.floor(p.ab.b))}</span>}
-                </button>
-                <button onClick={p.clearAB} disabled={p.ab.a == null && p.ab.b == null} className="min-h-11 rounded-xl border border-line px-3 disabled:opacity-40">Tout effacer</button>
-              </div>
-            </section>
 
             {p.queue.length > 1 && (
               <section>
