@@ -17,6 +17,7 @@ import NotConfiguredPage from './pages/NotConfiguredPage'
 import AdminHome from './pages/admin/AdminHome'
 import AdminMembers from './pages/admin/AdminMembers'
 import AdminRules from './pages/admin/AdminRules'
+import AdminColors from './pages/admin/AdminColors'
 import HistoryPage from './pages/HistoryPage'
 import { AdminPinSetup, AdminUnlock } from './pages/admin/AdminLock'
 
@@ -67,6 +68,7 @@ export default function App() {
           <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
           <Route path="/admin/regles" element={<AdminOnly><AdminRules /></AdminOnly>} />
+          <Route path="/admin/couleurs" element={<AdminOnly><AdminColors /></AdminOnly>} />
           <Route path="/historique" element={<HistoryPage />} />
           <Route path="/video" element={<Navigate to="/historique" replace />} />
           <Route path="/admin/concerts" element={<Navigate to="/historique" replace />} />

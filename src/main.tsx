@@ -7,6 +7,9 @@ import '@fontsource/dm-sans/latin-700.css'
 import './index.css'
 import App from './App'
 import { AuthProvider } from './lib/auth'
+import { loadColors } from './lib/theme'
+
+loadColors()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
