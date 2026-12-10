@@ -118,7 +118,7 @@ export default function LoginPage() {
         </div>
       )}
 
-      <Link to="/videos" className="mt-10 flex min-h-11 items-center justify-center text-muted underline-offset-4 hover:underline">
+      <Link to="/videos" className="mt-10 flex min-h-11 items-center justify-center text-muted hl">
         ← Voir les vidéos du groupe
       </Link>
     </div>

@@ -73,7 +73,7 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
                 </svg>
               </Link>
             )}
-            <Link to={`/morceau/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center py-1 hover:underline">
+            <Link to={`/morceau/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center py-1 hl hl-row">
               <span className="min-w-0">
                 <span className={`font-semibold ${isCurrent ? 'text-accent-dark' : ''}`}>{s.title}</span>
                 {s.artist && <span className="text-muted"> — {s.artist}</span>}

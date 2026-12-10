@@ -35,11 +35,11 @@ export default function Played({ songId }: { songId: string }) {
                 </span>
                 {r.video_url &&
                   (embed ? (
-                    <button onClick={() => setPlaying(open ? null : r.concerts.id)} className="min-h-11 shrink-0 font-semibold text-accent hover:underline">
+                    <button onClick={() => setPlaying(open ? null : r.concerts.id)} className="min-h-11 shrink-0 font-semibold text-accent hl">
                       {open ? 'Fermer' : '▶ Regarder'}
                     </button>
                   ) : (
-                    <a href={videoAt(r.video_url, r.start_seconds)} target="_blank" rel="noopener noreferrer" className="shrink-0 font-semibold text-accent hover:underline">▶ Voir</a>
+                    <a href={videoAt(r.video_url, r.start_seconds)} target="_blank" rel="noopener noreferrer" className="shrink-0 font-semibold text-accent hl">▶ Voir</a>
                   ))}
               </div>
               {open && embed && (

@@ -49,7 +49,7 @@ export default function AdminColors() {
 
   return (
     <div>
-      <Link to="/admin" className="mb-2 inline-flex min-h-11 items-center gap-1 text-muted hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
+      <Link to="/admin" className="mb-2 inline-flex min-h-11 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
       <PageTitle>Couleurs</PageTitle>
       <Card>
         <div className="flex flex-col gap-4">

@@ -271,7 +271,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   return (
     <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
       <div className="flex items-center gap-2">
-        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hover:underline">
+        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </Link>
@@ -311,7 +311,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         (why === null ? (
           <div className="mt-2 flex items-center gap-2">
             {myVote?.comment && <p className="min-w-0 flex-1 rounded-xl bg-paper px-3 py-2 text-sm">{myVote.comment}</p>}
-            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
+            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent hl">
               <MessageCircle className="h-4 w-4" strokeWidth={2.25} aria-hidden /> {myVote?.comment ? 'Modifier' : 'Ajouter un commentaire'}
             </button>
           </div>
@@ -394,7 +394,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   return (
     <li id={song.id} className="scroll-mt-28 rounded-2xl border border-line bg-card p-4">
       <div className="flex items-center gap-2">
-        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hover:underline">
+        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </Link>
@@ -425,7 +425,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
             </div>
           </form>
         ) : data.vetoesLeft > 0 ? (
-          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-red-400 hover:underline">
+          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-red-400 hl">
             Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''}) jusqu’au {until}
           </button>
         ) : (

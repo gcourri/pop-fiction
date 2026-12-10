@@ -153,7 +153,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
             managing ? (
               <div className="flex flex-col gap-2">
                 <PastConcert concert={c} onChange={(t) => onChange(t)} onDeleted={(t) => { setManaging(false); onChange(t) }} />
-                <button onClick={() => setManaging(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Terminé</button>
+                <button onClick={() => setManaging(false)} className="min-h-11 self-start font-semibold text-muted hl">Terminé</button>
               </div>
             ) : (
               <button onClick={() => setManaging(true)} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
@@ -193,7 +193,7 @@ function OtherVideos() {
         (adding ? (
           <div className="flex flex-col gap-2">
             <AddVideo concertId={null} nextPosition={0} onAdded={() => { setAdding(false); setNotice('Vidéo ajoutée. Elle est privée : passe-la en « Public » pour la partager.'); load() }} />
-            <button onClick={() => setAdding(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Annuler</button>
+            <button onClick={() => setAdding(false)} className="min-h-11 self-start font-semibold text-muted hl">Annuler</button>
           </div>
         ) : (
           <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>

@@ -57,7 +57,7 @@ export default function Comments({ songId, names, onCount }: { songId: string; n
                   </p>
                   <p className="whitespace-pre-line break-words">{r.body}</p>
                   {(r.author_id === me.id || isAdmin) && (
-                    <button onClick={() => remove(r)} className="min-h-11 text-sm text-red-400 hover:underline">Supprimer</button>
+                    <button onClick={() => remove(r)} className="min-h-11 text-sm text-red-400 hl">Supprimer</button>
                   )}
                 </div>
               </li>

@@ -90,7 +90,7 @@ export default function SongPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center gap-1 text-muted hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
+        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
         {isAdmin && (
           <details className="relative">
             <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
@@ -109,7 +109,7 @@ export default function SongPage() {
           {song.artist && <span className="font-sans text-xl font-normal text-muted"> — {song.artist}</span>}
         </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
+        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 

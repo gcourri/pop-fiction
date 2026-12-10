@@ -42,7 +42,7 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
           />
         </div>
       ) : (
-        <a href={video.url} target="_blank" rel="noopener noreferrer" className="flex aspect-video items-center justify-center rounded-2xl bg-card text-accent hover:underline">
+        <a href={video.url} target="_blank" rel="noopener noreferrer" className="flex aspect-video items-center justify-center rounded-2xl bg-card text-accent hl">
           <Play className="h-5 w-5" aria-hidden /> Ouvrir la vidéo
         </a>
       )}

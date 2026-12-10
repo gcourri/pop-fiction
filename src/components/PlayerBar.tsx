@@ -86,7 +86,7 @@ export default function PlayerBar() {
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hover:underline">{c.title}</Link>
+                <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl font-bold hl">{c.title}</Link>
                 <p className="text-muted">{c.artist}</p>
                 {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
               </div>
