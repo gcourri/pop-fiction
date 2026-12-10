@@ -26,7 +26,7 @@ export function AdminUnlock() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <PageTitle>🔒 Code admin</PageTitle>
+      <PageTitle>Code admin</PageTitle>
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <p className="text-muted">Pour utiliser l’admin sur cet appareil, saisis ton code personnel. Il ne sera plus demandé ici ensuite.</p>
@@ -77,7 +77,7 @@ export function AdminPinForm({ first, onDone }: { first: boolean; onDone?: () =>
 export function AdminPinSetup() {
   return (
     <div className="mx-auto max-w-sm">
-      <PageTitle>🔒 Ton code admin</PageTitle>
+      <PageTitle>Ton code admin</PageTitle>
       <Card>
         <p className="mb-4 text-muted">
           Tout le groupe partage le même mot de passe : sans code, n’importe qui pourrait se connecter à ton nom et utiliser l’admin.

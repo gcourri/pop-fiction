@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
@@ -76,7 +77,7 @@ function ProfileMenu() {
         <Avatar id={me.id} name={me.display_name} size={36} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+        <div role="menu" className="menu-in absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
           <p className="truncate px-4 py-2 text-sm text-muted">{me.display_name}</p>
           <Link role="menuitem" to="/profil" className={item}>Mon profil</Link>
           {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
@@ -124,10 +125,18 @@ function Shell() {
       </div>
 
       <main className={`mx-auto w-full max-w-3xl px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-10'}`}>
-        <Outlet />
+        <RouteFade>
+          <Outlet />
+        </RouteFade>
       </main>
 
       <PlayerBar />
     </div>
   )
+}
+
+/** Chaque page arrive en fondu léger. */
+function RouteFade({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation()
+  return <div key={pathname} className="rise">{children}</div>
 }

@@ -1,3 +1,4 @@
+import { ChevronDown, Music, Video, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -61,7 +62,7 @@ function PastConcerts() {
   return (
     <div className="flex flex-col gap-3">
       {notice && <Notice kind="ok">{notice}</Notice>}
-      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+      <ul className="stagger flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
         {concerts.map((c) => (
           <ConcertItem
             key={c.id}
@@ -102,13 +103,14 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
           <span className="block truncate text-sm text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="shrink-0 text-sm text-muted" aria-label={`${songs.length} morceaux, ${videos.length} vidéos`}>
-          ♪ {songs.length}{videos.length > 0 && <> · ▶ {videos.length}</>}
+          <span className="inline-flex items-center gap-1"><Music className="h-3.5 w-3.5" aria-hidden />{songs.length}</span>
+          {videos.length > 0 && <span className="ml-2 inline-flex items-center gap-1"><Video className="h-3.5 w-3.5" aria-hidden />{videos.length}</span>}
         </span>
-        <span className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
       {open && (
-        <div className="flex flex-col gap-5 border-t border-line/60 px-4 pt-3 pb-4">
+        <div className="reveal flex flex-col gap-5 border-t border-line/60 px-4 pt-3 pb-4">
           {shown.length > 0 && (
             <div className="flex flex-wrap items-center gap-2" aria-label="Qui a joué">
               {shown.map((m) => {
@@ -154,8 +156,8 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
                 <button onClick={() => setManaging(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Terminé</button>
               </div>
             ) : (
-              <button onClick={() => setManaging(true)} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
-                + Vidéo · Modifier ⋯
+              <button onClick={() => setManaging(true)} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
+                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo · Modifier
               </button>
             )
           )}
@@ -194,7 +196,7 @@ function OtherVideos() {
             <button onClick={() => setAdding(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Annuler</button>
           </div>
         ) : (
-          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">+ Vidéo</button>
+          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>
         ))}
       {videos.length === 0 ? (
         <EmptyState title="Aucune autre vidéo" text="Répétitions, clips… : les vidéos qui ne sont pas d’un concert arrivent ici." />

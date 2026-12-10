@@ -1,3 +1,4 @@
+import { ArrowRight, ChevronLeft, MoreHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -81,7 +82,7 @@ export default function SongPage() {
     { key: 'audio', label: 'Audio', n: nAudio },
     { key: 'infos', label: 'Infos' },
     { key: 'commentaires', label: 'Commentaires', n: counts.comments },
-    { key: 'perso', label: '🔒 Perso', n: nPerso },
+    { key: 'perso', label: 'Perso', n: nPerso },
     ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', n: counts.concerts }] : []),
   ]
   const archivable = song.status === 'valide' || song.status === 'au_travail'
@@ -89,10 +90,10 @@ export default function SongPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center text-muted hover:underline">← Retour</button>
+        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center gap-1 text-muted hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
         {isAdmin && (
           <details className="relative">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin ⋯</summary>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
             <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
               {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
@@ -108,7 +109,7 @@ export default function SongPage() {
           {song.artist && <span className="font-sans text-xl font-normal text-muted"> — {song.artist}</span>}
         </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">En vote : voter →</Link>}
+        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 
@@ -130,7 +131,7 @@ export default function SongPage() {
       </div>
 
       {tab && (
-        <div role="tabpanel">
+        <div key={tab} role="tabpanel" className="reveal">
           {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
           {tab === 'audio' && <AudioTab {...common} versions={shared} />}
           {tab === 'perso' && <PersoTab {...common} versions={versions} />}

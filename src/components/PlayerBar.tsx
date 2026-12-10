@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDuration } from '../lib/format'
@@ -53,7 +54,7 @@ export default function PlayerBar() {
     <div
       ref={box}
       className={`fixed inset-x-0 z-30 border-t border-line bg-card shadow-[0_-4px_16px_rgba(0,0,0,0.3)] ${
-        open ? 'top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-0 pb-[env(safe-area-inset-bottom)]'
+        open ? 'sheet-up top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-0 pb-[env(safe-area-inset-bottom)]'
       }`}
       role="region"
       aria-label="Lecteur"
@@ -129,7 +130,7 @@ export default function PlayerBar() {
                 Out
               </button>
               {(p.ab.a != null || p.ab.b != null) && (
-                <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="flex h-11 w-11 items-center justify-center rounded-full text-xl text-muted hover:bg-white/10">✕</button>
+                <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="flex h-11 w-11 items-center justify-center rounded-full text-xl text-muted hover:bg-white/10"><X className="h-5 w-5" aria-hidden /></button>
               )}
             </div>
 

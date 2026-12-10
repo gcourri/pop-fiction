@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -29,7 +30,7 @@ export default function ProposePage() {
 
   return (
     <div>
-      <Link to="/votes" className="mb-2 inline-flex min-h-11 items-center text-muted hover:underline">← Votes</Link>
+      <Link to="/votes" className="mb-2 inline-flex min-h-11 items-center gap-1 text-muted hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden /> Votes</Link>
       <PageTitle>Proposer un morceau</PageTitle>
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-4">

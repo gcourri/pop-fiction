@@ -1,3 +1,4 @@
+import { Play, X } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -42,7 +43,7 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
         </div>
       ) : (
         <a href={video.url} target="_blank" rel="noopener noreferrer" className="flex aspect-video items-center justify-center rounded-2xl bg-card text-accent hover:underline">
-          ▶ Ouvrir la vidéo
+          <Play className="h-5 w-5" aria-hidden /> Ouvrir la vidéo
         </a>
       )}
       <div className="mt-2 flex items-center gap-2">
@@ -63,7 +64,7 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
               </span>
               {video.is_public ? 'Public' : 'Privé'}
             </button>
-            <button onClick={remove} aria-label={`Retirer ${video.title || 'la vidéo'}`} title="Retirer la vidéo" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/10">✕</button>
+            <button onClick={remove} aria-label={`Retirer ${video.title || 'la vidéo'}`} title="Retirer la vidéo" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/10"><X className="h-4 w-4" aria-hidden /></button>
           </>
         ) : (
           video.is_public && <span className="shrink-0 rounded-full bg-green-950/60 px-2.5 py-0.5 text-sm font-semibold text-green-400">Public</span>

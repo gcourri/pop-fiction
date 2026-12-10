@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { resetMemberLook } from '../../lib/memberLook'
 import { Link } from 'react-router-dom'
@@ -49,7 +50,7 @@ export default function AdminMembers() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/admin" className="inline-flex min-h-11 items-center text-muted hover:underline">← Admin</Link>
+        <Link to="/admin" className="inline-flex min-h-11 items-center gap-1 text-muted hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
         <PageTitle action={!showInvite && <Button onClick={() => setShowInvite(true)}>Ajouter</Button>}>Membres</PageTitle>
       </div>
 

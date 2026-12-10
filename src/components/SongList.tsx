@@ -43,7 +43,7 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
+    <ul className="stagger flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
       {songs.map((s) => {
         const playable = items?.some((it) => it.songId === s.id)
         const isCurrent = player.current?.songId === s.id

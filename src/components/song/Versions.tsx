@@ -1,3 +1,4 @@
+import { MoreHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
@@ -45,7 +46,7 @@ function Menu({ v, song, onFirst, onDelete }: { v: SongVersion; song: SongLite; 
   if (!canDelete && !canFirst) return null
   return (
     <details className="relative shrink-0">
-      <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}>⋯</summary>
+      <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}><MoreHorizontal className="h-5 w-5" aria-hidden /></summary>
       <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
         {canFirst && <button onClick={onFirst} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
         {canDelete && <button onClick={onDelete} className="flex min-h-11 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>}
@@ -193,7 +194,7 @@ export function PersoTab(props: Common) {
   const others = mine.filter((v) => !isYouTube(v))
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">🔒 Visible seulement par toi : ta cover, une tablature, un tuto…</p>
+      <p className="text-sm text-muted">Visible seulement par toi : ta cover, une tablature, un tuto…</p>
       {videos.length > 0 && <YouTubeOnly {...props} versions={videos} />}
       {others.length > 0 && <AudioRows {...props} versions={others} />}
       {adding ? (

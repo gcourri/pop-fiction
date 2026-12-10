@@ -53,7 +53,7 @@ export default function ProfilePage() {
 
       {adminState !== 'not_admin' && adminState !== 'unknown' && (
         <Card>
-          <h2 className="mb-2 text-lg font-semibold">🔒 Code admin</h2>
+          <h2 className="mb-2 text-lg font-semibold">Code admin</h2>
           {adminState === 'unlocked' ? (
             <AdminPinForm first={false} />
           ) : adminState === 'locked' ? (
