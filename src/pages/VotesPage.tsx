@@ -39,6 +39,8 @@ export default function VotesPage() {
   const [tab, setTab] = useState<'cours' | 'historique'>('cours')
   const [limit, setLimit] = useState(PAGE)
   const [more, setMore] = useState(false)
+  // Ordre figé au chargement de l'onglet : les morceaux où je n'avais pas voté passent en premier.
+  const [pending, setPending] = useState<Set<string> | null>(null)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -93,6 +95,10 @@ export default function VotesPage() {
   useEffect(() => {
     load()
   }, [load])
+  useEffect(() => {
+    if (tab !== 'cours' || !data || pending) return
+    setPending(new Set(data.songs.filter((x) => !data.votes.some((v) => v.song_id === x.id && v.member_id === me.id)).map((x) => x.id)))
+  }, [tab, data, pending, me.id])
 
   // Lien depuis l'accueil (#id du morceau) : faire défiler jusqu'à la carte.
   useEffect(() => {
@@ -106,7 +112,7 @@ export default function VotesPage() {
     <div>
       <div className="mb-4 flex items-center gap-2">
         <div className="flex flex-1 gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-          <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setTab('cours'); setNotice(null) }}>En cours</button>
+          <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>En cours</button>
           <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Historique</button>
         </div>
         <Link to="/votes/proposer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none font-bold text-white hover:bg-accent-dark" aria-label="Proposer un morceau" title="Proposer un morceau">+</Link>
@@ -124,15 +130,28 @@ export default function VotesPage() {
           action={tab === 'cours' ? <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink> : undefined}
         />
       ) : (
-        <ul className={tab === 'cours' ? 'flex flex-col gap-3' : 'flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card'}>
-          {data.songs.map((s) =>
-            tab === 'cours' ? (
-              <OpenVoteCard key={s.id} song={s} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
-            ) : (
-              <ResultCard key={s.id + s.status_changed_at} song={s} data={data} />
-            ),
-          )}
-        </ul>
+        tab === 'cours' ? (
+          <div className="flex flex-col gap-5">
+            {[true, false].map((todo) => {
+              const list = data.songs.filter((x) => (pending?.has(x.id) ?? false) === todo)
+              if (!list.length) return null
+              return (
+                <section key={String(todo)}>
+                  <h2 className="mb-2 text-sm font-semibold text-muted">{todo ? `À voter (${list.length})` : 'Déjà voté'}</h2>
+                  <ul className="flex flex-col gap-3">
+                    {list.map((x) => (
+                      <OpenVoteCard key={x.id} song={x} data={data} meId={me.id} highlight={todo} onChange={load} onNotice={setNotice} />
+                    ))}
+                  </ul>
+                </section>
+              )
+            })}
+          </div>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+            {data.songs.map((x) => <ResultCard key={x.id + x.status_changed_at} song={x} data={data} />)}
+          </ul>
+        )
       )}
       {tab === 'historique' && data && more && (
         <div className="mt-4 flex justify-center">
@@ -143,27 +162,8 @@ export default function VotesPage() {
   )
 }
 
-function SongHeader({ song, data }: { song: SongRow; data: Data }) {
-  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
-  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
-  return (
-    <div>
-      <Link to={`/morceau/${song.id}`} className="font-display text-lg font-bold leading-tight hover:underline">{song.title}</Link>
-      {song.artist && <p className="text-muted">{song.artist}</p>}
-      <p className="mt-1 text-sm text-muted">
-        Proposé {proposer ? `par ${proposer} ` : ''}le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}
-      </p>
-      {song.proposal_reason && <p className="mt-2 whitespace-pre-line italic">« {song.proposal_reason} »</p>}
-      {link && (
-        <a href={link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
-          ▶ Écouter
-        </a>
-      )}
-    </div>
-  )
-}
-
-function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow; data: Data; meId: string; onChange: () => void; onNotice: (msg: string) => void }) {
+function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { song: SongRow; data: Data; meId: string; highlight: boolean; onChange: () => void; onNotice: (msg: string) => void }) {
+  const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [vetoOpen, setVetoOpen] = useState(false)
@@ -179,6 +179,8 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
   const waiting = active.filter((m) => !voted.has(m.id))
   const ratio = song.vote_rules?.majority_ratio ?? 0.5
   const needed = yesNeeded(ratio, active.length)
+  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
+  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
 
   async function vote(choice: VoteChoice, comment?: string) {
     setBusy(true)
@@ -233,20 +235,46 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
   }
 
   return (
-    <li id={song.id} className="scroll-mt-20 rounded-2xl border border-line bg-card p-4 shadow-sm">
-      <SongHeader song={song} data={data} />
-
-      <div className="mt-4">
-        <p className="mb-2 font-medium">{mine ? `Ton vote : ${VOTE_LABEL[mine]} (tu peux changer d’avis)` : 'Ton vote'}</p>
-        <div className="flex gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
-          {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
-            <button key={c} className={choiceCls(c)} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
-              {VOTE_LABEL[c]}
-            </button>
-          ))}
-        </div>
+    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'border-accent/70 border-l-4 border-l-accent' : 'border-line'}`}>
+      <div className="flex items-center gap-2">
+        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hover:underline">
+          <span className="font-semibold">{song.title}</span>
+          {song.artist && <span className="text-muted"> — {song.artist}</span>}
+        </Link>
+        {link && (
+          <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Écouter ${song.title}`} title="Écouter">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+          </a>
+        )}
       </div>
 
+      <div className="mt-3 flex gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
+        {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
+          <button key={c} className={choiceCls(c)} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
+            {VOTE_LABEL[c]}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p className="text-sm text-muted">
+          {votes.length}/{active.length} ont voté
+          {waiting.length > 0 && <> · on attend {waiting.map((m) => m.display_name).join(', ')}</>}
+        </p>
+        <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
+          {more ? 'Moins' : 'Plus'} <span className={`transition-transform ${more ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
+        </button>
+      </div>
+
+      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
+
+      {more && (
+        <div className="mt-2 flex flex-col gap-1 border-t border-line pt-3 text-sm">
+          <p className="text-muted">
+            {proposer ? `Proposé par ${proposer}` : 'Proposé'} le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · il faut au moins {needed} oui
+          </p>
+          {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
+          <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
       {mine &&
         (why === null ? (
           <div className="mt-2">
@@ -281,16 +309,6 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
             </div>
           </form>
         ))}
-
-      <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
-
-      <p className="mt-3 text-muted">
-        {votes.length}/{active.length} ont voté · il faut au moins {needed} oui
-        {waiting.length > 0 && <> · on attend : {waiting.map((m) => m.display_name).join(', ')}</>}
-      </p>
-
-      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
-
       {isAdmin && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2">
           <span className="text-sm font-semibold text-muted">Admin :</span>
@@ -298,7 +316,6 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
           <Button variant="ghost" disabled={busy} onClick={() => force('refuse')}>Refuser</Button>
         </div>
       )}
-
       <div className="mt-3 border-t border-line pt-3">
         {vetoOpen ? (
           <form onSubmit={veto} className="flex flex-col gap-3">
@@ -327,6 +344,8 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
           <p className="text-sm text-muted">Tu n’as plus de veto disponible pour le moment.</p>
         )}
       </div>
+        </div>
+      )}
     </li>
   )
 }
