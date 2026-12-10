@@ -86,9 +86,10 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
   )
 }
 
-function AddVideo({ concertId, nextPosition, onAdded }: { concertId: string; nextPosition: number; onAdded: () => void }) {
+export function AddVideo({ concertId, nextPosition, onAdded }: { concertId: string | null; nextPosition: number; onAdded: () => void }) {
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
+  const [date, setDate] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -97,18 +98,20 @@ function AddVideo({ concertId, nextPosition, onAdded }: { concertId: string; nex
     if (!/^https?:\/\/\S+$/i.test(url.trim())) return setError('Le lien doit commencer par https://')
     setBusy(true)
     setError(null)
-    const { error } = await supabase.from('concert_videos').insert({ concert_id: concertId, url: url.trim(), title: title.trim() || null, position: nextPosition })
+    const { error } = await supabase.from('concert_videos').insert({ concert_id: concertId, url: url.trim(), title: title.trim() || null, position: nextPosition, recorded_on: concertId ? null : date || null })
     setBusy(false)
     if (error) return setError('Ajout impossible.')
     setUrl('')
     setTitle('')
+    setDate('')
     onAdded()
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-dashed border-line p-3">
       <Field label="Lien de la vidéo" type="url" inputMode="url" required placeholder="https://youtu.be/…" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <Field label="Titre (facultatif)" maxLength={200} placeholder="ex. Le concert en entier, Rappel…" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Field label={concertId ? 'Titre (facultatif)' : 'Titre'} required={!concertId} maxLength={200} placeholder={concertId ? 'ex. Le concert en entier, Rappel…' : 'ex. Répétition du 30 novembre'} value={title} onChange={(e) => setTitle(e.target.value)} />
+      {!concertId && <Field label="Date (facultatif)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
       {error && <Notice kind="error">{error}</Notice>}
       <div><Button type="submit" variant="secondary" disabled={busy}>Ajouter la vidéo</Button></div>
     </form>

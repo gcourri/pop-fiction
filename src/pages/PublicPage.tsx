@@ -12,6 +12,17 @@ export default function PublicPage() {
   const { session } = useAuth()
   const [concerts, setConcerts] = useState<ConcertWithVideos[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [others, setOthers] = useState<ConcertVideo[]>([])
+
+  useEffect(() => {
+    supabase
+      .from('concert_videos')
+      .select('id, concert_id, url, title, position, is_public, recorded_on')
+      .is('concert_id', null)
+      .eq('is_public', true)
+      .order('recorded_on', { ascending: false, nullsFirst: false })
+      .then(({ data }) => setOthers((data as ConcertVideo[] | null) ?? []))
+  }, [])
 
   useEffect(() => {
     supabase
@@ -45,13 +56,33 @@ export default function PublicPage() {
 
         {concerts === null ? (
           <Spinner />
-        ) : concerts.length === 0 ? (
+        ) : concerts.length === 0 && others.length === 0 ? (
           <EmptyState
             title={failed ? 'Les vidéos ne sont pas disponibles pour le moment' : 'Aucune vidéo pour le moment'}
             text="Revenez après notre prochain concert !"
           />
         ) : (
           <div className="flex flex-col gap-10">
+            {others.length > 0 && (
+              <article>
+                <h2 className="font-display text-2xl font-bold">Autres vidéos</h2>
+                <div className="mt-3 flex flex-col gap-4">
+                  {others.map((v) => {
+                    const src = youtubeEmbed(v.url)
+                    return src ? (
+                      <figure key={v.id}>
+                        <div className="aspect-video overflow-hidden rounded-2xl bg-black">
+                          <iframe src={src} title={v.title ?? 'Vidéo'} className="h-full w-full" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
+                        </div>
+                        <figcaption className="mt-1 text-muted">{[v.title, v.recorded_on && formatDate(v.recorded_on)].filter(Boolean).join(' · ')}</figcaption>
+                      </figure>
+                    ) : (
+                      <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">▶ {v.title || 'Voir la vidéo'}</a>
+                    )
+                  })}
+                </div>
+              </article>
+            )}
             {concerts.map((c) => (
               <article key={c.id}>
                 <h2 className="font-display text-2xl font-bold">{c.title}</h2>

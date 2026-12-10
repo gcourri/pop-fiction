@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
+import { formatDate } from '../lib/format'
+import { useMemberLook } from '../lib/memberLook'
+import type { ConcertVideo } from '../lib/types'
+import { EmptyState, Notice, Spinner } from '../components/ui'
+import MemberDot from '../components/MemberDot'
+import { VideoCard } from '../components/VideoCard'
+import PastConcert, { AddVideo } from './admin/concerts/PastConcert'
+import type { ConcertRow } from './admin/concerts/shared'
+
+type Concert = ConcertRow & {
+  concert_videos: ConcertVideo[]
+  concert_songs: { position: number; songs: { id: string; title: string; artist: string } | null }[]
+  concert_players: { member_id: string }[]
+}
+interface Member { id: string; display_name: string; active: boolean }
+
+/** Historique : les concerts passés (programme, musiciens, vidéos) et les autres vidéos (répétitions…). */
+export default function HistoryPage() {
+  const [tab, setTab] = useState<'concerts' | 'videos'>('concerts')
+  const tabCls = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  return (
+    <div>
+      <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
+        <button role="tab" aria-selected={tab === 'concerts'} className={tabCls(tab === 'concerts')} onClick={() => setTab('concerts')}>Concerts</button>
+        <button role="tab" aria-selected={tab === 'videos'} className={tabCls(tab === 'videos')} onClick={() => setTab('videos')}>Autres vidéos</button>
+      </div>
+      {tab === 'concerts' ? <PastConcerts /> : <OtherVideos />}
+    </div>
+  )
+}
+
+function PastConcerts() {
+  const [concerts, setConcerts] = useState<Concert[] | null>(null)
+  const [members, setMembers] = useState<Member[]>([])
+  const [open, setOpen] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const [c, m] = await Promise.all([
+      supabase
+        .from('concerts')
+        .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public), concert_songs(position, songs(id, title, artist)), concert_players(member_id)')
+        .eq('status', 'passe')
+        .order('date', { ascending: false, nullsFirst: false }),
+      supabase.from('profiles').select('id, display_name, active').order('display_name'),
+    ])
+    setConcerts((c.data as unknown as Concert[] | null) ?? [])
+    setMembers((m.data as Member[] | null) ?? [])
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (!concerts) return <Spinner />
+  if (concerts.length === 0) return <EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis la page Concerts." />
+
+  return (
+    <div className="flex flex-col gap-3">
+      {notice && <Notice kind="ok">{notice}</Notice>}
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+        {concerts.map((c) => (
+          <ConcertItem
+            key={c.id}
+            concert={c}
+            members={members}
+            open={open === c.id}
+            onToggle={() => { setOpen(open === c.id ? null : c.id); setNotice(null) }}
+            onChange={(t) => { if (t) setNotice(t); load() }}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concert: Concert; members: Member[]; open: boolean; onToggle: () => void; onChange: (msg?: string) => void }) {
+  const { isAdmin } = useAuth()
+  const look = useMemberLook()
+  const [managing, setManaging] = useState(false)
+  const songs = [...c.concert_songs].sort((a, b) => a.position - b.position).filter((s) => s.songs)
+  const videos = [...c.concert_videos].sort((a, b) => a.position - b.position)
+  const players = new Set(c.concert_players.map((p) => p.member_id))
+  // L'admin voit tous les membres actifs (+ ceux qui ont joué) et touche une pastille pour corriger.
+  const shown = members.filter((m) => players.has(m.id) || (isAdmin && m.active))
+
+  async function togglePlayer(id: string) {
+    const { error } = players.has(id)
+      ? await supabase.from('concert_players').delete().eq('concert_id', c.id).eq('member_id', id)
+      : await supabase.from('concert_players').insert({ concert_id: c.id, member_id: id })
+    if (!error) onChange()
+  }
+
+  return (
+    <li>
+      <button onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{c.title}</span>
+          <span className="block truncate text-sm text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="shrink-0 text-sm text-muted" aria-label={`${songs.length} morceaux, ${videos.length} vidéos`}>
+          ♪ {songs.length}{videos.length > 0 && <> · ▶ {videos.length}</>}
+        </span>
+        <span className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
+      </button>
+
+      {open && (
+        <div className="flex flex-col gap-5 border-t border-line/60 px-4 pt-3 pb-4">
+          {shown.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Qui a joué">
+              {shown.map((m) => {
+                const on = players.has(m.id)
+                const dot = <MemberDot name={m.display_name} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={30} />
+                return isAdmin ? (
+                  <button key={m.id} onClick={() => togglePlayer(m.id)} aria-pressed={on} className={on ? '' : 'opacity-30'} title={`${m.display_name} : ${on ? 'a joué' : 'n’a pas joué'} — toucher pour changer`}>
+                    {dot}
+                  </button>
+                ) : (
+                  <span key={m.id}>{dot}</span>
+                )
+              })}
+            </div>
+          )}
+
+          {songs.length > 0 && (
+            <ol className="flex flex-col">
+              {songs.map((s, i) => (
+                <li key={s.songs!.id}>
+                  <Link to={`/morceau/${s.songs!.id}`} className="flex min-h-10 items-center gap-3 rounded-lg px-1 hover:bg-white/5">
+                    <span className="w-5 shrink-0 text-right text-sm text-muted">{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-medium">{s.songs!.title}</span>
+                      {s.songs!.artist && <span className="text-muted"> — {s.songs!.artist}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {videos.length > 0 && (
+            <ul className="flex flex-col gap-5">
+              {videos.map((v) => <VideoCard key={v.id} video={v} fallbackTitle={c.title} onChange={() => onChange()} />)}
+            </ul>
+          )}
+
+          {isAdmin && (
+            managing ? (
+              <div className="flex flex-col gap-2">
+                <PastConcert concert={c} onChange={(t) => onChange(t)} onDeleted={(t) => { setManaging(false); onChange(t) }} />
+                <button onClick={() => setManaging(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Terminé</button>
+              </div>
+            ) : (
+              <button onClick={() => setManaging(true)} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
+                + Vidéo · Modifier ⋯
+              </button>
+            )
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function OtherVideos() {
+  const { isAdmin } = useAuth()
+  const [videos, setVideos] = useState<ConcertVideo[] | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const { data } = await supabase
+      .from('concert_videos')
+      .select('id, concert_id, url, title, position, is_public, recorded_on')
+      .is('concert_id', null)
+      .order('recorded_on', { ascending: false, nullsFirst: false })
+    setVideos((data as ConcertVideo[] | null) ?? [])
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (!videos) return <Spinner />
+  return (
+    <div className="flex flex-col gap-5">
+      {notice && <Notice kind="ok">{notice}</Notice>}
+      {isAdmin &&
+        (adding ? (
+          <div className="flex flex-col gap-2">
+            <AddVideo concertId={null} nextPosition={0} onAdded={() => { setAdding(false); setNotice('Vidéo ajoutée. Elle est privée : passe-la en « Public » pour la partager.'); load() }} />
+            <button onClick={() => setAdding(false)} className="min-h-11 self-start font-semibold text-muted hover:underline">Annuler</button>
+          </div>
+        ) : (
+          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">+ Vidéo</button>
+        ))}
+      {videos.length === 0 ? (
+        <EmptyState title="Aucune autre vidéo" text="Répétitions, clips… : les vidéos qui ne sont pas d’un concert arrivent ici." />
+      ) : (
+        <ul className="flex flex-col gap-6">
+          {videos.map((v) => (
+            <div key={v.id}>
+              {v.recorded_on && <p className="mb-1 text-sm text-muted">{formatDate(v.recorded_on)}</p>}
+              <VideoCard video={v} fallbackTitle="Vidéo" onChange={load} />
+            </div>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

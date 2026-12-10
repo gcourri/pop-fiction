@@ -11,7 +11,7 @@ const NAV = [
   { to: '/', label: 'Concerts', end: true },
   { to: '/votes', label: 'Votes', end: false },
   { to: '/bibliotheque', label: 'Bibliothèque', end: false },
-  { to: '/video', label: 'Vidéos', end: false },
+  { to: '/historique', label: 'Historique', end: false },
 ]
 
 

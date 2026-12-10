@@ -24,7 +24,8 @@ export interface Concert {
 
 export interface ConcertVideo {
   id: string
-  concert_id: string
+  concert_id: string | null
+  recorded_on?: string | null
   url: string
   title: string | null
   position: number
