@@ -124,7 +124,7 @@ export default function VotesPage() {
           action={tab === 'cours' ? <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink> : undefined}
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className={tab === 'cours' ? 'flex flex-col gap-3' : 'flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card'}>
           {data.songs.map((s) =>
             tab === 'cours' ? (
               <OpenVoteCard key={s.id} song={s} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
@@ -332,35 +332,48 @@ function OpenVoteCard({ song, data, meId, onChange, onNotice }: { song: SongRow;
 }
 
 function ResultCard({ song, data }: { song: SongRow; data: Data }) {
+  const [open, setOpen] = useState(false)
   const votes = data.votes.filter((v) => v.song_id === song.id)
   const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
-  const badge: Record<string, string> = {
-    valide: 'bg-green-950/50 text-green-300 border-green-900',
-    refuse: 'bg-white/10 text-gray-200 border-white/15',
-    veto: 'bg-red-950/50 text-red-300 border-red-900',
+  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
+  const badge: Record<string, { label: string; cls: string }> = {
+    valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
+    refuse: { label: 'Refusé', cls: 'bg-white/10 text-muted' },
+    veto: { label: 'Veto', cls: 'bg-red-950/60 text-red-400' },
   }
+  const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
 
   return (
-    <li id={song.id} className="scroll-mt-20 rounded-2xl border border-line bg-card p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <SongHeader song={song} data={data} />
-        <span className={`shrink-0 rounded-full border px-3 py-1 text-sm font-semibold ${badge[song.status] ?? ''}`}>
-          {STATUS_LABEL[song.status]}
+    <li id={song.id} className="scroll-mt-20">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/5">
+        <span className="min-w-0 flex-1 truncate">
+          <span className="font-semibold">{song.title}</span>
+          {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </span>
-      </div>
-      <p className="mt-3">
-        <span className="font-semibold text-green-400">{count('oui')} oui</span> ·{' '}
-        <span className="font-semibold text-red-300">{count('non')} non</span> ·{' '}
-        <span className="text-muted">{count('sans_avis')} sans avis</span>
-        <span className="text-muted"> — {formatDate(song.status_changed_at, { day: 'numeric', month: 'long' })}</span>
-      </p>
-      <Explanations votes={votes} data={data} />
-      {vetoes.map((v) => (
-        <p key={v.member_id + v.created_at} className="mt-2 rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
-          <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
-        </p>
-      ))}
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold ${b.cls}`}>{b.label}</span>
+        <span className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 px-3 pb-3 text-sm">
+          <p>
+            <span className="font-semibold text-green-400">{count('oui')} oui</span> ·{' '}
+            <span className="font-semibold text-red-400">{count('non')} non</span> ·{' '}
+            <span className="text-muted">{count('sans_avis')} sans avis</span>
+          </p>
+          {vetoes.map((v) => (
+            <p key={v.member_id + v.created_at} className="rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
+              <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
+            </p>
+          ))}
+          <Explanations votes={votes} data={data} />
+          <p className="text-muted">
+            {proposer ? `Proposé par ${proposer}` : 'Proposé'} · décidé le {formatDate(song.status_changed_at, { day: 'numeric', month: 'long', year: 'numeric' })}
+          </p>
+          {song.proposal_reason && <p className="italic text-muted">« {song.proposal_reason} »</p>}
+          <Link to={`/morceau/${song.id}`} className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">Voir la fiche du morceau →</Link>
+        </div>
+      )}
     </li>
   )
 }
