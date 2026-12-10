@@ -243,8 +243,8 @@ function AudioRows(props: Common) {
         return (
           <li key={v.id} className="flex items-center gap-2 px-2 py-1">
             {versionSource(v) ? (
-              <button onClick={() => play(v)} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isCurrent ? 'bg-accent text-white' : 'text-accent hover:bg-accent-soft'}`} aria-label={`Écouter ${versionName(v)}`}>
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg>
+              <button onClick={() => play(v)} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-white' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isCurrent ? 'bg-accent' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
               </button>
             ) : (
               <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>

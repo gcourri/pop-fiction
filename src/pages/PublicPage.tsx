@@ -30,18 +30,15 @@ export default function PublicPage() {
     <div className="min-h-dvh">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
         <Logo />
-        <Link to={session ? '/' : '/connexion'} className="flex min-h-11 items-center px-2 text-muted underline-offset-4 hover:underline">
-          Espace membres
+        <Link to={session ? '/' : '/connexion'} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" aria-label="Espace membres" title="Espace membres">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
         </Link>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-16">
-        <section className="py-8">
-          <h1 className="font-display text-4xl font-bold sm:text-5xl">Pop Fiction</h1>
-          <p className="mt-3 text-lg text-muted">
-            Un groupe de copains qui reprend les tubes pop rock qu’il aime. Voici nos concerts en vidéo.
-          </p>
-        </section>
+      <main className="mx-auto max-w-3xl px-4 pt-4 pb-16">
 
         {concerts === null ? (
           <Spinner />

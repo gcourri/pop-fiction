@@ -34,7 +34,7 @@ export const STATUS_LABEL: Record<SongStatus, string> = {
   en_vote: 'En vote',
   refuse: 'Refusé',
   veto: 'Bloqué (veto)',
-  valide: 'Dans la réserve',
+  valide: 'Validé',
   au_travail: 'À travailler',
   archive: 'Archivé',
 }

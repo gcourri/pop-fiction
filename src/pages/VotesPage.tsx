@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { STATUS_LABEL, VOTE_LABEL, yesNeeded, type SongStatus, type VoteChoice } from '../lib/types'
-import { Button, ButtonLink, EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
+import { Button, ButtonLink, EmptyState, Notice, Spinner } from '../components/ui'
 
 interface SongRow {
   id: string
@@ -31,30 +31,47 @@ interface Data {
   vetoesLeft: number
 }
 
-const RESULT_DAYS = 30
+const PAGE = 20
 
 export default function VotesPage() {
   const me = useMe()
   const location = useLocation()
-  const [tab, setTab] = useState<'cours' | 'resultats'>('cours')
+  const [tab, setTab] = useState<'cours' | 'historique'>('cours')
+  const [limit, setLimit] = useState(PAGE)
+  const [more, setMore] = useState(false)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const since = new Date(Date.now() - RESULT_DAYS * 86400000).toISOString()
     const cols = 'id, title, artist, status, proposed_by, proposed_at, proposal_reason, status_changed_at, vote_rules, reference_version_id'
+    // Historique : chaque fin de vote (validé, refusé, veto) inscrite dans le journal, la plus récente d'abord.
     const songsQ =
       tab === 'cours'
         ? supabase.from('songs').select(cols).eq('status', 'en_vote').order('proposed_at')
-        : supabase.from('songs').select(cols).in('status', ['valide', 'refuse', 'veto']).gte('status_changed_at', since).order('status_changed_at', { ascending: false })
+        : supabase
+            .from('song_events')
+            .select(`created_at, to_status, songs(${cols})`)
+            .eq('from_status', 'en_vote')
+            .in('to_status', ['valide', 'refuse', 'veto'])
+            .order('created_at', { ascending: false })
+            .range(0, limit)
 
     const [songsRes, membersRes, leftRes] = await Promise.all([
       songsQ,
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
       supabase.rpc('my_vetoes_left'),
     ])
-    const songs = (songsRes.data ?? []) as SongRow[]
+    let songs: SongRow[]
+    if (tab === 'cours') songs = (songsRes.data ?? []) as SongRow[]
+    else {
+      const rows = (songsRes.data ?? []) as unknown as { created_at: string; to_status: SongStatus; songs: SongRow | null }[]
+      setMore(rows.length > limit)
+      songs = rows
+        .slice(0, limit)
+        .filter((r) => r.songs)
+        .map((r) => ({ ...r.songs!, status: r.to_status, status_changed_at: r.created_at }))
+    }
     const ids = songs.map((s) => s.id)
     const versionIds = songs.map((s) => s.reference_version_id).filter((v): v is string => Boolean(v))
     const [votesRes, vetoesRes, versionsRes] = await Promise.all([
@@ -71,10 +88,9 @@ export default function VotesPage() {
       links: new Map(((versionsRes.data ?? []) as { id: string; url: string | null }[]).filter((v) => v.url).map((v) => [v.id, v.url!])),
       vetoesLeft: typeof leftRes.data === 'number' ? leftRes.data : 0,
     })
-  }, [tab])
+  }, [tab, limit])
 
   useEffect(() => {
-    setData(null)
     load()
   }, [load])
 
@@ -88,10 +104,12 @@ export default function VotesPage() {
 
   return (
     <div>
-      <PageTitle action={<ButtonLink to="/votes/proposer">Proposer</ButtonLink>}>Votes</PageTitle>
-      <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-        <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setTab('cours'); setNotice(null) }}>En cours</button>
-        <button role="tab" aria-selected={tab === 'resultats'} className={tabCls(tab === 'resultats')} onClick={() => { setTab('resultats'); setNotice(null) }}>Résultats récents</button>
+      <div className="mb-4 flex items-center gap-2">
+        <div className="flex flex-1 gap-1 rounded-xl bg-line/60 p-1" role="tablist">
+          <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setTab('cours'); setNotice(null) }}>En cours</button>
+          <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Historique</button>
+        </div>
+        <Link to="/votes/proposer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none font-bold text-white hover:bg-accent-dark" aria-label="Proposer un morceau" title="Proposer un morceau">+</Link>
       </div>
 
       {error && <div className="mb-3"><Notice kind="error">{error}</Notice></div>}
@@ -101,7 +119,7 @@ export default function VotesPage() {
         <Spinner />
       ) : data.songs.length === 0 ? (
         <EmptyState
-          title={tab === 'cours' ? 'Aucun vote en cours' : `Aucun résultat ces ${RESULT_DAYS} derniers jours`}
+          title={tab === 'cours' ? 'Aucun vote en cours' : 'Aucun résultat pour l’instant'}
           text={tab === 'cours' ? 'Tu as un morceau en tête ? Propose-le au groupe.' : undefined}
           action={tab === 'cours' ? <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink> : undefined}
         />
@@ -111,10 +129,15 @@ export default function VotesPage() {
             tab === 'cours' ? (
               <OpenVoteCard key={s.id} song={s} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
             ) : (
-              <ResultCard key={s.id} song={s} data={data} />
+              <ResultCard key={s.id + s.status_changed_at} song={s} data={data} />
             ),
           )}
         </ul>
+      )}
+      {tab === 'historique' && data && more && (
+        <div className="mt-4 flex justify-center">
+          <Button variant="secondary" onClick={() => setLimit((l) => l + PAGE)}>Voir 20 de plus</Button>
+        </div>
       )}
     </div>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { SongStatus } from '../lib/types'
-import { EmptyState, PageTitle, Spinner } from '../components/ui'
+import { EmptyState, Spinner } from '../components/ui'
 import SongList from '../components/SongList'
 
 type Tab = 'morceaux' | 'archives'
@@ -25,7 +25,6 @@ export default function LibraryPage() {
 
   return (
     <div>
-      <PageTitle>Bibliothèque</PageTitle>
       <input
         type="search"
         value={search}
