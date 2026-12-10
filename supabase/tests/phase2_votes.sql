@@ -68,17 +68,17 @@ select t('E sans avis', '0e', $q$select cast_vote(sid('S1'),'sans_avis')$q$);
 select chk('4/5 votes : toujours en vote', (select status='en_vote' from songs where title='S1'));
 select t('A oui (5e vote)', '0a', $q$select cast_vote(sid('S1'),'oui')$q$);
 select chk('3 oui sur 5 > 2,5 : validé', (select status='valide' from songs where title='S1'));
-select chk('événement de clôture', exists(select 1 from song_events where song_id=sid('S1') and to_status='valide' and note like '3 oui sur 5%'));
+select chk('événement de clôture', exists(select 1 from song_events where song_id=sid('S1') and to_status='valide' and note = '3 oui, 1 non, 1 sans avis'));
 select t('vote après clôture refusé', '0b', $q$select cast_vote(sid('S1'),'non')$q$, 'terminé');
 select t('reproposer un morceau validé refusé', '0c', $q$select propose_song('S1','Artiste')$q$, 'répertoire');
 
 select t('C propose S2', '0c', $q$select propose_song('S2','Y')$q$);
 select t('A oui', '0a', $q$select cast_vote(sid('S2'),'oui')$q$);
-select t('B oui', '0b', $q$select cast_vote(sid('S2'),'oui')$q$);
+select t('B non', '0b', $q$select cast_vote(sid('S2'),'non')$q$);
 select t('C sans avis', '0c', $q$select cast_vote(sid('S2'),'sans_avis')$q$);
 select t('D sans avis', '0d', $q$select cast_vote(sid('S2'),'sans_avis')$q$);
 select t('E non', '0e', $q$select cast_vote(sid('S2'),'non')$q$);
-select chk('2 oui sur 5 : refusé (sans avis ≠ oui)', (select status='refuse' from songs where title='S2'));
+select chk('1 oui, 2 non, 2 sans avis : refusé', (select status='refuse' from songs where title='S2'));
 select t('reproposer S2 trop tôt refusé', '0b', $q$select propose_song('S2','Y')$q$, 'pourra être reproposé');
 
 select t('membre ne change pas les règles', '0b', $q$update settings set repropose_delay_days=0$q$);
@@ -97,20 +97,70 @@ select t('S3 : D non', '0d', $q$select cast_vote(sid('S3'),'non')$q$);
 select t('S3 : E non', '0e', $q$select cast_vote(sid('S3'),'non')$q$);
 select chk('S3 : 3 oui sur 5 < 0,75×5 → refusé (règle figée à la proposition)', (select status='refuse' from songs where title='S3'));
 
-select t('veto sans raison refusé', '0c', $q$select veto_song(sid('S2'),'  ')$q$, 'pourquoi');
-select t('anon ne pose pas de veto', 'anon', $q$select veto_song(sid('S2'),'non merci')$q$, 'permission denied');
-select t('C pose un veto sur S2', '0c', $q$select veto_song(sid('S2'),'Trop aigu pour moi')$q$);
-select chk('S2 bloqué immédiatement', (select status='veto' from songs where id=sid('S2')));
-select chk('veto enregistré avec raison', exists(select 1 from vetoes where song_id=sid('S2') and reason='Trop aigu pour moi'));
-select t('vote sur morceau bloqué refusé', '0a', $q$select cast_vote(sid('S2'),'oui')$q$, 'terminé');
-select t('B propose S4', '0b', $q$select propose_song('S4','W')$q$);
-select t('C second veto refusé (quota 1)', '0c', $q$select veto_song(sid('S4'),'Encore non')$q$, 'tous tes vetos');
+-- « Sans avis » neutre : 2 oui, 1 non, 2 sans avis → validé
+select t('A propose S7', '0a', $q$select propose_song('S7','N')$q$);
+select t('S7 : A oui', '0a', $q$select cast_vote(sid('S7'),'oui')$q$);
+select t('S7 : B oui', '0b', $q$select cast_vote(sid('S7'),'oui')$q$);
+select t('S7 : C non', '0c', $q$select cast_vote(sid('S7'),'non')$q$);
+select t('S7 : D sans avis', '0d', $q$select cast_vote(sid('S7'),'sans_avis')$q$);
+select t('S7 : E sans avis', '0e', $q$select cast_vote(sid('S7'),'sans_avis')$q$);
+select chk('2 oui, 1 non, 2 sans avis : validé (sans avis neutre)', (select status='valide' from songs where title='S7'));
+select chk('résultat détaillé enregistré', (select (vote_rules->>'result_no')::int=1 and (vote_rules->>'result_neutral')::int=2 from songs where title='S7'));
+-- Tout en sans avis → refusé
+select t('A propose S8', '0a', $q$select propose_song('S8','N')$q$);
+select t('S8 : A sans avis', '0a', $q$select cast_vote(sid('S8'),'sans_avis')$q$);
+select t('S8 : B sans avis', '0b', $q$select cast_vote(sid('S8'),'sans_avis')$q$);
+select t('S8 : C sans avis', '0c', $q$select cast_vote(sid('S8'),'sans_avis')$q$);
+select t('S8 : D sans avis', '0d', $q$select cast_vote(sid('S8'),'sans_avis')$q$);
+select t('S8 : E sans avis', '0e', $q$select cast_vote(sid('S8'),'sans_avis')$q$);
+select chk('tout en sans avis : refusé', (select status='refuse' from songs where title='S8'));
+-- Égalité oui/non → refusé (majorité stricte)
+select t('A propose S9', '0a', $q$select propose_song('S9','N')$q$);
+select t('S9 : A oui', '0a', $q$select cast_vote(sid('S9'),'oui')$q$);
+select t('S9 : B oui', '0b', $q$select cast_vote(sid('S9'),'oui')$q$);
+select t('S9 : C non', '0c', $q$select cast_vote(sid('S9'),'non')$q$);
+select t('S9 : D non', '0d', $q$select cast_vote(sid('S9'),'non')$q$);
+select t('S9 : E sans avis', '0e', $q$select cast_vote(sid('S9'),'sans_avis')$q$);
+select chk('2 oui, 2 non : refusé', (select status='refuse' from songs where title='S9'));
+
+-- Veto après le résultat
+select chk('S7 validé : délai de veto de 7 jours', (select veto_until between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour' from songs where title='S7'));
+select t('veto pendant le vote refusé', '0c', $q$select veto_song(sid('S2'),'Pas pour moi')$q$, 'après le résultat');
+select t('veto par un votant Sans avis refusé', '0d', $q$select veto_song(sid('S7'),'Bof')$q$, 'voté Non');
+select t('veto par un votant Oui refusé', '0b', $q$select veto_song(sid('S7'),'Bof')$q$, 'voté Non');
+select t('veto sans raison refusé', '0c', $q$select veto_song(sid('S7'),'  ')$q$, 'pourquoi');
+select t('anon ne pose pas de veto', 'anon', $q$select veto_song(sid('S7'),'non merci')$q$, 'permission denied');
+select t('membre ne change pas le délai lui-même', '0b', $q$update songs set veto_until = now() + interval '90 days' where title='S7'$q$, 'ne peut pas');
+select t('reproposer un morceau dans son délai refusé', '0b', $q$select propose_song('S7','N')$q$, 'répertoire');
+select t('C pose un veto sur S7', '0c', $q$select veto_song(sid('S7'),'Trop aigu pour moi')$q$);
+select chk('S7 passe en veto, délai effacé', (select status='veto' and veto_until is null from songs where title='S7'));
+select chk('veto enregistré avec raison', exists(select 1 from vetoes where song_id=sid('S7') and reason='Trop aigu pour moi'));
+select chk('historique : validé → veto', exists(select 1 from song_events where song_id=sid('S7') and from_status='valide' and to_status='veto'));
+select t('vote sur morceau bloqué refusé', '0a', $q$select cast_vote(sid('S7'),'oui')$q$, 'terminé');
+-- Quota : S10 validé avec C et E contre
+select t('B propose S10', '0b', $q$select propose_song('S10','W')$q$);
+select t('S10 : A oui', '0a', $q$select cast_vote(sid('S10'),'oui')$q$);
+select t('S10 : B oui', '0b', $q$select cast_vote(sid('S10'),'oui')$q$);
+select t('S10 : C non', '0c', $q$select cast_vote(sid('S10'),'non')$q$);
+select t('S10 : D oui', '0d', $q$select cast_vote(sid('S10'),'oui')$q$);
+select t('S10 : E non', '0e', $q$select cast_vote(sid('S10'),'non')$q$);
+select chk('S10 validé (3 oui > 2,5)', (select status='valide' from songs where title='S10'));
+select t('C second veto refusé (quota 1)', '0c', $q$select veto_song(sid('S10'),'Encore non')$q$, 'tous tes vetos');
 select t('vetos restants de C = 0', '0c', $q$do $d$ begin if my_vetoes_left() <> 0 then raise exception 'mauvais compte'; end if; end $d$$q$);
 select t('vetos restants de D = 1', '0d', $q$do $d$ begin if my_vetoes_left() <> 1 then raise exception 'mauvais compte'; end if; end $d$$q$);
-select t('veto sur morceau clos refusé', '0d', $q$select veto_song(sid('S1'),'Trop tard')$q$, 'terminé');
-select t('insertion directe de veto interdite', '0d', $q$insert into vetoes(song_id,member_id,reason) values (sid('S4'),'00000000-0000-0000-0000-00000000000d','x')$q$, 'row-level security');
+update songs set veto_until = now() - interval '1 minute' where title='S10';
+select t('veto après le délai refusé', '0e', $q$select veto_song(sid('S10'),'Trop tard')$q$, 'délai');
+select chk('S10 reste validé', (select status='valide' from songs where title='S10'));
+select t('veto sur morceau refusé impossible', '0d', $q$select veto_song(sid('S3'),'Trop tard')$q$, 'validés');
+select t('insertion directe de veto interdite', '0d', $q$insert into vetoes(song_id,member_id,reason) values (sid('S10'),'00000000-0000-0000-0000-00000000000d','x')$q$, 'row-level security');
+
+-- Validation forcée par l'admin : pas de délai de veto
+select t('B propose S11', '0b', $q$select propose_song('S11','W')$q$);
+select t('admin valide S11 directement', '0a', $q$select admin_set_song_status(sid('S11'),'valide')$q$);
+select chk('S11 validé sans délai', (select status='valide' and veto_until is null from songs where title='S11'));
 
 -- Membre absent : S4 a 4 oui, E ne vote jamais, puis devient ancien membre
+select t('B propose S4', '0b', $q$select propose_song('S4','W')$q$);
 select t('S4 : A oui', '0a', $q$select cast_vote(sid('S4'),'oui')$q$);
 select t('S4 : B oui', '0b', $q$select cast_vote(sid('S4'),'oui')$q$);
 select t('S4 : C oui', '0c', $q$select cast_vote(sid('S4'),'oui')$q$);

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
-import { STATUS_LABEL, VOTE_LABEL, yesNeeded, type SongStatus, type VoteChoice } from '../lib/types'
+import { STATUS_LABEL, VOTE_LABEL, type SongStatus, type VoteChoice } from '../lib/types'
 import { Button, ButtonLink, EmptyState, Notice, Spinner } from '../components/ui'
 
 interface SongRow {
@@ -17,6 +17,7 @@ interface SongRow {
   status_changed_at: string
   vote_rules: { majority_ratio?: number; result_members?: number; result_yes?: number } | null
   reference_version_id: string | null
+  veto_until: string | null
 }
 interface VoteRow { song_id: string; member_id: string; choice: VoteChoice; comment: string | null }
 interface VetoRow { song_id: string; member_id: string; reason: string; created_at: string }
@@ -29,6 +30,7 @@ interface Data {
   members: Map<string, Member>
   links: Map<string, string>
   vetoesLeft: number
+  windowDays: number
 }
 
 const PAGE = 20
@@ -46,11 +48,15 @@ export default function VotesPage() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const cols = 'id, title, artist, status, proposed_by, proposed_at, proposal_reason, status_changed_at, vote_rules, reference_version_id'
+    const cols = 'id, title, artist, status, proposed_by, proposed_at, proposal_reason, status_changed_at, vote_rules, reference_version_id, veto_until'
     // Historique : chaque fin de vote (validé, refusé, veto) inscrite dans le journal, la plus récente d'abord.
     const songsQ =
       tab === 'cours'
-        ? supabase.from('songs').select(cols).eq('status', 'en_vote').order('proposed_at')
+        ? supabase
+            .from('songs')
+            .select(cols)
+            .or(`status.eq.en_vote,and(status.eq.valide,veto_until.gt.${new Date().toISOString()})`)
+            .order('proposed_at')
         : supabase
             .from('song_events')
             .select(`created_at, to_status, songs(${cols})`)
@@ -59,10 +65,11 @@ export default function VotesPage() {
             .order('created_at', { ascending: false })
             .range(0, limit)
 
-    const [songsRes, membersRes, leftRes] = await Promise.all([
+    const [songsRes, membersRes, leftRes, setRes] = await Promise.all([
       songsQ,
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
       supabase.rpc('my_vetoes_left'),
+      supabase.from('settings').select('veto_window_days').eq('id', 1).maybeSingle(),
     ])
     let songs: SongRow[]
     if (tab === 'cours') songs = (songsRes.data ?? []) as SongRow[]
@@ -72,7 +79,8 @@ export default function VotesPage() {
       songs = rows
         .slice(0, limit)
         .filter((r) => r.songs)
-        .map((r) => ({ ...r.songs!, status: r.to_status, status_changed_at: r.created_at }))
+        // Un morceau validé puis bloqué par un veto s'affiche « Veto ».
+        .map((r) => ({ ...r.songs!, status: r.to_status === 'valide' && r.songs!.status === 'veto' ? 'veto' : r.to_status, status_changed_at: r.created_at }))
     }
     const ids = songs.map((s) => s.id)
     const versionIds = songs.map((s) => s.reference_version_id).filter((v): v is string => Boolean(v))
@@ -89,6 +97,7 @@ export default function VotesPage() {
       members: new Map(((membersRes.data ?? []) as Member[]).map((m) => [m.id, m])),
       links: new Map(((versionsRes.data ?? []) as { id: string; url: string | null }[]).filter((v) => v.url).map((v) => [v.id, v.url!])),
       vetoesLeft: typeof leftRes.data === 'number' ? leftRes.data : 0,
+      windowDays: (setRes.data as { veto_window_days?: number } | null)?.veto_window_days ?? 7,
     })
   }, [tab, limit])
 
@@ -97,7 +106,7 @@ export default function VotesPage() {
   }, [load])
   useEffect(() => {
     if (tab !== 'cours' || !data || pending) return
-    setPending(new Set(data.songs.filter((x) => !data.votes.some((v) => v.song_id === x.id && v.member_id === me.id)).map((x) => x.id)))
+    setPending(new Set(data.songs.filter((x) => x.status === 'en_vote' && !data.votes.some((v) => v.song_id === x.id && v.member_id === me.id)).map((x) => x.id)))
   }, [tab, data, pending, me.id])
 
   // Lien depuis l'accueil (#id du morceau) : faire défiler jusqu'à la carte.
@@ -133,7 +142,7 @@ export default function VotesPage() {
         tab === 'cours' ? (
           <div className="flex flex-col gap-5">
             {[true, false].map((todo) => {
-              const list = data.songs.filter((x) => (pending?.has(x.id) ?? false) === todo)
+              const list = data.songs.filter((x) => x.status === 'en_vote' && (pending?.has(x.id) ?? false) === todo)
               if (!list.length) return null
               return (
                 <section key={String(todo)}>
@@ -146,6 +155,16 @@ export default function VotesPage() {
                 </section>
               )
             })}
+            {data.songs.some((x) => x.status === 'valide') && (
+              <section>
+                <h2 className="mb-2 text-sm font-semibold text-muted">Validés · délai de veto</h2>
+                <ul className="flex flex-col gap-3">
+                  {data.songs.filter((x) => x.status === 'valide').map((x) => (
+                    <VetoWindowCard key={x.id} song={x} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         ) : (
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
@@ -166,8 +185,6 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [vetoOpen, setVetoOpen] = useState(false)
-  const [reason, setReason] = useState('')
   const [why, setWhy] = useState<string | null>(null)
   const { isAdmin } = useAuth()
 
@@ -178,7 +195,6 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const voted = new Set(votes.map((v) => v.member_id))
   const waiting = active.filter((m) => !voted.has(m.id))
   const ratio = song.vote_rules?.majority_ratio ?? 0.5
-  const needed = yesNeeded(ratio, active.length)
   const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
   const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
 
@@ -189,7 +205,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
     setBusy(false)
     if (error) return setError(error.message)
     setWhy(null)
-    if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé et rejoint la bibliothèque !`)
+    if (status === 'valide') onNotice(`Tout le monde a voté : « ${song.title} » est validé ! Ceux qui ont voté Non ont ${data.windowDays} jours pour poser un veto.`)
     else if (status === 'refuse') onNotice(`Tout le monde a voté : « ${song.title} » n’a pas obtenu assez de oui.`)
     onChange()
   }
@@ -209,18 +225,6 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
     setBusy(false)
     if (error) return setError(error.message)
     onNotice(to === 'valide' ? `« ${song.title} » est validé et rejoint la bibliothèque.` : `« ${song.title} » est refusé.`)
-    onChange()
-  }
-
-  async function veto(e: FormEvent) {
-    e.preventDefault()
-    if (!confirm(`Poser un veto sur « ${song.title} » ?\n\nLe morceau sera bloqué tout de suite, quel que soit le vote.`)) return
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc('veto_song', { p_song: song.id, p_reason: reason })
-    setBusy(false)
-    if (error) return setError(error.message)
-    onNotice(`Veto posé : « ${song.title} » est bloqué.`)
     onChange()
   }
 
@@ -271,7 +275,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
       {more && (
         <div className="mt-2 flex flex-col gap-1 border-t border-line pt-3 text-sm">
           <p className="text-muted">
-            {proposer ? `Proposé par ${proposer}` : 'Proposé'} le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · il faut au moins {needed} oui
+            {proposer ? `Proposé par ${proposer}` : 'Proposé'} le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · validé s’il y a {majorityText(ratio)} (Sans avis ne compte pas)
           </p>
           {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
           <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
@@ -316,13 +320,59 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
           <Button variant="ghost" disabled={busy} onClick={() => force('refuse')}>Refuser</Button>
         </div>
       )}
-      <div className="mt-3 border-t border-line pt-3">
-        {vetoOpen ? (
-          <form onSubmit={veto} className="flex flex-col gap-3">
+        </div>
+      )}
+    </li>
+  )
+}
+
+function majorityText(ratio: number) {
+  return Math.abs(ratio - 0.5) < 1e-9 ? 'plus de Oui que de Non' : `plus de ${Math.round(ratio * 100)} % de Oui parmi les Oui et les Non`
+}
+
+function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRow; data: Data; meId: string; onChange: () => void; onNotice: (msg: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const votes = data.votes.filter((v) => v.song_id === song.id)
+  const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
+  const votedNo = votes.some((v) => v.member_id === meId && v.choice === 'non')
+  const until = formatDate(song.veto_until!, { weekday: 'long', day: 'numeric', month: 'long' })
+
+  async function veto(e: FormEvent) {
+    e.preventDefault()
+    if (!confirm(`Poser un veto sur « ${song.title} » ?\n\nLe morceau ne sera pas ajouté au répertoire.`)) return
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('veto_song', { p_song: song.id, p_reason: reason })
+    setBusy(false)
+    if (error) return setError(error.message)
+    onNotice(`Veto posé : « ${song.title} » ne rejoindra pas le répertoire.`)
+    onChange()
+  }
+
+  return (
+    <li id={song.id} className="scroll-mt-28 rounded-2xl border border-line bg-card p-4">
+      <div className="flex items-center gap-2">
+        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hover:underline">
+          <span className="font-semibold">{song.title}</span>
+          {song.artist && <span className="text-muted"> — {song.artist}</span>}
+        </Link>
+        <span className="shrink-0 rounded-full bg-green-950/60 px-2.5 py-0.5 text-sm font-semibold text-green-400">Validé</span>
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {count('oui')} oui · {count('non')} non · {count('sans_avis')} sans avis — entre dans la bibliothèque {until}
+      </p>
+      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
+      {votedNo &&
+        (open ? (
+          <form onSubmit={veto} className="mt-3 flex flex-col gap-3">
             <label className="block">
-              <span className="mb-1 block font-medium">Pourquoi un veto ? (obligatoire)</span>
+              <span className="mb-1 block text-sm font-medium">Pourquoi un veto ? (obligatoire)</span>
               <textarea
                 required
+                autoFocus
                 minLength={3}
                 maxLength={2000}
                 rows={2}
@@ -333,19 +383,16 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
             </label>
             <div className="flex gap-2">
               <Button type="submit" variant="danger" disabled={busy}>Confirmer le veto</Button>
-              <Button type="button" variant="ghost" onClick={() => setVetoOpen(false)}>Annuler</Button>
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
             </div>
           </form>
         ) : data.vetoesLeft > 0 ? (
-          <button onClick={() => setVetoOpen(true)} className="min-h-11 text-red-400 hover:underline">
-            Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''})
+          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-red-400 hover:underline">
+            Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''}) jusqu’au {until}
           </button>
         ) : (
-          <p className="text-sm text-muted">Tu n’as plus de veto disponible pour le moment.</p>
-        )}
-      </div>
-        </div>
-      )}
+          <p className="mt-2 text-sm text-muted">Tu n’as plus de veto disponible pour le moment.</p>
+        ))}
     </li>
   )
 }

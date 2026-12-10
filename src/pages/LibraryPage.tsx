@@ -15,7 +15,8 @@ export default function LibraryPage() {
   useEffect(() => {
     setRows(null)
     let q = supabase.from('songs').select('id, title, artist, status').order('title')
-    q = tab === 'morceaux' ? q.in('status', ['valide', 'au_travail']) : q.eq('status', 'archive')
+    // Un morceau validé n'entre dans la bibliothèque qu'après son délai de veto.
+    q = tab === 'morceaux' ? q.in('status', ['valide', 'au_travail']).or(`veto_until.is.null,veto_until.lt.${new Date().toISOString()}`) : q.eq('status', 'archive')
     q.then(({ data }) => setRows((data as Row[]) ?? []))
   }, [tab])
 

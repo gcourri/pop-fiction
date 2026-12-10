@@ -58,11 +58,12 @@ export interface Settings {
   vetoes_per_member: number
   veto_period_days: number
   repropose_delay_days: number
+  veto_window_days: number
 }
 
-/** Nombre minimal de « oui » pour valider : strictement plus que majorité × membres actifs. */
-export function yesNeeded(ratio: number, members: number) {
-  return Math.floor(ratio * members + 1e-9) + 1
+/** Nombre minimal de « oui » pour valider : strictement plus que majorité × (oui + non). « Sans avis » ne compte pas. */
+export function yesNeeded(ratio: number, voters: number) {
+  return Math.floor(ratio * voters + 1e-9) + 1
 }
 
 export type VersionKind = 'originale' | 'live' | 'reprise' | 'tuto' | 'repetition' | 'autre'

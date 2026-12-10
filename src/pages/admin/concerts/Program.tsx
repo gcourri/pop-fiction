@@ -21,7 +21,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
     const { data } = await supabase.from('concert_songs').select('song_id, position, songs(id, title, artist, duration_sec)').eq('concert_id', concert.id).order('position')
     const prog = (data ?? []) as unknown as ProgSong[]
     const ids = prog.map((p) => p.song_id)
-    const c = await supabase.from('songs').select('id, title, artist, status').in('status', ['valide', 'au_travail', 'archive']).order('title')
+    const c = await supabase.from('songs').select('id, title, artist, status').in('status', ['valide', 'au_travail', 'archive']).or(`veto_until.is.null,veto_until.lt.${new Date().toISOString()}`).order('title')
     setCandidates(((c.data ?? []) as Candidate[]).filter((s) => !ids.includes(s.id)))
     setProgram(prog)
   }, [concert.id])

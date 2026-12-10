@@ -18,12 +18,12 @@ select chk('S1 de retour en réserve, note par défaut', exists(select 1 from so
 -- Lever un veto en remettant en vote : votes et vetos effacés, veto rendu
 select t('C n''a plus de veto avant', '0c', $q$do $d$ begin if my_vetoes_left() <> 0 then raise exception 'x'; end if; end $d$$q$);
 select t('admin change la majorité à 0,6', '0a', $q$update settings set majority_ratio=0.6$q$);
-select t('admin remet S2 (bloqué) en vote', '0a', $q$select admin_set_song_status(sid('S2'),'en_vote','Veto levé après discussion')$q$);
-select chk('S2 en vote, majorité actuelle', (select status='en_vote' and (vote_rules->>'majority_ratio')::numeric=0.6 from songs where id=sid('S2')));
-select chk('vetos de S2 effacés', not exists(select 1 from vetoes where song_id=sid('S2')));
+select t('admin remet S7 (bloqué) en vote', '0a', $q$select admin_set_song_status(sid('S7'),'en_vote','Veto levé après discussion')$q$);
+select chk('S7 en vote, majorité actuelle', (select status='en_vote' and (vote_rules->>'majority_ratio')::numeric=0.6 from songs where id=sid('S7')));
+select chk('vetos de S7 effacés', not exists(select 1 from vetoes where song_id=sid('S7')));
 select t('C a récupéré son veto', '0c', $q$do $d$ begin if my_vetoes_left() <> 1 then raise exception 'x'; end if; end $d$$q$);
-select t('on peut revoter sur S2', '0b', $q$select cast_vote(sid('S2'),'oui')$q$);
-select chk('S2 toujours en vote après 1 vote', (select status='en_vote' from songs where id=sid('S2')));
+select t('on peut revoter sur S7', '0b', $q$select cast_vote(sid('S7'),'oui')$q$);
+select chk('S7 toujours en vote après 1 vote', (select status='en_vote' from songs where id=sid('S7')));
 
 -- Remettre en vote un morceau déjà voté : repart de zéro
 select t('admin remet S3 (refusé) en vote', '0a', $q$select admin_set_song_status(sid('S3'),'en_vote')$q$);
