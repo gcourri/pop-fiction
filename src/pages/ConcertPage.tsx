@@ -93,7 +93,7 @@ export default function ConcertPage() {
         </div>
       ) : (
         <>
-          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} />}
+          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst />}
           {isAdmin && (
             <div className="mt-4">
               <Button variant="ghost" onClick={() => { setMode('modifier'); setNotice(null) }}>Modifier ce concert</Button>

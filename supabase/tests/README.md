@@ -13,6 +13,7 @@ psql -d popfiction_test -f supabase/tests/phase5_concerts.sql      # toujours ap
 psql -d popfiction_test -f supabase/tests/phase5b_plusieurs_concerts.sql
 psql -d popfiction_test -f supabase/tests/phase6_justification.sql
 psql -d popfiction_test -f supabase/tests/phase7_code_admin.sql
+psql -d popfiction_test -f supabase/tests/phase8_perso.sql
 ```
 
 Chaque fichier se termine par `reussis | total` ; la liste au-dessus montre les vérifications en échec.

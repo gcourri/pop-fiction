@@ -20,7 +20,6 @@ export default function Played({ songId }: { songId: string }) {
   if (rows.length === 0) return null
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">Joué en concert</h2>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => {
           const embed = r.video_url ? youtubeEmbed(r.video_url, r.start_seconds) : null

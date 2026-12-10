@@ -31,7 +31,7 @@ select t('admin modifie la version de B', '0a', $q$update song_versions set labe
 
 -- Version de référence
 select t('membre choisit la version de référence de S1', '0d', $q$update songs set reference_version_id=(select id from song_versions where kind='tuto') where id=sid('S1')$q$);
-select t('référence vers la version d''un autre morceau refusée', '0d', $q$update songs set reference_version_id=(select id from song_versions where kind='tuto') where id=sid('S4 bis')$q$, 'appartient pas');
+select t('référence vers la version d''un autre morceau refusée', '0d', $q$update songs set reference_version_id=(select id from song_versions where kind='tuto') where id=sid('S4 bis')$q$, 'servir de référence');
 
 -- Suppression
 select t('C ne supprime pas la version de B (sans effet)', '0c', $q$delete from song_versions where label like 'Répétition%'$q$);

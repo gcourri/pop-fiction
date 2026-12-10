@@ -17,7 +17,8 @@ const PLAY = 'M8 5v14l11-7z'
 const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
 const NEXT = 'M6 18l8.5-6L6 6v12zm10-12v12h2V6h-2z'
 const PREV = 'M6 6h2v12H6zm3.5 6 8.5 6V6z'
-const CLOSE = 'M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z'
+const CHEVRON_UP = 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z'
+const CHEVRON_DOWN = 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'
 const LOOP = 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z'
 
 export default function PlayerBar() {
@@ -58,16 +59,18 @@ export default function PlayerBar() {
       aria-label="Lecteur"
     >
       {open && (
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-          <button onClick={() => setOpen(false)} className="flex min-h-12 items-center gap-1 rounded-full bg-accent-soft px-4 font-semibold text-accent-dark" aria-label="Réduire le lecteur">
-            <span aria-hidden>⌄</span> Réduire
+        <div className="sticky top-0 z-10 flex justify-center bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
+          <button onClick={() => setOpen(false)} className="flex h-10 w-16 items-center justify-center rounded-full bg-accent-soft text-accent-dark hover:bg-accent hover:text-white" aria-label="Réduire le lecteur">
+            <I d={CHEVRON_DOWN} className="h-7 w-7" />
           </button>
-          <button onClick={() => { setOpen(false); p.stop() }} className="min-h-11 px-2 text-red-700 hover:underline">Arrêter</button>
         </div>
       )}
       <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-24 md:pb-6' : 'flex items-center gap-2 px-2 py-2'}`}>
         {!open ? (
           <div className="flex min-w-0 flex-1 items-center gap-1">
+            <button onClick={() => setOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">
+              <I d={CHEVRON_UP} className="h-6 w-6" />
+            </button>
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 px-1 text-left" aria-label="Ouvrir le lecteur">
               <span className="block truncate font-semibold">{c.title}</span>
               <span className="block truncate text-sm text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
@@ -75,7 +78,6 @@ export default function PlayerBar() {
             <div className="flex shrink-0 items-center">
               <button className={btn} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}><I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" /></button>
               <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} /></button>
-              <button className={`${btn} text-muted`} onClick={p.stop} aria-label="Fermer le lecteur"><I d={CLOSE} className="h-5 w-5" /></button>
             </div>
           </div>
         ) : (
@@ -86,22 +88,7 @@ export default function PlayerBar() {
               {p.error && <p className="mt-1 text-red-700">{p.error}</p>}
             </div>
 
-            <div>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(p.duration, 1)}
-                step={0.5}
-                value={Math.min(p.time, p.duration || 0)}
-                onChange={(e) => p.seek(Number(e.target.value))}
-                aria-label="Position dans le morceau"
-                className="w-full accent-accent"
-              />
-              <div className="flex justify-between text-sm text-muted">
-                <span>{formatDuration(Math.floor(p.time))}</span>
-                <span>{p.duration ? formatDuration(Math.floor(p.duration)) : '--:--'}</span>
-              </div>
-            </div>
+            <Timeline />
 
             <div className="flex items-center justify-center gap-4">
               <button className={btn} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-8 w-8" /></button>
@@ -129,16 +116,16 @@ export default function PlayerBar() {
             </div>
 
             <section className="rounded-xl border border-line px-3 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold">Boucle sur un passage</p>
-                <p className="text-sm text-muted">
-                  {p.ab.a == null ? 'Touche A au début du passage' : p.ab.b == null ? `A = ${formatDuration(Math.floor(p.ab.a))} · touche B à la fin` : `${formatDuration(Math.floor(p.ab.a))} → ${formatDuration(Math.floor(p.ab.b))} en boucle`}
-                </p>
-              </div>
-              <div className="mt-2 flex gap-2">
-                <button onClick={p.setA} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.a != null ? 'border-accent bg-accent-soft text-accent-dark' : 'border-line'}`} aria-label="Début du passage (A) : maintenant">A</button>
-                <button onClick={p.setB} disabled={p.ab.a == null} className={`min-h-11 flex-1 rounded-xl border font-bold disabled:opacity-40 ${p.ab.b != null ? 'border-accent bg-accent-soft text-accent-dark' : 'border-line'}`} aria-label="Fin du passage (B) : maintenant">B</button>
-                <button onClick={p.clearAB} disabled={p.ab.a == null} className="min-h-11 rounded-xl border border-line px-4 disabled:opacity-40">Effacer</button>
+              <p className="font-semibold">Boucler un passage</p>
+              <p className="mb-2 text-sm text-muted">Touche In au début du passage et Out à la fin, ou fais glisser les marqueurs sur la barre. Retouche un bouton pour enlever son marqueur.</p>
+              <div className="flex gap-2">
+                <button onClick={p.setA} aria-pressed={p.ab.a != null} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.a != null ? 'border-green-700 bg-green-700 text-white' : 'border-line'}`}>
+                  In{p.ab.a != null && <span className="font-normal"> · {formatDuration(Math.floor(p.ab.a))}</span>}
+                </button>
+                <button onClick={p.setB} aria-pressed={p.ab.b != null} className={`min-h-11 flex-1 rounded-xl border font-bold ${p.ab.b != null ? 'border-red-700 bg-red-700 text-white' : 'border-line'}`}>
+                  Out{p.ab.b != null && <span className="font-normal"> · {formatDuration(Math.floor(p.ab.b))}</span>}
+                </button>
+                <button onClick={p.clearAB} disabled={p.ab.a == null && p.ab.b == null} className="min-h-11 rounded-xl border border-line px-3 disabled:opacity-40">Tout effacer</button>
               </div>
             </section>
 
@@ -163,6 +150,96 @@ export default function PlayerBar() {
             )}
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** Barre de temps : toucher ou glisser pour se déplacer ; marqueurs In (vert) et Out (rouge) déplaçables. */
+function Timeline() {
+  const p = usePlayer()
+  const track = useRef<HTMLDivElement>(null)
+  const drag = useRef<'seek' | 'a' | 'b' | null>(null)
+  const dur = p.duration || 0
+  const pct = (t: number | null) => (dur && t != null ? `${Math.min(100, Math.max(0, (t / dur) * 100))}%` : '0%')
+
+  function timeAt(clientX: number) {
+    const r = track.current!.getBoundingClientRect()
+    return Math.min(dur, Math.max(0, ((clientX - r.left) / r.width) * dur))
+  }
+  function apply(clientX: number) {
+    if (!dur) return
+    const t = timeAt(clientX)
+    const { a, b } = p.ab
+    if (drag.current === 'seek') p.seek(t)
+    else if (drag.current === 'a') p.setMarkers({ a: b != null ? Math.min(t, b - 0.5) : t, b })
+    else if (drag.current === 'b') p.setMarkers({ a, b: Math.max(t, (a ?? 0) + 0.5) })
+  }
+  function start(kind: 'seek' | 'a' | 'b') {
+    return (e: React.PointerEvent) => {
+      e.stopPropagation()
+      drag.current = kind
+      track.current?.setPointerCapture(e.pointerId)
+      apply(e.clientX)
+    }
+  }
+  function end() {
+    if (drag.current === 'a' && p.ab.a != null) p.seek(p.ab.a)
+    drag.current = null
+  }
+  function key(e: React.KeyboardEvent) {
+    if (e.key === 'ArrowRight') p.seek(Math.min(dur, p.time + 5))
+    if (e.key === 'ArrowLeft') p.seek(Math.max(0, p.time - 5))
+  }
+
+  const marker = (kind: 'a' | 'b') => {
+    const t = kind === 'a' ? p.ab.a : p.ab.b
+    if (t == null) return null
+    return (
+      <div
+        onPointerDown={start(kind)}
+        className="absolute top-0 bottom-0 z-10 flex w-8 -translate-x-1/2 cursor-ew-resize touch-none flex-col items-center"
+        style={{ left: pct(t) }}
+        aria-label={`Marqueur ${kind === 'a' ? 'In' : 'Out'} à ${formatDuration(Math.floor(t))}`}
+      >
+        <span className={`rounded px-1 text-[11px] font-bold leading-4 text-white ${kind === 'a' ? 'bg-green-700' : 'bg-red-700'}`}>{kind === 'a' ? 'In' : 'Out'}</span>
+        <span className={`w-0.5 flex-1 ${kind === 'a' ? 'bg-green-700' : 'bg-red-700'}`} />
+      </div>
+    )
+  }
+
+  const regionStart = p.ab.a ?? (p.ab.b != null ? 0 : null)
+  const regionEnd = p.ab.b ?? (p.ab.a != null ? dur : null)
+  return (
+    <div>
+      <div
+        ref={track}
+        role="slider"
+        tabIndex={0}
+        aria-label="Position dans le morceau"
+        aria-valuemin={0}
+        aria-valuemax={Math.floor(dur)}
+        aria-valuenow={Math.floor(p.time)}
+        aria-valuetext={formatDuration(Math.floor(p.time)) ?? ''}
+        onKeyDown={key}
+        onPointerDown={start('seek')}
+        onPointerMove={(e) => drag.current && apply(e.clientX)}
+        onPointerUp={end}
+        onPointerCancel={end}
+        className="relative h-12 cursor-pointer touch-none select-none"
+      >
+        <div className="absolute inset-x-0 top-7 h-1.5 rounded-full bg-line" />
+        {regionStart != null && regionEnd != null && (
+          <div className="absolute top-6 h-3.5 rounded bg-amber-300/60" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
+        )}
+        <div className="absolute top-7 left-0 h-1.5 rounded-full bg-accent" style={{ width: pct(p.time) }} />
+        <div className="absolute top-[22px] h-4 w-4 -translate-x-1/2 rounded-full bg-accent shadow" style={{ left: pct(p.time) }} />
+        {marker('a')}
+        {marker('b')}
+      </div>
+      <div className="flex justify-between text-sm text-muted">
+        <span>{formatDuration(Math.floor(p.time))}</span>
+        <span>{dur ? formatDuration(Math.floor(dur)) : '--:--'}</span>
       </div>
     </div>
   )

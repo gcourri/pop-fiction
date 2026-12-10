@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
 import { youtubeEmbed, youtubeId } from '../../lib/format'
@@ -7,154 +7,116 @@ import { usePlayer, versionSource } from '../../lib/player'
 import { KIND_LABEL, type SongVersion } from '../../lib/types'
 import { Button, Notice } from '../ui'
 
-interface Song { id: string; title: string; artist: string; reference_version_id: string | null }
+export interface SongLite { id: string; title: string; artist: string; reference_version_id: string | null }
 
-const name = (v: SongVersion) => v.label || KIND_LABEL[v.kind]
+export const versionName = (v: SongVersion) => v.label || KIND_LABEL[v.kind]
+export const isYouTube = (v: SongVersion) => Boolean(v.url && youtubeId(v.url))
 
-/** Vidéo YouTube en haut de la fiche, puis les audios à écouter. */
-export default function Versions({ song, onReferenceChange }: { song: Song; onReferenceChange: (id: string | null) => void }) {
-  const me = useMe()
-  const { isAdmin } = useAuth()
-  const player = usePlayer()
-  const [versions, setVersions] = useState<SongVersion[] | null>(null)
-  const [video, setVideo] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+interface Common {
+  song: SongLite
+  versions: SongVersion[]
+  reload: () => void
+  onReferenceChange: (id: string | null) => void
+}
+
+function useActions({ song, reload, onReferenceChange }: Common) {
   const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('song_versions').select('*').eq('song_id', song.id).order('created_at', { ascending: false })
-    setVersions((data ?? []) as SongVersion[])
-  }, [song.id])
-  useEffect(() => {
-    load()
-  }, [load])
-
-  if (!versions) return null
-  const ref = song.reference_version_id
-  const first = (a: SongVersion, b: SongVersion) => Number(b.id === ref) - Number(a.id === ref)
-  const videos = versions.filter((v) => v.url && youtubeId(v.url)).sort(first)
-  const listen = versions.filter((v) => !(v.url && youtubeId(v.url))).sort(first)
-  const shownVideo = videos.find((v) => v.id === video) ?? videos[0]
-  const playable = listen.filter((v) => versionSource(v))
-
-  function play(v: SongVersion) {
-    const key = `${song.id}:${v.id}`
-    if (player.current?.key === key) return player.toggle()
-    const items = playable.map((x) => ({ key: `${song.id}:${x.id}`, songId: song.id, title: song.title, artist: song.artist, label: name(x), source: versionSource(x)! }))
-    player.playQueue(items, items.findIndex((i) => i.key === key))
-  }
-
   async function setReference(v: SongVersion) {
     const { error } = await supabase.from('songs').update({ reference_version_id: v.id }).eq('id', song.id)
     if (error) return setError('Modification impossible.')
     onReferenceChange(v.id)
   }
-
   async function remove(v: SongVersion) {
-    if (!confirm(`Supprimer « ${name(v)} » ?`)) return
+    if (!confirm(`Supprimer « ${versionName(v)} » ?`)) return
     const { error } = await supabase.from('song_versions').delete().eq('id', v.id)
     if (error) return setError('Suppression impossible.')
     if (v.audio_path) await removeAudio([v.audio_path])
-    if (ref === v.id) onReferenceChange(null)
-    load()
+    if (song.reference_version_id === v.id) onReferenceChange(null)
+    reload()
   }
+  return { error, setReference, remove }
+}
 
-  const menu = (v: SongVersion) => {
-    const canDelete = v.added_by === me.id || isAdmin
-    return (
-      <details className="relative shrink-0">
-        <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${name(v)}`}>⋯</summary>
-        <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
-          {v.id !== ref && <button onClick={() => setReference(v)} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
-          {canDelete && <button onClick={() => remove(v)} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer</button>}
-        </div>
-      </details>
-    )
-  }
-
+function Menu({ v, song, onFirst, onDelete }: { v: SongVersion; song: SongLite; onFirst: () => void; onDelete: () => void }) {
+  const me = useMe()
+  const { isAdmin } = useAuth()
+  const canDelete = v.added_by === me.id || isAdmin
+  const canFirst = !v.private && v.id !== song.reference_version_id
+  if (!canDelete && !canFirst) return null
   return (
-    <>
-      {shownVideo && (
-        <section>
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
-            <iframe
-              key={shownVideo.id}
-              src={youtubeEmbed(shownVideo.url!)!}
-              title={`${song.title} — vidéo`}
-              className="h-full w-full"
-              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-              allowFullScreen
-            />
-          </div>
-          {videos.length > 1 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {videos.map((v) => (
-                <span key={v.id} className="flex items-center">
-                  <button
-                    onClick={() => setVideo(v.id)}
-                    className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${v.id === shownVideo.id ? 'border-accent bg-accent text-white' : 'border-line bg-card'}`}
-                  >
-                    {name(v)}
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      <section>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Écouter</h2>
-          {!adding && <Button variant={listen.length ? 'ghost' : 'secondary'} onClick={() => setAdding(true)}>+ Ajouter</Button>}
-        </div>
-        {adding && <AddVersion songId={song.id} meId={me.id} onDone={(added) => { setAdding(false); if (added) load() }} />}
-        {error && <div className="mb-2"><Notice kind="error">{error}</Notice></div>}
-        {listen.length === 0 && !adding ? (
-          <p className="text-muted">Pas encore d’audio. Touche « + Ajouter » pour déposer un fichier ou coller un lien.</p>
-        ) : listen.length === 0 ? null : (
-          <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-            {listen.map((v) => {
-              const source = versionSource(v)
-              const isCurrent = player.current?.key === `${song.id}:${v.id}`
-              return (
-                <li key={v.id} className="flex items-center gap-2 px-2 py-1">
-                  {source ? (
-                    <button
-                      onClick={() => play(v)}
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isCurrent ? 'bg-accent text-white' : 'text-accent hover:bg-accent-soft'}`}
-                      aria-label={isCurrent && player.playing ? `Pause ${name(v)}` : `Écouter ${name(v)}`}
-                    >
-                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
-                        <path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} />
-                      </svg>
-                    </button>
-                  ) : (
-                    <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${name(v)}`}>↗</a>
-                  )}
-                  <span className={`min-w-0 flex-1 truncate font-semibold ${isCurrent ? 'text-accent-dark' : ''}`}>{name(v)}</span>
-                  {menu(v)}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {videos.length > 0 && (
-          <ul className="mt-1 flex flex-wrap gap-x-4">
-            {videos.map((v) => (
-              <li key={v.id} className="flex items-center text-sm text-muted">
-                YouTube : {name(v)} {menu(v)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+    <details className="relative shrink-0">
+      <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}>⋯</summary>
+      <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+        {canFirst && <button onClick={onFirst} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
+        {canDelete && <button onClick={onDelete} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer</button>}
+      </div>
+    </details>
   )
 }
 
-function AddVersion({ songId, meId, onDone }: { songId: string; meId: string; onDone: (added: boolean) => void }) {
-  const [mode, setMode] = useState<'fichier' | 'lien'>('fichier')
+const first = (ref: string | null) => (a: SongVersion, b: SongVersion) => Number(b.id === ref) - Number(a.id === ref)
+
+/** Onglet YouTube : la vidéo choisie s'affiche, les autres en boutons au-dessus. */
+export function YouTubeTab(props: Common) {
+  const { song, versions } = props
+  const { error, setReference, remove } = useActions(props)
+  const [shown, setShown] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const videos = versions.filter(isYouTube).sort(first(song.reference_version_id))
+  const v = videos.find((x) => x.id === shown) ?? videos[0]
+  return (
+    <div className="flex flex-col gap-3">
+      {videos.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {videos.map((x) => (
+            <button key={x.id} onClick={() => setShown(x.id)} className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${x.id === v?.id ? 'border-accent bg-accent text-white' : 'border-line bg-card'}`}>
+              {versionName(x)}
+            </button>
+          ))}
+        </div>
+      )}
+      {v && (
+        <div>
+          <div className="aspect-video overflow-hidden rounded-xl bg-black">
+            <iframe key={v.id} src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted">{versionName(v)}</span>
+            <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
+          </div>
+        </div>
+      )}
+      {error && <Notice kind="error">{error}</Notice>}
+      {adding ? (
+        <AddForm songId={song.id} kinds={['youtube']} onDone={(ok) => { setAdding(false); if (ok) props.reload() }} />
+      ) : (
+        <div><Button variant="secondary" onClick={() => setAdding(true)}>+ Vidéo YouTube</Button></div>
+      )}
+    </div>
+  )
+}
+
+/** Liste d'audios avec ▶ (et liens non lisibles avec ↗). */
+export function AudioTab(props: Common) {
+  const [adding, setAdding] = useState(false)
+  const list = props.versions.filter((v) => !isYouTube(v)).sort(first(props.song.reference_version_id))
+  return (
+    <div className="flex flex-col gap-3">
+      {list.length > 0 && <AudioRows {...props} versions={list} />}
+      {adding ? (
+        <AddForm songId={props.song.id} kinds={['fichier', 'lien']} onDone={(ok) => { setAdding(false); if (ok) props.reload() }} />
+      ) : (
+        <div><Button variant="secondary" onClick={() => setAdding(true)}>+ Audio</Button></div>
+      )}
+    </div>
+  )
+}
+
+type AddKind = 'fichier' | 'lien' | 'youtube'
+
+function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string; kinds: AddKind[]; isPrivate?: boolean; onDone: (added: boolean) => void }) {
+  const me = useMe()
+  const [mode, setMode] = useState<AddKind>(kinds[0]!)
   const [file, setFile] = useState<File | null>(null)
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
@@ -177,15 +139,17 @@ function AddVersion({ songId, meId, onDone }: { songId: string; meId: string; on
       path = up.path!
     } else {
       if (!/^https?:\/\/\S+$/i.test(link)) return setError('Le lien doit commencer par https://')
+      if (mode === 'youtube' && !youtubeId(link)) return setError('Ce n’est pas un lien YouTube.')
       setBusy(true)
     }
     const { error } = await supabase.from('song_versions').insert({
       song_id: songId,
-      kind: mode === 'fichier' ? 'repetition' : youtubeId(link) ? 'originale' : 'autre',
+      kind: mode === 'fichier' ? 'repetition' : mode === 'youtube' ? 'originale' : 'autre',
       label: label.trim() || (mode === 'fichier' ? file!.name.replace(/\.[^.]+$/, '').slice(0, 200) : null),
-      url: mode === 'lien' ? link : null,
+      url: mode === 'fichier' ? null : link,
       audio_path: path,
-      added_by: meId,
+      private: isPrivate,
+      added_by: me.id,
     })
     setBusy(false)
     if (error) {
@@ -198,22 +162,98 @@ function AddVersion({ songId, meId, onDone }: { songId: string; meId: string; on
   const input = 'min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-base'
   const tab = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
   return (
-    <form onSubmit={submit} className="mb-3 flex flex-col gap-3 rounded-xl border border-line bg-card p-3">
-      <div className="flex gap-1 rounded-xl bg-line/60 p-1">
-        <button type="button" className={tab(mode === 'fichier')} onClick={() => setMode('fichier')}>Fichier audio</button>
-        <button type="button" className={tab(mode === 'lien')} onClick={() => setMode('lien')}>Lien</button>
-      </div>
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-line bg-card p-3">
+      {kinds.length > 1 && (
+        <div className="flex gap-1 rounded-xl bg-line/60 p-1">
+          {kinds.map((k) => (
+            <button key={k} type="button" className={tab(mode === k)} onClick={() => setMode(k)}>{k === 'fichier' ? 'Fichier audio' : k === 'lien' ? 'Lien' : 'YouTube'}</button>
+          ))}
+        </div>
+      )}
       {mode === 'fichier' ? (
         <input type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac" aria-label="Fichier audio" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className={input} />
       ) : (
-        <input type="url" inputMode="url" aria-label="Lien" placeholder="Lien YouTube, Dropbox, Drive, mp3…" value={url} onChange={(e) => setUrl(e.target.value)} className={input} />
+        <input type="url" inputMode="url" aria-label="Lien" placeholder={mode === 'youtube' ? 'Lien YouTube' : 'Lien mp3, Dropbox, Drive, tablature…'} value={url} onChange={(e) => setUrl(e.target.value)} className={input} />
       )}
-      <input maxLength={200} aria-label="Nom" placeholder="Nom (ex. Répète du mardi)" value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
+      <input maxLength={200} aria-label="Nom" placeholder={mode === 'youtube' ? 'Nom (ex. Clip officiel, Live 1992)' : 'Nom (ex. Répète du mardi)'} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Ajouter'}</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => onDone(false)}>Annuler</Button>
       </div>
     </form>
+  )
+}
+
+/** Onglet Perso : vidéos et audios visibles seulement par soi (cover, tablature, tuto…). */
+export function PersoTab(props: Common) {
+  const [adding, setAdding] = useState(false)
+  const mine = props.versions.filter((v) => v.private)
+  const videos = mine.filter(isYouTube)
+  const others = mine.filter((v) => !isYouTube(v))
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">🔒 Visible seulement par toi : ta cover, une tablature, un tuto…</p>
+      {videos.length > 0 && <YouTubeOnly {...props} versions={videos} />}
+      {others.length > 0 && <AudioRows {...props} versions={others} />}
+      {adding ? (
+        <AddForm songId={props.song.id} kinds={['youtube', 'lien', 'fichier']} isPrivate onDone={(ok) => { setAdding(false); if (ok) props.reload() }} />
+      ) : (
+        <div><Button variant="secondary" onClick={() => setAdding(true)}>+ Ajouter</Button></div>
+      )}
+    </div>
+  )
+}
+
+function YouTubeOnly(props: Common) {
+  const { song } = props
+  const { setReference, remove } = useActions(props)
+  return (
+    <ul className="flex flex-col gap-3">
+      {props.versions.map((v) => (
+        <li key={v.id}>
+          <div className="aspect-video overflow-hidden rounded-xl bg-black">
+            <iframe src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted">{versionName(v)}</span>
+            <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function AudioRows(props: Common) {
+  const { song } = props
+  const player = usePlayer()
+  const { setReference, remove } = useActions(props)
+  const playable = props.versions.filter((v) => versionSource(v))
+  function play(v: SongVersion) {
+    const key = `${song.id}:${v.id}`
+    if (player.current?.key === key) return player.toggle()
+    const items = playable.map((x) => ({ key: `${song.id}:${x.id}`, songId: song.id, title: song.title, artist: song.artist, label: versionName(x), source: versionSource(x)! }))
+    player.playQueue(items, items.findIndex((i) => i.key === key))
+  }
+  return (
+    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
+      {props.versions.map((v) => {
+        const isCurrent = player.current?.key === `${song.id}:${v.id}`
+        return (
+          <li key={v.id} className="flex items-center gap-2 px-2 py-1">
+            {versionSource(v) ? (
+              <button onClick={() => play(v)} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isCurrent ? 'bg-accent text-white' : 'text-accent hover:bg-accent-soft'}`} aria-label={`Écouter ${versionName(v)}`}>
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg>
+              </button>
+            ) : (
+              <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
+            )}
+            <span className="min-w-0 flex-1 truncate font-semibold">{versionName(v)}</span>
+            <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
+          </li>
+        )
+      })}
+    </ul>
   )
 }

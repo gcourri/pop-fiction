@@ -12,7 +12,7 @@ const PLAY = 'M8 5v14l11-7z'
 const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
 
 /** Liste de morceaux : ▶ lance la lecture à partir de ce morceau et enchaîne la suite. */
-export default function SongList({ songs }: { songs: ListSong[] }) {
+export default function SongList({ songs, cueFirst = false }: { songs: ListSong[]; cueFirst?: boolean }) {
   const player = usePlayer()
   const [items, setItems] = useState<QueueItem[] | null>(null)
   const key = songs.map((s) => s.id).join(',')
@@ -25,6 +25,12 @@ export default function SongList({ songs }: { songs: ListSong[] }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+
+  // Lecteur toujours présent : on prépare le premier morceau (sans lancer la lecture).
+  const { current, cue } = player
+  useEffect(() => {
+    if (cueFirst && items?.length && !current) cue(items, 0)
+  }, [cueFirst, items, current, cue])
 
   function play(songId: string) {
     if (!items) return

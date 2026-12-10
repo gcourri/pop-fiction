@@ -87,4 +87,5 @@ export interface SongVersion {
   comment: string | null
   added_by: string | null
   created_at: string
+  private: boolean
 }

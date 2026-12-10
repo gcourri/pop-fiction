@@ -60,10 +60,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
 
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Infos</h2>
-        {!editing && <Button variant="ghost" onClick={start}>{empty ? '+ Ajouter' : 'Modifier'}</Button>}
-      </div>
+
       {editing ? (
         <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4">
           <div className="grid grid-cols-3 gap-2">
@@ -87,7 +84,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
           </div>
         </form>
       ) : empty ? (
-        <p className="text-muted">Rien pour l’instant.</p>
+        <div><Button variant="secondary" onClick={start}>+ Ajouter des infos</Button></div>
       ) : (
         <div className="flex flex-col gap-2">
           {facts.length > 0 && <p className="flex flex-wrap gap-1.5">{facts.map((f) => <span key={f} className="rounded-full bg-accent-soft px-3 py-1 font-semibold text-accent-dark">{f}</span>)}</p>}
@@ -101,6 +98,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
               <pre className="overflow-x-auto pb-2 font-mono text-sm whitespace-pre-wrap">{info.lyrics_text}</pre>
             </details>
           )}
+          <div><Button variant="ghost" onClick={start}>Modifier</Button></div>
         </div>
       )}
     </section>

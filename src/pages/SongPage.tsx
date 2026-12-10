@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import type { SongStatus } from '../lib/types'
+import type { SongStatus, SongVersion } from '../lib/types'
 import { EmptyState, Notice, Spinner } from '../components/ui'
-import Versions from '../components/song/Versions'
+import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Versions'
 import Info, { type SongInfo } from '../components/song/Info'
 import Players from '../components/song/Players'
 import Played from '../components/song/Played'
+import Comments from '../components/song/Comments'
 
 interface Song extends SongInfo {
   id: string
@@ -17,6 +18,7 @@ interface Song extends SongInfo {
   reference_version_id: string | null
 }
 interface Member { id: string; display_name: string; active: boolean }
+type Tab = 'youtube' | 'audio' | 'perso' | 'infos' | 'commentaires' | 'concerts'
 
 export default function SongPage() {
   const { id } = useParams()
@@ -24,18 +26,32 @@ export default function SongPage() {
   const { isAdmin } = useAuth()
   const [song, setSong] = useState<Song | null | undefined>(undefined)
   const [members, setMembers] = useState<Member[]>([])
+  const [versions, setVersions] = useState<SongVersion[]>([])
+  const [counts, setCounts] = useState({ comments: 0, concerts: 0 })
+  const [tab, setTab] = useState<Tab | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const loadVersions = useCallback(async () => {
+    if (!id) return
+    const { data } = await supabase.from('song_versions').select('*').eq('song_id', id).order('created_at', { ascending: false })
+    setVersions((data ?? []) as SongVersion[])
+  }, [id])
 
   useEffect(() => {
     if (!id) return
+    setTab(null)
     Promise.all([
       supabase.from('songs').select('id, title, artist, status, reference_version_id, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active'),
-    ]).then(([s, p]) => {
+      supabase.from('comments').select('id', { count: 'exact', head: true }).eq('song_id', id),
+      supabase.from('performances').select('song_id', { count: 'exact', head: true }).eq('song_id', id),
+      loadVersions(),
+    ]).then(([s, p, c, pf]) => {
       setMembers((p.data ?? []) as Member[])
+      setCounts({ comments: c.count ?? 0, concerts: pf.count ?? 0 })
       setSong((s.data as Song | null) ?? null)
     })
-  }, [id])
+  }, [id, loadVersions])
 
   if (song === undefined) return <Spinner />
   if (song === null)
@@ -55,34 +71,74 @@ export default function SongPage() {
     navigate('/bibliotheque', { replace: true })
   }
 
+  const shared = versions.filter((v) => !v.private)
+  const common = { song, reload: loadVersions, onReferenceChange: (rid: string | null) => setSong({ ...song, reference_version_id: rid }) }
+  const nYT = shared.filter(isYouTube).length
+  const nAudio = shared.length - nYT
+  const nPerso = versions.length - shared.length
+  const tabs: { key: Tab; label: string; n?: number }[] = [
+    { key: 'youtube', label: 'YouTube', n: nYT },
+    { key: 'audio', label: 'Audio', n: nAudio },
+    { key: 'infos', label: 'Infos' },
+    { key: 'commentaires', label: 'Commentaires', n: counts.comments },
+    { key: 'perso', label: '🔒 Perso', n: nPerso },
+    ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', n: counts.concerts }] : []),
+  ]
   const archivable = song.status === 'valide' || song.status === 'au_travail'
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center text-muted hover:underline">← Retour</button>
+        {isAdmin && (
+          <details className="relative">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin ⋯</summary>
+            <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+              {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
+              {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
+              <button onClick={remove} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer le morceau</button>
+            </div>
+          </details>
+        )}
+      </div>
+
       <div>
-        <div className="flex items-center justify-between">
-          <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center text-muted hover:underline">← Retour</button>
-          {isAdmin && (
-            <details className="relative">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin ⋯</summary>
-              <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
-                {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
-                {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
-                <button onClick={remove} className="flex min-h-11 w-full items-center px-4 text-left text-red-700 hover:bg-accent-soft">Supprimer le morceau</button>
-              </div>
-            </details>
-          )}
-        </div>
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">{song.title}</h1>
-        {song.artist && <p className="text-lg text-muted">{song.artist}</p>}
+        <h1 className="font-display text-2xl leading-tight font-bold">
+          {song.title}
+          {song.artist && <span className="font-sans text-xl font-normal text-muted"> — {song.artist}</span>}
+        </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
         {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">En vote : voter →</Link>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 
       <Players songId={song.id} members={members} />
-      <Versions song={song} onReferenceChange={(rid) => setSong({ ...song, reference_version_id: rid })} />
-      <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />
-      <Played songId={song.id} />
+
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(tab === t.key ? null : t.key)}
+            className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 font-semibold ${tab === t.key ? 'border-accent bg-accent text-white' : 'border-line bg-card text-ink hover:border-accent'}`}
+          >
+            {t.label}
+            {t.n ? <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-accent-soft text-accent-dark'}`}>{t.n}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab && (
+        <div role="tabpanel">
+          {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
+          {tab === 'audio' && <AudioTab {...common} versions={shared} />}
+          {tab === 'perso' && <PersoTab {...common} versions={versions} />}
+          {tab === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
+          {tab === 'commentaires' && <Comments songId={song.id} names={new Map(members.map((m) => [m.id, m.display_name]))} onCount={(n) => setCounts((c) => ({ ...c, comments: n }))} />}
+          {tab === 'concerts' && <Played songId={song.id} />}
+        </div>
+      )}
     </div>
   )
 }

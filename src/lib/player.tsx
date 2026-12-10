@@ -30,9 +30,14 @@ interface PlayerState {
   error: string | null
   /** Boucle sur un passage (A → B), en secondes. */
   ab: { a: number | null; b: number | null }
+  /** In : pose le marqueur au temps actuel, ou l'enlève s'il est déjà posé. Idem pour Out. */
   setA: () => void
   setB: () => void
+  /** Déplacer les marqueurs (glisser sur la barre de temps). */
+  setMarkers: (m: { a: number | null; b: number | null }) => void
   clearAB: () => void
+  /** Prépare une liste sans lancer la lecture. */
+  cue: (items: QueueItem[], start?: number) => void
   playQueue: (items: QueueItem[], start?: number) => void
   playAt: (i: number) => void
   toggle: () => void
@@ -113,6 +118,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [ab, setAb] = useState<{ a: number | null; b: number | null }>({ a: null, b: null })
 
   const audio = useRef<HTMLAudioElement | null>(null)
+  const autoplay = useRef(true)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
   const live = useRef({ queue, index, loop, rate, ab, time: 0 })
   live.current = { ...live.current, queue, index, loop, rate, ab }
@@ -130,7 +136,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const handleEnded = useCallback(() => {
-    const { queue: q, index: i, loop: l } = live.current
+    const { queue: q, index: i, loop: l, ab: m } = live.current
+    // Marqueur In seul : on repart du In à la fin du morceau.
+    if (m.a != null && audio.current) {
+      audio.current.currentTime = m.a
+      void audio.current.play()
+      return
+    }
     if (l === 'one') {
       if (audio.current) {
         audio.current.currentTime = 0
@@ -148,7 +160,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!a) return
     const onTime = () => {
       const { ab: l } = live.current
-      if (l.a != null && l.b != null && a.currentTime >= l.b) a.currentTime = l.a
+      if (l.b != null && a.currentTime >= l.b) a.currentTime = l.a ?? 0
       live.current.time = a.currentTime
       setTime(a.currentTime)
     }
@@ -200,7 +212,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       a.src = src!
       a.playbackRate = live.current.rate
       setLoadingTrack(false)
-      a.play().catch(() => setPlaying(false))
+      if (autoplay.current) a.play().catch(() => setPlaying(false))
+      autoplay.current = true
     })()
 
     return () => {
@@ -221,8 +234,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [current])
 
   // ---------------------------------------------------------------- actions
+  const cue = useCallback((items: QueueItem[], start = 0) => {
+    if (!items.length) return
+    autoplay.current = false
+    setQueue(items)
+    setIndex(Math.min(Math.max(start, 0), items.length - 1))
+  }, [])
+
   const playQueue = useCallback((items: QueueItem[], start = 0) => {
     if (!items.length) return
+    autoplay.current = true
     setQueue(items)
     setIndex(Math.min(Math.max(start, 0), items.length - 1))
   }, [])
@@ -273,24 +294,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setPlaying(false)
   }, [pauseAll])
 
-  // Boucle A-B : A = maintenant ; B = maintenant (doit être après A).
+  // In / Out : poser au temps actuel, ou enlever s'il est déjà posé.
   const setA = useCallback(() => {
     const t = live.current.time
-    setAb((cur) => ({ a: t, b: cur.b != null && cur.b > t + 0.5 ? cur.b : null }))
+    setAb((cur) => (cur.a != null ? { ...cur, a: null } : { a: t, b: cur.b != null && cur.b > t + 0.5 ? cur.b : null }))
   }, [])
   const setB = useCallback(() => {
     const t = live.current.time
-    setAb((cur) => {
-      const a = cur.a ?? 0
-      if (t <= a + 0.5) return cur
-      return { a, b: t }
-    })
+    const cur = live.current.ab
+    if (cur.b != null) return setAb({ ...cur, b: null })
+    const a = cur.a ?? 0
+    if (t <= a + 0.5) return
+    setAb({ a: cur.a, b: t })
     // Repartir tout de suite au début du passage.
-    const a = live.current.ab.a ?? 0
-    window.setTimeout(() => {
-      if (audio.current) audio.current.currentTime = a
-    }, 0)
+    if (audio.current) audio.current.currentTime = a
   }, [])
+  const setMarkers = useCallback((m: { a: number | null; b: number | null }) => setAb(m), [])
   const clearAB = useCallback(() => setAb({ a: null, b: null }), [])
 
   return (
@@ -309,7 +328,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ab,
         setA,
         setB,
+        setMarkers,
         clearAB,
+        cue,
         playQueue,
         playAt: (i) => setIndex(i),
         toggle,
