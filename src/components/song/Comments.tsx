@@ -50,7 +50,7 @@ export default function Comments({ songId, names, onCount }: { songId: string; n
             const name = (r.author_id && names.get(r.author_id)) || 'Ancien membre'
             return (
               <li key={r.id} className="flex gap-3 rounded-xl border border-line bg-card px-3 py-2">
-                <Avatar name={name} size={32} />
+                <Avatar id={r.author_id ?? undefined} name={name} size={32} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted">
                     <span className="font-semibold text-ink">{name}</span> · {formatDate(r.created_at, { day: 'numeric', month: 'short' })}

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, useMemo } from 'react'
+import { lookFor } from '../lib/memberLook'
 import { Link } from 'react-router-dom'
 import { callFunction, supabase } from '../lib/supabase'
 import { Avatar, Button, Field, Logo, Notice, Spinner } from '../components/ui'
@@ -16,6 +17,7 @@ export default function LoginPage() {
   const [step, setStep] = useState<Step>('loading')
   const [password, setPassword] = useState('')
   const [members, setMembers] = useState<Member[]>([])
+  const look = useMemo(() => lookFor(members.map((m) => ({ ...m, active: true }))), [members])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,7 +103,7 @@ export default function LoginPage() {
                     disabled={busy}
                     className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-line bg-card px-4 py-2 text-left hover:border-accent disabled:opacity-60"
                   >
-                    <Avatar name={m.display_name} url={m.avatar_url} size={44} />
+                    <Avatar name={m.display_name} color={look.color(m.id)} label={look.label(m.id)} size={44} />
                     <span>
                       <span className="block text-lg font-semibold">{m.display_name}</span>
                       {m.instruments && <span className="text-muted">{m.instruments}</span>}

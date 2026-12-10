@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { resetMemberLook } from '../../lib/memberLook'
 import { Link } from 'react-router-dom'
 import { callFunction, supabase } from '../../lib/supabase'
 import { useMe } from '../../lib/auth'
@@ -14,6 +15,7 @@ export default function AdminMembers() {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const load = useCallback(async () => {
+    resetMemberLook()
     const { data } = await supabase.from('profiles').select('*').order('display_name')
     setMembers((data as Profile[]) ?? [])
   }, [])
@@ -59,7 +61,7 @@ export default function AdminMembers() {
           <li key={p.id}>
             <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex flex-1 items-center gap-3">
-                <Avatar name={p.display_name} url={p.avatar_url} />
+                <Avatar id={p.id} name={p.display_name} />
                 <div className="min-w-0">
                   <p className="font-semibold">
                     {p.display_name}
@@ -89,7 +91,7 @@ export default function AdminMembers() {
               {former.map((p) => (
                 <li key={p.id}>
                   <Card className="flex items-center gap-3">
-                    <Avatar name={p.display_name} url={p.avatar_url} />
+                    <Avatar id={p.id} name={p.display_name} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{p.display_name}</p>
                       <p className="text-muted">

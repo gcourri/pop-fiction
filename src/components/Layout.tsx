@@ -72,7 +72,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Menu du profil"
       >
-        <Avatar name={me.display_name} url={me.avatar_url} size={40} />
+        <Avatar id={me.id} name={me.display_name} size={36} />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">

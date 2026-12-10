@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { initials } from '../lib/format'
+import { useMemberLook } from '../lib/memberLook'
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
@@ -97,16 +98,18 @@ export function Field({
   )
 }
 
-export function Avatar({ name, url, size = 40 }: { name: string; url?: string | null; size?: number }) {
-  const style = { width: size, height: size }
-  if (url) return <img src={url} alt="" style={style} className="rounded-full object-cover" />
+/** Pastille d'un membre : ses initiales sur sa couleur, la même partout sur le site. */
+export function Avatar({ id, name, size = 40, color, label }: { id?: string; name: string; size?: number; color?: string; label?: string }) {
+  const look = useMemberLook()
+  const c = color ?? (id ? look.color(id) : undefined) ?? '#4b5563'
+  const l = label ?? (id ? look.label(id) : undefined) ?? initials(name)
   return (
     <span
-      style={{ ...style, fontSize: size * 0.4 }}
-      className="inline-flex items-center justify-center rounded-full bg-accent-soft font-semibold text-accent-dark"
+      style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
       aria-hidden
     >
-      {initials(name)}
+      {l}
     </span>
   )
 }

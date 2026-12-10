@@ -27,48 +27,14 @@ export default function ProfilePage() {
     if (!error) refreshProfile()
   }
 
-  async function uploadPhoto(file: File) {
-    if (file.size > 3 * 1024 * 1024) return setMsg({ kind: 'error', text: 'Photo trop lourde (3 Mo maximum).' })
-    setBusy(true)
-    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${me.id}/avatar-${Date.now()}.${ext}`
-    const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type })
-    if (!error) {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', me.id)
-      await refreshProfile()
-    }
-    setBusy(false)
-    setMsg(error ? { kind: 'error', text: 'La photo n’a pas pu être envoyée (JPG, PNG ou WebP).' } : { kind: 'ok', text: 'Photo mise à jour.' })
-  }
-
-  async function removePhoto() {
-    await supabase.from('profiles').update({ avatar_url: null }).eq('id', me.id)
-    refreshProfile()
-  }
-
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>Mon profil</PageTitle>
 
-      <Card className="flex items-center gap-4">
-        <Avatar name={me.display_name} url={me.avatar_url} size={72} />
-        <div className="flex flex-col gap-1">
-          <label className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent hover:underline">
-            {me.avatar_url ? 'Changer la photo' : 'Ajouter une photo'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              disabled={busy}
-              onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])}
-            />
-          </label>
-          {me.avatar_url && (
-            <button onClick={removePhoto} className="min-h-11 text-left text-muted hover:underline">Retirer la photo</button>
-          )}
-        </div>
-      </Card>
+      <div className="flex items-center gap-4">
+        <Avatar id={me.id} name={me.display_name} size={64} />
+        <p className="text-sm text-muted">Ta pastille : tes initiales sur ta couleur, la même partout sur le site.</p>
+      </div>
 
       <Card>
         <form onSubmit={save} className="flex flex-col gap-4">

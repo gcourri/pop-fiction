@@ -45,24 +45,18 @@ function Dot({ data, id, vote, size }: { data: Data; id: string; vote?: VoteChoi
   return <MemberDot name={m?.display_name ?? 'Ancien membre'} label={data.labels.get(id) ?? '?'} color={data.colors.get(id)} vote={vote} size={size} />
 }
 
-/** Qui a voté quoi : pour chaque choix, le nombre puis les pastilles. */
+/** Qui a voté quoi : les pastilles, entourées de vert (Oui), rouge (Non) ou gris (Sans avis). */
 function Voters({ votes, data }: { votes: VoteRow[]; data: Data }) {
-  const groups: { c: VoteChoice; cls: string }[] = [
-    { c: 'oui', cls: 'bg-green-950/60 text-green-400' },
-    { c: 'non', cls: 'bg-red-950/60 text-red-400' },
-    { c: 'sans_avis', cls: 'bg-white/10 text-muted' },
-  ]
+  const order: VoteChoice[] = ['oui', 'non', 'sans_avis']
+  const sorted = [...votes].sort((a, b) => order.indexOf(a.choice) - order.indexOf(b.choice))
+  if (sorted.length === 0) return <p className="text-sm text-muted">Aucun vote.</p>
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      {groups.map(({ c, cls }) => {
-        const list = votes.filter((v) => v.choice === c)
-        return (
-          <div key={c} className="flex items-center gap-2">
-            <span title={VOTE_LABEL[c]} className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-bold ${cls}`}>{list.length}</span>
-            {list.map((v) => <Dot key={v.member_id} data={data} id={v.member_id} vote={v.choice} size={26} />)}
-          </div>
-        )
-      })}
+    <div className="flex flex-wrap items-center gap-2.5 py-1">
+      {sorted.map((v, i) => (
+        <span key={v.member_id} className={i > 0 && sorted[i - 1]!.choice !== v.choice ? 'ml-3' : ''}>
+          <Dot data={data} id={v.member_id} vote={v.choice} />
+        </span>
+      ))}
     </div>
   )
 }
