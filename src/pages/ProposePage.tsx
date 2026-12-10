@@ -52,7 +52,7 @@ export default function ProposePage() {
               maxLength={2000}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink focus:border-accent"
+              className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink focus:border-outline"
             />
           </label>
           {error && <Notice kind="error">{error}</Notice>}

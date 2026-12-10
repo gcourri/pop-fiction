@@ -16,7 +16,7 @@ export function Logo({ className = '' }: { className?: string }) {
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANTS: Record<Variant, string> = {
-  primary: 'ov border border-accent/60 bg-accent-soft text-accent-dark disabled:opacity-60',
+  primary: 'ov border border-outline/60 bg-accent-soft text-accent-dark disabled:opacity-60',
   secondary: 'bg-card text-ink border border-line hover:bg-accent-soft disabled:opacity-60',
   ghost: 'text-accent hover:bg-accent-soft disabled:opacity-60',
   danger: 'bg-card text-red-400 border border-red-900 hover:bg-red-950/50 disabled:opacity-60',
@@ -90,7 +90,7 @@ export function Field({
     <label className="block">
       <span className="mb-1 block font-medium">{label}</span>
       <input
-        className="min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-accent"
+        className="min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-outline"
         {...props}
       />
       {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}

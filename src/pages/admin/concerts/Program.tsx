@@ -83,7 +83,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
       {error && <Notice kind="error">{error}</Notice>}
 
       {adding && (
-        <div className="rounded-xl border border-accent bg-paper p-3">
+        <div className="rounded-xl border border-outline bg-paper p-3">
           <div className="mb-2 flex items-center gap-2">
             <input
               type="search"

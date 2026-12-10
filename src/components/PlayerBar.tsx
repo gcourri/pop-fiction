@@ -62,7 +62,7 @@ export default function PlayerBar() {
     >
       {open && (
         <div className="sticky top-0 z-10 flex justify-center bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
-          <button onClick={() => setOpen(false)} className="ov flex h-9 w-14 items-center justify-center rounded border border-accent/60 bg-accent-soft text-accent-dark" aria-label="Réduire le lecteur">
+          <button onClick={() => setOpen(false)} className="ov flex h-9 w-14 items-center justify-center rounded border border-outline/60 bg-accent-soft text-accent-dark" aria-label="Réduire le lecteur">
             <I d={CHEVRON_DOWN} className="h-6 w-6" />
           </button>
         </div>
@@ -70,7 +70,7 @@ export default function PlayerBar() {
       <div className={`mx-auto w-full max-w-3xl ${open ? 'px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]' : 'flex items-center gap-2 px-2 py-2'}`}>
         {!open ? (
           <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button onClick={() => setOpen(true)} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded border border-accent/60 bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">
+            <button onClick={() => setOpen(true)} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded border border-outline/60 bg-accent-soft text-accent-dark" aria-label="Agrandir le lecteur">
               <I d={CHEVRON_UP} className="h-6 w-6" />
             </button>
             <button onClick={() => setOpen(true)} className="min-h-11 min-w-0 flex-1 px-1 text-left" aria-label="Ouvrir le lecteur">
@@ -96,7 +96,7 @@ export default function PlayerBar() {
                   In
                 </button>
                 <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
-                  className={`ov h-8 min-w-9 rounded border px-2 text-sm font-bold ${p.ab.b != null ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}>
+                  className={`ov h-8 min-w-9 rounded border px-2 text-sm font-bold ${p.ab.b != null ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}>
                   Out
                 </button>
                 {(p.ab.a != null || p.ab.b != null) && (
@@ -109,7 +109,7 @@ export default function PlayerBar() {
 
             <div className="flex items-center justify-center gap-5">
               <button className={btnSm} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-6 w-6" /></button>
-              <button className="ov flex h-12 w-12 items-center justify-center round rounded-full border border-accent/60 bg-accent-soft text-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+              <button className="ov flex h-12 w-12 items-center justify-center round rounded-full border border-outline/60 bg-accent-soft text-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
                 <I d={p.playing ? PAUSE : PLAY} className="h-7 w-7" />
               </button>
               <button className={btnSm} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-6 w-6" /></button>
@@ -120,17 +120,17 @@ export default function PlayerBar() {
                 onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                 aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
                 title={LOOP_LABEL[p.loop]}
-                className={`ov relative flex h-9 w-9 items-center justify-center rounded border ${p.loop === 'off' ? 'border-line text-muted' : 'border-accent/60 bg-accent-soft text-accent-dark'}`}
+                className={`ov relative flex h-9 w-9 items-center justify-center rounded border ${p.loop === 'off' ? 'border-line text-muted' : 'border-outline/60 bg-accent-soft text-accent-dark'}`}
               >
                 <I d={LOOP} className="h-4 w-4" />
-                {p.loop === 'one' && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded border border-accent/60 bg-accent-soft text-[10px] font-bold text-accent-dark">1</span>}
+                {p.loop === 'one' && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded border border-outline/60 bg-accent-soft text-[10px] font-bold text-accent-dark">1</span>}
               </button>
               <select
                 value={p.rate}
                 onChange={(e) => p.setRate(Number(e.target.value))}
                 aria-label="Vitesse de lecture"
                 title="Vitesse"
-                className={`h-9 appearance-none rounded border bg-transparent px-2.5 text-center text-sm font-semibold ${p.rate !== 1 ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
+                className={`h-9 appearance-none rounded border bg-transparent px-2.5 text-center text-sm font-semibold ${p.rate !== 1 ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
               >
                 {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
               </select>
@@ -210,7 +210,7 @@ function Timeline() {
         style={{ left: pct(t) }}
         aria-label={`Marqueur ${kind === 'a' ? 'In' : 'Out'} à ${formatDuration(Math.floor(t))}`}
       >
-        <span className={`rounded border px-1 text-[11px] font-bold leading-4 ${kind === 'a' ? 'border-green-600/70 bg-green-950 text-green-400' : 'border-accent/60 bg-accent-soft text-accent-dark'}`}>{kind === 'a' ? 'In' : 'Out'}</span>
+        <span className={`rounded border px-1 text-[11px] font-bold leading-4 ${kind === 'a' ? 'border-green-600/70 bg-green-950 text-green-400' : 'border-outline/60 bg-accent-soft text-accent-dark'}`}>{kind === 'a' ? 'In' : 'Out'}</span>
         <span className={`w-0.5 flex-1 ${kind === 'a' ? 'bg-green-600' : 'bg-accent'}`} />
       </div>
     )
@@ -263,7 +263,7 @@ function PitchControl() {
   const b = 'ov flex h-9 w-8 items-center justify-center text-lg font-semibold disabled:opacity-30'
   return (
     <div
-      className={`flex items-center rounded border ${n !== 0 && !off ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
+      className={`flex items-center rounded border ${n !== 0 && !off ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line text-muted'}`}
       title={why ?? 'Tonalité (demi-tons)'}
       role="group"
       aria-label="Tonalité"

@@ -70,7 +70,7 @@ export function YouTubeTab(props: Common) {
       {videos.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {videos.map((x) => (
-            <button key={x.id} onClick={() => setShown(x.id)} className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${x.id === v?.id ? 'border-accent/60 bg-accent-soft text-accent-dark' : 'border-line bg-card'}`}>
+            <button key={x.id} onClick={() => setShown(x.id)} className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${x.id === v?.id ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card'}`}>
               {versionName(x)}
             </button>
           ))}
@@ -245,7 +245,7 @@ function AudioRows(props: Common) {
           <li key={v.id} className="flex items-center gap-2 px-2 py-1">
             {versionSource(v) ? (
               <button onClick={() => play(v)} className={`flex h-11 w-11 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
-                <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'border border-accent/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
+                <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
               </button>
             ) : (
               <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>

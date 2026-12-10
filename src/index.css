@@ -10,6 +10,7 @@
   --color-accent: #e3202b;
   --color-accent-dark: #ff5a62;
   --color-accent-soft: #3d1619;
+  --color-outline: #e3202b;
   --color-gold: #f7c51e;
   --color-ok: #4ade80;
   --color-warn: #fbbf24;
@@ -79,7 +80,7 @@ summary:active {
 
 /* Bloc qui réagit au survol (cartes cliquables). */
 .lift:hover {
-  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-line));
+  border-color: color-mix(in oklab, var(--color-outline) 45%, var(--color-line));
   background-color: color-mix(in oklab, var(--color-card) 92%, white);
 }
 
@@ -153,7 +154,7 @@ summary:active {
 /* Page active : rouge sur rouge (fond rouge foncé, texte rouge clair). */
 .navlink[aria-current='page']::before {
   background: var(--color-accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-outline) 45%, transparent);
   opacity: 1;
 }
 
@@ -171,7 +172,7 @@ summary:active {
   border-radius: inherit;
   pointer-events: none;
   background: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-outline);
   opacity: 0;
   transition: opacity 500ms var(--ease-soft);
 }
