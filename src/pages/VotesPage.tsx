@@ -18,6 +18,8 @@ interface SongRow {
   vote_rules: { majority_ratio?: number; result_members?: number; result_yes?: number } | null
   reference_version_id: string | null
   veto_until: string | null
+  /** Statut actuel du morceau (l'historique affiche le statut au moment de la décision). */
+  current?: SongStatus
 }
 interface VoteRow { song_id: string; member_id: string; choice: VoteChoice; comment: string | null }
 interface VetoRow { song_id: string; member_id: string; reason: string; created_at: string }
@@ -80,7 +82,7 @@ export default function VotesPage() {
         .slice(0, limit)
         .filter((r) => r.songs)
         // Un morceau validé puis bloqué par un veto s'affiche « Veto ».
-        .map((r) => ({ ...r.songs!, status: r.to_status === 'valide' && r.songs!.status === 'veto' ? 'veto' : r.to_status, status_changed_at: r.created_at }))
+        .map((r) => ({ ...r.songs!, current: r.songs!.status, status: r.to_status === 'valide' && r.songs!.status === 'veto' ? 'veto' : r.to_status, status_changed_at: r.created_at }))
     }
     const ids = songs.map((s) => s.id)
     const versionIds = songs.map((s) => s.reference_version_id).filter((v): v is string => Boolean(v))
@@ -168,7 +170,7 @@ export default function VotesPage() {
           </div>
         ) : (
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
-            {data.songs.map((x) => <ResultCard key={x.id + x.status_changed_at} song={x} data={data} />)}
+            {data.songs.map((x) => <ResultCard key={x.id + x.status_changed_at} song={x} data={data} onChange={load} onNotice={setNotice} />)}
           </ul>
         )
       )}
@@ -397,22 +399,42 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   )
 }
 
-function ResultCard({ song, data }: { song: SongRow; data: Data }) {
+function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { isAdmin } = useAuth()
   const votes = data.votes.filter((v) => v.song_id === song.id)
   const count = (c: VoteChoice) => votes.filter((v) => v.choice === c).length
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
   const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : null
   const badge: Record<string, { label: string; cls: string }> = {
     valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
-    refuse: { label: 'Refusé', cls: 'bg-white/10 text-muted' },
-    veto: { label: 'Veto', cls: 'bg-red-950/60 text-red-400' },
+    refuse: { label: 'Refusé', cls: 'bg-red-950/60 text-red-400' },
+    veto: { label: 'Veto', cls: 'bg-red-600 text-white' },
   }
   const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
+  const pills: { c: VoteChoice; cls: string }[] = [
+    { c: 'oui', cls: 'bg-green-950/60 text-green-400' },
+    { c: 'non', cls: 'bg-red-950/60 text-red-400' },
+    { c: 'sans_avis', cls: 'bg-white/10 text-muted' },
+  ]
+  const canRevote = isAdmin && (song.current === 'refuse' || song.current === 'veto')
+
+  async function revote() {
+    if (!confirm(`Remettre « ${song.title} » en vote ?\n\nLes anciens votes et vetos sont effacés : tout le monde revote.`)) return
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('admin_set_song_status', { p_song: song.id, p_status: 'en_vote', p_note: 'Remis en vote par un admin' })
+    setBusy(false)
+    if (error) return setError(error.message)
+    onNotice(`« ${song.title} » est de nouveau en vote.`)
+    onChange()
+  }
 
   return (
     <li id={song.id} className="scroll-mt-20">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/5">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
         <span className="min-w-0 flex-1 truncate">
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
@@ -421,23 +443,44 @@ function ResultCard({ song, data }: { song: SongRow; data: Data }) {
         <span className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>⌄</span>
       </button>
       {open && (
-        <div className="flex flex-col gap-2 px-3 pb-3 text-sm">
-          <p>
-            <span className="font-semibold text-green-400">{count('oui')} oui</span> ·{' '}
-            <span className="font-semibold text-red-400">{count('non')} non</span> ·{' '}
-            <span className="text-muted">{count('sans_avis')} sans avis</span>
-          </p>
-          {vetoes.map((v) => (
-            <p key={v.member_id + v.created_at} className="rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
-              <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
-            </p>
-          ))}
-          <Explanations votes={votes} data={data} />
-          <p className="text-muted">
-            {proposer ? `Proposé par ${proposer}` : 'Proposé'} · décidé le {formatDate(song.status_changed_at, { day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
-          {song.proposal_reason && <p className="italic text-muted">« {song.proposal_reason} »</p>}
-          <Link to={`/morceau/${song.id}`} className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">Voir la fiche du morceau →</Link>
+        <div className="flex flex-col gap-4 border-t border-line/60 px-4 pt-3 pb-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-1.5" aria-label={`${count('oui')} oui, ${count('non')} non, ${count('sans_avis')} sans avis`}>
+              {pills.map(({ c, cls }) => (
+                <span key={c} title={VOTE_LABEL[c]} className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 font-bold ${cls}`}>
+                  {count(c)}
+                </span>
+              ))}
+            </div>
+            <span className="text-muted">
+              {proposer ?? 'Proposé'} · {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+          </div>
+          {song.proposal_reason && <p className="whitespace-pre-line italic text-muted">« {song.proposal_reason} »</p>}
+          {vetoes.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {vetoes.map((v) => (
+                <p key={v.member_id + v.created_at} className="rounded-xl bg-red-950/50 px-3 py-2 text-red-200">
+                  <span className="font-semibold">Veto de {data.members.get(v.member_id)?.display_name ?? 'un membre'}</span> : {v.reason}
+                </p>
+              ))}
+            </div>
+          )}
+          {votes.some((v) => v.comment) && <Explanations votes={votes} data={data} />}
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="flex items-center justify-between gap-2">
+            {canRevote ? (
+              <Button variant="secondary" disabled={busy} onClick={revote}>↻ Remettre en vote</Button>
+            ) : <span />}
+            <Link
+              to={`/morceau/${song.id}`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-lg text-accent hover:bg-accent-soft"
+              aria-label={`Voir la fiche de ${song.title}`}
+              title="Voir la fiche du morceau"
+            >
+              →
+            </Link>
+          </div>
         </div>
       )}
     </li>
@@ -449,7 +492,7 @@ function Explanations({ votes, data }: { votes: VoteRow[]; data: Data }) {
   if (withText.length === 0) return null
   const color: Record<VoteChoice, string> = { oui: 'text-green-400', non: 'text-red-300', sans_avis: 'text-muted' }
   return (
-    <ul className="mt-3 flex flex-col gap-1">
+    <ul className="flex flex-col gap-1">
       {withText.map((v) => (
         <li key={v.member_id} className="rounded-xl bg-paper px-3 py-2">
           <span className="font-semibold">{data.members.get(v.member_id)?.display_name ?? 'Un membre'}</span>
