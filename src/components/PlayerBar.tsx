@@ -93,7 +93,7 @@ export default function PlayerBar() {
 
             <div className="flex items-center justify-center gap-4">
               <button className={btn} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-8 w-8" /></button>
-              <button className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+              <button className="flex h-16 w-16 items-center justify-center round rounded-full bg-accent text-white hover:bg-accent-dark" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
                 <I d={p.playing ? PAUSE : PLAY} className="h-9 w-9" />
               </button>
               <button className={btn} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-8 w-8" /></button>
@@ -238,7 +238,7 @@ function Timeline() {
           <div className="absolute top-6 h-3.5 rounded bg-gold/35" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
         )}
         <div className="absolute top-7 left-0 h-1.5 rounded-full bg-accent" style={{ width: pct(p.time) }} />
-        <div className="absolute top-[22px] h-4 w-4 -translate-x-1/2 rounded-full bg-accent shadow" style={{ left: pct(p.time) }} />
+        <div className="absolute top-[22px] h-4 w-4 -translate-x-1/2 round rounded-full bg-accent shadow" style={{ left: pct(p.time) }} />
         {marker('a')}
         {marker('b')}
       </div>

@@ -55,7 +55,7 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-white' : 'text-accent'}`}
                 aria-label={isCurrent && player.playing ? `Pause ${s.title}` : `Lire ${s.title}`}
               >
-                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isCurrent ? 'bg-accent' : 'group-hover:bg-accent-soft'}`}>
+                <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'bg-accent' : 'group-hover:bg-accent-soft'}`}>
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
                     <path d={isCurrent && player.playing ? PAUSE : PLAY} />
                   </svg>

@@ -16,7 +16,7 @@ export default function MemberDot({ name, label, color, vote, size = 28 }: { nam
   return (
     <span tabIndex={0} className="group relative inline-block shrink-0 outline-none" aria-label={full}>
       <span
-        className="flex items-center justify-center rounded-full font-bold text-white"
+        className="flex items-center justify-center round rounded-full font-bold text-white"
         style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.4), background: color ?? '#4b5563', boxShadow: vote ? RING[vote] : undefined }}
         aria-hidden
       >
