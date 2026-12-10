@@ -59,8 +59,8 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
               title={video.is_public ? 'Visible sur la page publique — toucher pour la rendre privée' : 'Réservée au groupe — toucher pour la partager sur la page publique'}
               className={`flex min-h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold disabled:opacity-60 ${video.is_public ? 'border-green-700 bg-green-950/60 text-green-400' : 'border-line text-muted'}`}
             >
-              <span className={`relative h-4 w-7 rounded-full transition-colors ${video.is_public ? 'bg-green-600' : 'bg-line'}`} aria-hidden>
-                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${video.is_public ? 'left-3.5' : 'left-0.5'}`} />
+              <span className={`relative h-4 w-7 round rounded-full transition-colors ${video.is_public ? 'bg-green-600' : 'bg-line'}`} aria-hidden>
+                <span className={`absolute top-0.5 h-3 w-3 round rounded-full bg-white transition-all ${video.is_public ? 'left-3.5' : 'left-0.5'}`} />
               </span>
               {video.is_public ? 'Public' : 'Privé'}
             </button>

@@ -52,7 +52,7 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
             {playable ? (
               <button
                 onClick={() => play(s.id)}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-white' : 'text-accent'}`}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-white' : 'text-accent'}`}
                 aria-label={isCurrent && player.playing ? `Pause ${s.title}` : `Lire ${s.title}`}
               >
                 <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'bg-accent' : 'group-hover:bg-accent-soft'}`}>
@@ -64,7 +64,7 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
             ) : (
               <Link
                 to={`/morceau/${s.id}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted opacity-35 hover:bg-accent-soft"
+                className="flex h-11 w-11 shrink-0 items-center justify-center round rounded-full text-muted opacity-35 hover:bg-accent-soft"
                 aria-label={`${s.title} : pas encore d’audio. Ouvrir la fiche pour en ajouter un.`}
                 title="Pas encore d’audio : ajoute-le sur la fiche du morceau"
               >

@@ -47,7 +47,7 @@ export default function Players({ songId, members }: { songId: string; members: 
           const dot = (
             <>
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold"
+                className="flex h-8 w-8 items-center justify-center round rounded-full border-2 text-xs font-bold"
                 style={on ? { background: color, borderColor: color, color: 'white' } : { borderColor: color, color, opacity: 0.45 }}
               >
                 {look.label(m.id) ?? initials(m.display_name)}
