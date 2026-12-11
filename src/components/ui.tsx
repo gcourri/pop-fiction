@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { initials } from '../lib/format'
 import { useMemberLook } from '../lib/memberLook'
+import { baseInitials } from '../lib/members'
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
@@ -102,7 +102,7 @@ export function Field({
 export function Avatar({ id, name, size = 40, color, label }: { id?: string; name: string; size?: number; color?: string; label?: string }) {
   const look = useMemberLook()
   const c = color ?? (id ? look.color(id) : undefined) ?? '#4b5563'
-  const l = label ?? (id ? look.label(id) : undefined) ?? initials(name)
+  const l = label ?? (id ? look.label(id) : undefined) ?? (baseInitials(name).slice(0, 2) || '?')
   return (
     <span
       style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c }}

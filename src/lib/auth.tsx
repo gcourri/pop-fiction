@@ -1,3 +1,4 @@
+import { resetMemberLook } from './memberLook'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from './supabase'
@@ -61,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
+      resetMemberLook()
       // Ne pas appeler Supabase directement dans ce rappel (risque de blocage).
       setTimeout(() => loadProfile(s), 0)
     })

@@ -4,15 +4,19 @@ const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea', '#0891b2
 export interface MemberColor {
   id: string
   display_name: string
+  /** Couleur choisie par le membre (sinon attribuée automatiquement). */
+  dot_color?: string | null
+  /** Initiales choisies par le membre (1 ou 2 caractères, sinon calculées). */
+  dot_label?: string | null
 }
 
 export function colorMap(members: MemberColor[]) {
   const sorted = [...members].sort((a, b) => a.display_name.localeCompare(b.display_name) || a.id.localeCompare(b.id))
-  return new Map(sorted.map((m, i) => [m.id, PALETTE[i % PALETTE.length]!]))
+  return new Map(sorted.map((m, i) => [m.id, m.dot_color || PALETTE[i % PALETTE.length]!]))
 }
 
 /** Initiales sur les espaces et les traits d'union : « Jean-Pierre » → « JP ». */
-function baseInitials(name: string) {
+export function baseInitials(name: string) {
   return name
     .split(/[\s-]+/)
     .filter(Boolean)
@@ -30,6 +34,10 @@ export function memberLabels(members: MemberColor[]) {
   const out = new Map<string, string>()
   const groups = new Map<string, MemberColor[]>()
   for (const m of members) {
+    if (m.dot_label) {
+      out.set(m.id, m.dot_label)
+      continue
+    }
     const k = baseInitials(m.display_name) || '?'
     groups.set(k, [...(groups.get(k) ?? []), m])
   }

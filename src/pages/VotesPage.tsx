@@ -96,7 +96,7 @@ export default function VotesPage() {
 
     const [songsRes, membersRes, leftRes, setRes] = await Promise.all([
       songsQ,
-      supabase.from('profiles').select('id, display_name, active').order('display_name'),
+      supabase.from('profiles').select('id, display_name, active, dot_color, dot_label').order('display_name'),
       supabase.rpc('my_vetoes_left'),
       supabase.from('settings').select('veto_window_days').eq('id', 1).maybeSingle(),
     ])

@@ -5,6 +5,8 @@ export type Progress = 'a_apprendre' | 'en_cours' | 'pret'
 export interface Profile {
   id: string
   display_name: string
+  dot_color?: string | null
+  dot_label?: string | null
   instruments: string
   avatar_url: string | null
   role: Role

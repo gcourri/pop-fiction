@@ -5,6 +5,7 @@ import { colorMap, memberLabels, type MemberColor } from './members'
 type M = MemberColor & { active: boolean }
 
 let cache: Promise<M[]> | null = null
+const listeners = new Set<() => void>()
 
 /** Couleur et initiales de chaque membre, identiques sur tout le site. */
 export function lookFor(list: M[]) {
@@ -15,14 +16,26 @@ export function lookFor(list: M[]) {
 
 export function useMemberLook() {
   const [list, setList] = useState<M[]>([])
+  const [version, setVersion] = useState(0)
   useEffect(() => {
-    cache ??= Promise.resolve(supabase.from('profiles').select('id, display_name, active')).then((r) => (r.data as M[] | null) ?? [])
-    cache.then(setList)
+    const bump = () => setVersion((v) => v + 1)
+    listeners.add(bump)
+    return () => { listeners.delete(bump) }
   }, [])
+  useEffect(() => {
+    cache ??= Promise.resolve(supabase.from('profiles').select('id, display_name, active, dot_color, dot_label')).then((r) => {
+      const list = (r.data as M[] | null) ?? []
+      // Liste vide (pas encore connecté) : on ne la garde pas, on redemandera.
+      if (!list.length) cache = null
+      return list
+    })
+    cache.then(setList)
+  }, [version])
   return useMemo(() => lookFor(list), [list])
 }
 
 /** À appeler quand la liste des membres change (ajout, renommage…). */
 export function resetMemberLook() {
   cache = null
+  listeners.forEach((f) => f())
 }
