@@ -77,7 +77,7 @@ export default function PublicPage() {
                         <figcaption className="mt-1 text-muted">{[v.title, v.recorded_on && formatDate(v.recorded_on)].filter(Boolean).join(' · ')}</figcaption>
                       </figure>
                     ) : (
-                      <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent hl">▶ {v.title || 'Voir la vidéo'}</a>
+                      <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">▶ {v.title || 'Voir la vidéo'}</a>
                     )
                   })}
                 </div>
@@ -107,7 +107,7 @@ export default function PublicPage() {
                           {v.title && <figcaption className="mt-1 text-muted">{v.title}</figcaption>}
                         </figure>
                       ) : (
-                        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent hl">
+                        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">
                           ▶ {v.title || 'Voir la vidéo'}
                         </a>
                       )

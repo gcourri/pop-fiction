@@ -311,7 +311,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         (why === null ? (
           <div className="mt-2 flex items-center gap-2">
             {myVote?.comment && <p className="min-w-0 flex-1 rounded-xl bg-paper px-3 py-2 text-sm">{myVote.comment}</p>}
-            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent hl">
+            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent-dark hl">
               <MessageCircle className="h-4 w-4" strokeWidth={2.25} aria-hidden /> {myVote?.comment ? 'Modifier' : 'Ajouter un commentaire'}
             </button>
           </div>

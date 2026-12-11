@@ -56,7 +56,7 @@ export default function SongPage() {
 
   if (song === undefined) return <Spinner />
   if (song === null)
-    return <EmptyState title="Morceau introuvable" action={<Link to="/bibliotheque" className="font-semibold text-accent">Retour à la bibliothèque</Link>} />
+    return <EmptyState title="Morceau introuvable" action={<Link to="/bibliotheque" className="font-semibold text-accent-dark">Retour à la bibliothèque</Link>} />
 
   async function setStatus(status: SongStatus, note: string) {
     setError(null)
@@ -109,7 +109,7 @@ export default function SongPage() {
           {song.artist && <span className="font-sans text-xl font-normal text-muted"> — {song.artist}</span>}
         </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
+        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent-dark hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 

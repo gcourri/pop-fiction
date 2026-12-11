@@ -4,7 +4,7 @@ import { PageTitle } from '../../components/ui'
 const LINKS = [
   { to: '/admin/membres', title: 'Membres', text: 'Ajouter, nommer admin, ancien membre, mot de passe du groupe' },
   { to: '/admin/regles', title: 'Règles', text: 'Majorité, vetos, délai avant de reproposer' },
-  { to: '/admin/couleurs', title: 'Couleurs', text: 'Couleur foncée et couleur claire du site' },
+  { to: '/admin/couleurs', title: 'Couleurs', text: 'Fonds, texte, contours et icônes' },
 ]
 
 export default function AdminHome() {

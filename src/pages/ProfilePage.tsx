@@ -56,7 +56,7 @@ export default function ProfilePage() {
           {adminState === 'unlocked' ? (
             <AdminPinForm first={false} />
           ) : adminState === 'locked' ? (
-            <p className="text-muted">Pour changer ton code, <Link to="/admin" className="font-semibold text-accent">saisis d’abord ton code actuel</Link> sur cet appareil.</p>
+            <p className="text-muted">Pour changer ton code, <Link to="/admin" className="font-semibold text-accent-dark">saisis d’abord ton code actuel</Link> sur cet appareil.</p>
           ) : (
             <AdminPinForm first />
           )}

@@ -12,9 +12,9 @@ export default function AdminColors() {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    supabase.from('settings').select('color_dark, color_light').eq('id', 1).single().then(({ data }) => {
-      const d = data as { color_dark: string; color_light: string } | null
-      const c = d ? { dark: d.color_dark, light: d.color_light } : DEFAULT_COLORS
+    supabase.from('settings').select('color_dark, color_light, color_outline').eq('id', 1).single().then(({ data }) => {
+      const d = data as { color_dark: string; color_light: string; color_outline: string } | null
+      const c = d ? { dark: d.color_dark, light: d.color_light, outline: d.color_outline ?? DEFAULT_COLORS.outline } : DEFAULT_COLORS
       saved.current = c
       setColors(c)
       applyColors(c)
@@ -35,7 +35,7 @@ export default function AdminColors() {
   async function save(c: SiteColors) {
     setBusy(true)
     setMsg(null)
-    const { data, error } = await supabase.from('settings').update({ color_dark: c.dark, color_light: c.light, color_outline: c.light }).eq('id', 1).select('id')
+    const { data, error } = await supabase.from('settings').update({ color_dark: c.dark, color_light: c.light, color_outline: c.outline }).eq('id', 1).select('id')
     setBusy(false)
     if (error || !data?.length) return setMsg({ kind: 'error', text: 'Couleurs refusées. Seul un admin peut les changer.' })
     saved.current = c
@@ -44,8 +44,8 @@ export default function AdminColors() {
     setMsg({ kind: 'ok', text: 'Couleurs enregistrées pour tout le monde.' })
   }
 
-  const isDefault = colors.dark === DEFAULT_COLORS.dark && colors.light === DEFAULT_COLORS.light
-  const dirty = saved.current && (colors.dark !== saved.current.dark || colors.light !== saved.current.light)
+  const isDefault = colors.dark === DEFAULT_COLORS.dark && colors.light === DEFAULT_COLORS.light && colors.outline === DEFAULT_COLORS.outline
+  const dirty = saved.current && (colors.dark !== saved.current.dark || colors.light !== saved.current.light || colors.outline !== saved.current.outline)
 
   return (
     <div>
@@ -53,8 +53,9 @@ export default function AdminColors() {
       <PageTitle>Couleurs</PageTitle>
       <Card>
         <div className="flex flex-col gap-4">
-          <Swatch label="Couleur foncée" hint="Fonds des boutons, onglets, éléments sélectionnés et voiles au survol" value={colors.dark} onChange={change('dark')} />
-          <Swatch label="Couleur claire" hint="Textes, icônes, contours, liens, barre de lecture et animations" value={colors.light} onChange={change('light')} />
+          <Swatch label="Fonds" hint="Fonds des boutons, onglets et éléments sélectionnés" value={colors.dark} onChange={change('dark')} />
+          <Swatch label="Texte" hint="Textes et liens colorés" value={colors.light} onChange={change('light')} />
+          <Swatch label="Contours et icônes" hint="Contours, icônes, barre de lecture, voiles au survol et animations" value={colors.outline} onChange={change('outline')} />
 
           <div className="rounded-lg border border-line bg-paper p-3">
             <p className="mb-2 text-sm text-muted">Aperçu</p>

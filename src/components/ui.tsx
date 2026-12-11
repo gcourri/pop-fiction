@@ -29,7 +29,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANTS: Record<Variant, string> = {
   primary: 'ov border border-outline/60 bg-accent-soft text-accent-dark disabled:opacity-60',
   secondary: 'bg-card text-ink border border-line hover:bg-accent-soft disabled:opacity-60',
-  ghost: 'text-accent hover:bg-accent-soft disabled:opacity-60',
+  ghost: 'text-accent-dark hover:bg-accent-soft disabled:opacity-60',
   danger: 'bg-card text-red-400 border border-red-900 hover:bg-red-950/50 disabled:opacity-60',
 }
 const BASE =
