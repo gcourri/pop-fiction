@@ -7,10 +7,11 @@
   --color-ink: #f2eee6;
   --color-muted: #a8a29a;
   --color-line: #3a373d;
-  --color-accent: #e3202b;
+  /* Les trois suivent les réglages d'Admin → Couleurs : accent = clair = contours. */
+  --color-accent: #ff5a62;
   --color-accent-dark: #ff5a62;
   --color-accent-soft: #3d1619;
-  --color-outline: #e3202b;
+  --color-outline: #ff5a62;
   --color-gold: #f7c51e;
   --color-ok: #4ade80;
   --color-warn: #fbbf24;

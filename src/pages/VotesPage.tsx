@@ -262,7 +262,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
     const on = mine === c
     const colors: Record<VoteChoice, string> = {
       oui: on ? 'bg-green-600 text-white border-green-600' : 'hover:bg-green-950/50',
-      non: on ? 'bg-accent-soft text-accent-dark border-outline' : 'hover:bg-red-950/50',
+      non: on ? 'bg-accent-soft text-accent-dark border-outline' : 'hover:bg-accent-soft',
       sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-white/10',
     }
     return `min-h-12 flex-1 rounded-xl border border-line px-2 font-semibold disabled:opacity-60 ${colors[c]}`
@@ -425,7 +425,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
             </div>
           </form>
         ) : data.vetoesLeft > 0 ? (
-          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-red-400 hl">
+          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-accent-dark hl">
             Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''}) jusqu’au {until}
           </button>
         ) : (
@@ -444,7 +444,7 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
   const badge: Record<string, { label: string; cls: string }> = {
     valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
-    refuse: { label: 'Refusé', cls: 'bg-red-950/60 text-red-400' },
+    refuse: { label: 'Refusé', cls: 'bg-accent-soft text-accent-dark' },
     veto: { label: 'Veto', cls: 'border border-outline/70 bg-accent-soft text-accent-dark' },
   }
   const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
@@ -479,7 +479,7 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
               {vetoes.map((v) => (
                 <li key={v.member_id + v.created_at} className="flex items-start gap-3">
                   <span className="pt-1"><Dot data={data} id={v.member_id} vote="non" /></span>
-                  <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-red-950/60 px-3 py-2 text-red-200"><span className="font-bold">Veto</span> · {v.reason}</p>
+                  <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-accent-soft px-3 py-2 text-accent-dark"><span className="font-bold">Veto</span> · {v.reason}</p>
                 </li>
               ))}
             </ul>
