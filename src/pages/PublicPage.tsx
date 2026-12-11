@@ -43,7 +43,7 @@ export default function PublicPage() {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-        <Logo />
+        <Logo className="h-12" />
         <Link to={session ? '/' : '/connexion'} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" aria-label="Espace membres" title="Espace membres">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="12" cy="8" r="4" />

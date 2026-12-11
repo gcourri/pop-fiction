@@ -63,7 +63,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
       <Link to="/videos" className="mb-8 self-center">
-        <Logo className="text-3xl" />
+        <Logo className="h-28" />
       </Link>
 
       {step === 'loading' && <Spinner />}

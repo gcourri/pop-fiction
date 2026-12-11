@@ -104,7 +104,7 @@ function Shell() {
     <div className="min-h-dvh">
       <div className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
         <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-2">
-          <Link to="/"><Logo className="text-xl" /></Link>
+          <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-12" /></Link>
           <ProfileMenu />
         </header>
         <nav className="mx-auto flex w-full max-w-3xl justify-around px-2 sm:justify-start sm:gap-6 sm:px-4" aria-label="Navigation principale">

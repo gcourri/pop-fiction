@@ -2,8 +2,19 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 import { Link } from 'react-router-dom'
 import { useMemberLook } from '../lib/memberLook'
 import { baseInitials } from '../lib/members'
+import { LOGO_PATH, LOGO_VIEWBOX } from './logoPath'
 
-export function Logo({ className = '' }: { className?: string }) {
+/** Logo « Pop Fiction » manuscrit (gris). La hauteur se règle avec une classe h-… ; la largeur suit. */
+export function Logo({ className = 'h-11' }: { className?: string }) {
+  return (
+    <svg viewBox={LOGO_VIEWBOX} className={`block w-auto text-[#8A8580] ${className}`} role="img" aria-label="Pop Fiction">
+      <path fill="currentColor" d={LOGO_PATH} />
+    </svg>
+  )
+}
+
+/** Ancien logo (texte jaune en capitales, ombre rouge), gardé de côté au cas où. */
+export function LogoTexte({ className = '' }: { className?: string }) {
   return (
     <span
       className={`inline-block font-logo text-[1.7rem] leading-none tracking-wide text-gold uppercase ${className}`}

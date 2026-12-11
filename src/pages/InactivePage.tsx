@@ -5,7 +5,7 @@ export default function InactivePage() {
   const { profile, signOut } = useAuth()
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <Logo className="text-3xl" />
+      <Logo className="h-24" />
       <h1 className="font-display text-2xl font-bold">Accès fermé</h1>
       <p className="text-muted">
         {profile
