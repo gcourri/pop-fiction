@@ -294,20 +294,20 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         <p className="text-sm text-muted">
           {votes.length}/{active.length} votes
         </p>
-        {waiting.length > 0 && (
-          <div className="flex flex-1 flex-wrap items-center gap-1.5" aria-label={`On attend ${waiting.map((m) => m.display_name).join(', ')}`}>
-            <span className="text-sm text-muted">Il manque</span>
-            {waiting.map((m) => (
-              <span key={m.id} className="flex items-center gap-1 rounded border border-line py-0.5 pr-2 pl-0.5 text-sm">
-                <Dot data={data} id={m.id} size={20} />{m.display_name.split(/[\s-]/)[0]}
-              </span>
-            ))}
-          </div>
-        )}
         <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
           {more ? 'Moins' : 'Plus'} <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${more ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
+      {waiting.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label={`Il manque ${waiting.map((m) => m.display_name).join(', ')}`}>
+          <span className="text-sm text-muted">Il manque</span>
+          {waiting.map((m) => (
+            <span key={m.id} className="flex items-center gap-1 rounded border border-line py-0.5 pr-2 pl-0.5 text-sm">
+              <Dot data={data} id={m.id} size={20} />{m.display_name.split(' ')[0]}
+            </span>
+          ))}
+        </div>
+      )}
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
 
