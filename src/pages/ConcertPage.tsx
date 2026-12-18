@@ -93,7 +93,8 @@ export default function ConcertPage() {
         </div>
       ) : (
         <>
-          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst />}
+          <Ticket title={concert.title} date={concert.date} place={concert.place} count={program?.length ?? 0} />
+          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst numbered />}
           {isAdmin && (
             <div className="mt-4">
               <Button variant="ghost" onClick={() => { setMode('modifier'); setNotice(null) }}>Modifier ce concert</Button>
@@ -101,6 +102,34 @@ export default function ConcertPage() {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** En-tête « ticket » : le titre façon carton de chapitre, la date et le compte à rebours sur le talon. */
+function Ticket({ title, date, place, count }: { title: string; date: string | null; place: string | null; count: number }) {
+  const d = date ? new Date(date + 'T12:00:00') : null
+  const today = new Date(); today.setHours(12, 0, 0, 0)
+  const days = d ? Math.round((d.getTime() - today.getTime()) / 86400000) : null
+  const countdown = days == null ? null : days === 0 ? 'CE SOIR' : days > 0 ? `J-${days}` : null
+  return (
+    <div className="ticket mb-4 flex border border-line bg-card">
+      <div className="min-w-0 flex-1 py-3 pr-3 pl-5">
+        <p className="font-poster text-[28px] leading-[1.05] tracking-wide uppercase">{title}</p>
+        <p className="mt-1 text-muted">{[place, `${count} morceau${count > 1 ? 'x' : ''}`].filter(Boolean).join(' · ')}</p>
+      </div>
+      <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l border-dashed border-line py-3 pr-2 text-center">
+        {d ? (
+          <>
+            <span className="text-xs font-semibold tracking-widest text-muted uppercase">{d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</span>
+            <span className="font-poster text-[34px] leading-none">{d.getDate()}</span>
+            <span className="text-sm font-semibold uppercase">{d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span>
+            {countdown && <span className={`mt-1 px-1.5 font-poster text-base tracking-wide ${countdown === 'CE SOIR' ? 'bg-gold text-paper' : 'text-accent-dark'}`}>{countdown}</span>}
+          </>
+        ) : (
+          <span className="text-sm text-muted">Date à fixer</span>
+        )}
+      </div>
     </div>
   )
 }

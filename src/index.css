@@ -21,12 +21,16 @@
   --radius-lg: 3px;
   --radius-xl: 3px;
   --radius-2xl: 4px;
+  --font-poster: "Anton", "Impact", "Arial Narrow Bold", sans-serif;
+  --color-yes: #3fae5a;
+  --color-yes-soft: #1e3a26;
+  --color-yes-light: #bff0c9;
   --font-logo: "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", "Oswald", "Franklin Gothic Bold", sans-serif;
 }
 
 html {
   color-scheme: dark;
-  font-size: 93.75%;
+  font-size: 106.25%; /* 17 px */
   -webkit-text-size-adjust: 100%;
 }
 
@@ -248,4 +252,20 @@ summary:active {
 /* Les icônes prennent la couleur des contours, même posées sur un texte coloré. */
 .text-accent-dark svg {
   color: var(--color-accent);
+}
+
+/* Identité : coin coupé à l'angle du logo (≈15°), réservé à la carte « à voter ». */
+.cut-corner {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 14px, 100% 100%, 0 100%);
+  position: relative;
+}
+.cut-corner::after {
+  content: "";
+  position: absolute; top: 0; right: 0; width: 23px; height: 1px;
+  background: var(--color-outline); opacity: .7;
+  transform-origin: top right; transform: translateX(-18px) rotate(38deg);
+}
+/* Ticket de concert : talon séparé par des pointillés, encoches triangulaires. */
+.ticket {
+  clip-path: polygon(0 0, 100% 0, 100% calc(50% - 8px), calc(100% - 8px) 50%, 100% calc(50% + 8px), 100% 100%, 0 100%, 0 calc(50% + 8px), 8px 50%, 0 calc(50% - 8px));
 }

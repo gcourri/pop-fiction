@@ -153,7 +153,7 @@ export default function VotesPage() {
       <div className="mb-4 flex items-center gap-2">
         <div className="flex flex-1 gap-1 rounded-xl bg-line/60 p-1" role="tablist">
           <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>En cours</button>
-          <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Historique</button>
+          <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Terminés</button>
         </div>
         <Link to="/votes/proposer" className="flex h-11 w-11 shrink-0 items-center justify-center ov rounded-full border border-outline/60 bg-accent-soft text-2xl leading-none font-bold text-accent-dark" aria-label="Proposer un morceau" title="Proposer un morceau">+</Link>
       </div>
@@ -261,7 +261,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const choiceCls = (c: VoteChoice) => {
     const on = mine === c
     const colors: Record<VoteChoice, string> = {
-      oui: on ? 'bg-green-600 text-white border-green-600' : 'hover:bg-green-950/50',
+      oui: on ? 'bg-yes-soft text-yes-light border-yes' : 'hover:bg-yes-soft',
       non: on ? 'bg-accent-soft text-accent-dark border-outline' : 'hover:bg-accent-soft',
       sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-white/10',
     }
@@ -269,7 +269,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   }
 
   return (
-    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
+    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'cut-corner border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
       <div className="flex items-center gap-2">
         <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
@@ -285,7 +285,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
       <div className="mt-3 flex gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
         {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
           <button key={c} className={`${choiceCls(c)} ${mine === c ? 'pop' : ''}`} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
-            {VOTE_LABEL[c]}
+            {c === 'oui' && mine === c ? '✓ ' : ''}{VOTE_LABEL[c]}
           </button>
         ))}
       </div>
@@ -402,7 +402,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </Link>
-        <span className="shrink-0 rounded-full bg-green-950/60 px-2.5 py-0.5 text-sm font-semibold text-green-400">Validé</span>
+        <span className="shrink-0 rounded-full border border-yes/60 bg-yes-soft px-2.5 py-0.5 text-sm font-semibold text-yes-light">Retenu</span>
       </div>
       <div className="mt-3"><Voters votes={votes} data={data} /></div>
       <p className="mt-2 text-sm text-muted">Entre dans la bibliothèque {until}</p>
@@ -447,9 +447,9 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   const votes = data.votes.filter((v) => v.song_id === song.id)
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
   const badge: Record<string, { label: string; cls: string }> = {
-    valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
-    refuse: { label: 'Refusé', cls: 'bg-accent-soft text-accent-dark' },
-    veto: { label: '⛔ Veto', cls: 'border border-outline/70 bg-accent-soft text-accent-dark' },
+    valide: { label: 'Retenu', cls: 'border border-yes/60 bg-yes-soft text-yes-light' },
+    refuse: { label: 'Refusé', cls: 'bg-white/10 text-muted' },
+    veto: { label: 'Veto', cls: 'border border-outline/70 text-accent-dark' },
   }
   const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
   const canRevote = isAdmin && (song.current === 'refuse' || song.current === 'veto')
