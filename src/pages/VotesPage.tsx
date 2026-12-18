@@ -269,7 +269,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   }
 
   return (
-    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'cut-corner border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
+    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
       <div className="flex items-center gap-2">
         <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>

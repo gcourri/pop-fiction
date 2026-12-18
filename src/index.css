@@ -254,18 +254,3 @@ summary:active {
   color: var(--color-accent);
 }
 
-/* Identité : coin coupé à l'angle du logo (≈15°), réservé à la carte « à voter ». */
-.cut-corner {
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 14px, 100% 100%, 0 100%);
-  position: relative;
-}
-.cut-corner::after {
-  content: "";
-  position: absolute; top: 0; right: 0; width: 23px; height: 1px;
-  background: var(--color-outline); opacity: .7;
-  transform-origin: top right; transform: translateX(-18px) rotate(38deg);
-}
-/* Ticket de concert : talon séparé par des pointillés, encoches triangulaires. */
-.ticket {
-  clip-path: polygon(0 0, 100% 0, 100% calc(50% - 8px), calc(100% - 8px) 50%, 100% calc(50% + 8px), 100% 100%, 0 100%, 0 calc(50% + 8px), 8px 50%, 0 calc(50% - 8px));
-}

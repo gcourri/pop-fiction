@@ -12,7 +12,7 @@ const PLAY = 'M8 5v14l11-7z'
 const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
 
 /** Liste de morceaux : ▶ lance la lecture à partir de ce morceau et enchaîne la suite. */
-export default function SongList({ songs, cueFirst = false, numbered = false }: { songs: ListSong[]; cueFirst?: boolean; numbered?: boolean }) {
+export default function SongList({ songs, cueFirst = false }: { songs: ListSong[]; cueFirst?: boolean }) {
   const player = usePlayer()
   const [items, setItems] = useState<QueueItem[] | null>(null)
   const key = songs.map((s) => s.id).join(',')
@@ -44,16 +44,11 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
 
   return (
     <ul className="stagger flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-      {songs.map((s, n) => {
+      {songs.map((s) => {
         const playable = items?.some((it) => it.songId === s.id)
         const isCurrent = player.current?.songId === s.id
         return (
-          <li key={s.id} className={`flex items-center gap-2 py-1 ${numbered ? 'pr-2 pl-3' : 'px-2'} ${isCurrent && numbered ? 'shadow-[inset_3px_0_0_var(--color-outline)]' : ''}`}>
-            {numbered && (
-              <span className={`w-9 shrink-0 font-poster text-[28px] leading-none tabular-nums ${isCurrent ? 'text-accent-dark' : 'text-[#5a5650]'}`} aria-hidden>
-                {String(n + 1).padStart(2, '0')}
-              </span>
-            )}
+          <li key={s.id} className="flex items-center gap-2 px-2 py-1">
             {playable ? (
               <button
                 onClick={() => play(s.id)}
