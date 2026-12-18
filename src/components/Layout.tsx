@@ -6,14 +6,14 @@ import { supabase } from '../lib/supabase'
 import { Avatar, Logo } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
-import { CalendarDays, History, Library, ThumbsUp } from 'lucide-react'
+import { Clock, Music, Ticket, Vote } from 'lucide-react'
 
 
 const NAV = [
-  { to: '/', label: 'Concerts', icon: CalendarDays, end: true },
-  { to: '/votes', label: 'Votes', icon: ThumbsUp, end: false },
-  { to: '/bibliotheque', label: 'Morceaux', icon: Library, end: false },
-  { to: '/historique', label: 'Historique', icon: History, end: false },
+  { to: '/', label: 'Concerts', icon: Ticket, end: true },
+  { to: '/votes', label: 'Votes', icon: Vote, end: false },
+  { to: '/bibliotheque', label: 'Morceaux', icon: Music, end: false },
+  { to: '/historique', label: 'Historique', icon: Clock, end: false },
 ]
 
 
@@ -75,7 +75,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Menu du profil"
       >
-        <Avatar id={me.id} name={me.display_name} size={36} />
+        <Avatar id={me.id} name={me.display_name} size={48} />
       </button>
       {open && (
         <div role="menu" className="menu-in absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
@@ -104,10 +104,10 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3">
-        <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-12" /></Link>
+        <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-[68px]" /></Link>
         <ProfileMenu />
       </header>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(10,16,36,0.94)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
         <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-4 px-1 sm:px-4" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
@@ -115,10 +115,10 @@ function Shell() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${isActive ? 'text-accent-dark' : 'text-muted hover:text-ink'}`
+                `navlink relative flex flex-col items-center justify-center gap-1 px-1 text-[15px] ${isActive ? 'font-bold text-ink' : 'font-medium text-muted hover:text-ink'}`
               }
             >
-              <n.icon className="h-5 w-5" aria-hidden />
+              <n.icon className="h-[26px] w-[26px]" strokeWidth={2} aria-hidden />
               <span>{n.label}</span>
               {n.to === '/votes' && <span className="absolute top-1 left-1/2 ml-2"><Badge n={todo} /></span>}
             </NavLink>

@@ -146,16 +146,23 @@ export default function VotesPage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [data, location.hash])
 
-  const tabCls = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  const tabCls = (on: boolean) => `h-[46px] flex-1 rounded-full px-3 text-base font-bold transition-colors duration-500 ${on ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`
+  const todoCount = data && tab === 'cours' ? data.songs.filter((x) => x.status === 'en_vote' && pending?.has(x.id)).length : 0
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex flex-1 gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-          <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>En cours</button>
-          <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Terminés</button>
-        </div>
-        <Link to="/votes/proposer" className="flex h-11 w-11 shrink-0 items-center justify-center ov rounded-full border border-outline/60 bg-accent-soft text-2xl leading-none font-bold text-accent-dark" aria-label="Proposer un morceau" title="Proposer un morceau">+</Link>
+      <div className="flex items-center justify-between pt-1">
+        <h1 className="font-display text-[30px] leading-none font-bold">Votes</h1>
+        <Link to="/votes/proposer" className="round ov flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+        </Link>
+      </div>
+      <div className="glass mt-3 mb-3 flex rounded-full p-[5px]" role="tablist">
+        <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>
+          En cours
+          {todoCount > 0 && <span className="ml-1.5 inline-grid h-[22px] min-w-[22px] place-items-center rounded-full bg-outline px-1 align-[1px] text-[13px] text-paper">{todoCount}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Terminés</button>
       </div>
 
       {error && <div className="mb-3"><Notice kind="error">{error}</Notice></div>}
@@ -171,13 +178,12 @@ export default function VotesPage() {
         />
       ) : (
         tab === 'cours' ? (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             {[true, false].map((todo) => {
               const list = data.songs.filter((x) => x.status === 'en_vote' && (pending?.has(x.id) ?? false) === todo)
               if (!list.length) return null
               return (
                 <section key={String(todo)}>
-                  <h2 className="mb-2 text-sm font-semibold text-muted">{todo ? `À voter (${list.length})` : 'Déjà voté'}</h2>
                   <ul className="stagger flex flex-col gap-3">
                     {list.map((x) => (
                       <OpenVoteCard key={x.id} song={x} data={data} meId={me.id} highlight={todo} onChange={load} onNotice={setNotice} />
@@ -188,7 +194,7 @@ export default function VotesPage() {
             })}
             {data.songs.some((x) => x.status === 'valide') && (
               <section>
-                <h2 className="mb-2 text-sm font-semibold text-muted">Validés · délai de veto</h2>
+                <h2 className="kicker-label mt-3 mb-2 px-0.5">Validés · délai de veto</h2>
                 <ul className="stagger flex flex-col gap-3">
                   {data.songs.filter((x) => x.status === 'valide').map((x) => (
                     <VetoWindowCard key={x.id} song={x} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
@@ -198,7 +204,7 @@ export default function VotesPage() {
             )}
           </div>
         ) : (
-          <ul className="stagger flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+          <ul className="stagger flex flex-col">
             {data.songs.map((x) => <ResultCard key={x.id + x.status_changed_at} song={x} data={data} onChange={load} onNotice={setNotice} />)}
           </ul>
         )
@@ -217,6 +223,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [why, setWhy] = useState<string | null>(null)
+  const [unfold, setUnfold] = useState(false)
   const { isAdmin } = useAuth()
 
   const active = [...data.members.values()].filter((m) => m.active)
@@ -261,19 +268,44 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const choiceCls = (c: VoteChoice) => {
     const on = mine === c
     const colors: Record<VoteChoice, string> = {
-      oui: on ? 'bg-yes-soft text-yes-light border-yes' : 'hover:bg-yes-soft',
-      non: on ? 'bg-accent-soft text-accent-dark border-outline' : 'hover:bg-accent-soft',
-      sans_avis: on ? 'bg-gray-600 text-white border-gray-600' : 'hover:bg-white/10',
+      oui: on ? 'bg-yes text-paper border-yes' : 'border-yes text-yes hover:bg-yes-soft',
+      non: on ? 'bg-ink text-paper border-ink' : 'border-[rgba(200,215,240,0.30)] hover:bg-white/10',
+      sans_avis: on ? 'bg-muted text-paper border-muted' : 'border-[rgba(200,215,240,0.30)] hover:bg-white/10',
     }
-    return `min-h-12 flex-1 rounded-xl border border-line px-2 font-semibold disabled:opacity-60 ${colors[c]}`
+    return `h-[52px] rounded-2xl border-[1.5px] bg-white/[0.04] px-2 text-[17px] font-bold transition-colors duration-500 disabled:opacity-60 ${colors[c]}`
+  }
+  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : undefined
+  const by = [song.artist, proposer && `proposé par ${proposer.split(' ')[0]}`].filter(Boolean).join(' · ')
+
+  // Déjà voté : une ligne compacte (titre, nombre de votes, mon choix) qui s'ouvre au clic.
+  if (!highlight && mine && !unfold) {
+    return (
+      <li id={song.id} className="glass scroll-mt-28 rounded-[26px]">
+        <button onClick={() => setUnfold(true)} aria-expanded={false} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-display text-lg leading-tight font-semibold">{song.title}</span>
+            <span className="block truncate text-base text-muted">{[song.artist, `${votes.length}/${active.length} votes`].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-4 text-[17px] font-bold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
+            {mine === 'oui' && <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+            {VOTE_LABEL[mine]}
+          </span>
+        </button>
+      </li>
+    )
   }
 
   return (
-    <li id={song.id} className={`scroll-mt-28 rounded-2xl border bg-card p-4 ${highlight ? 'border-outline/70 border-l-4 border-l-outline' : 'border-line'}`}>
-      <div className="flex items-center gap-2">
-        <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
-          <span className="font-semibold">{song.title}</span>
-          {song.artist && <span className="text-muted"> — {song.artist}</span>}
+    <li id={song.id} className={`glass scroll-mt-28 rounded-[26px] px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
+      {highlight && (
+        <div className="flex items-center gap-2 font-display text-[13px] tracking-[0.2em] text-outline uppercase">
+          <span className="h-2 w-2 rounded-full bg-current" aria-hidden />À voter
+        </div>
+      )}
+      <div className="mt-2 flex items-start gap-2">
+        <Link to={`/morceau/${song.id}`} className="hl block min-w-0 flex-1">
+          <span className="block font-display text-[22px] leading-tight font-semibold">{song.title}</span>
+          {by && <span className="mt-0.5 block text-base text-muted">{by}</span>}
         </Link>
         {link && (
           <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Écouter ${song.title}`} title="Écouter">
@@ -282,7 +314,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         )}
       </div>
 
-      <div className="mt-3 flex gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
+      <div className="mt-3.5 grid grid-cols-[1fr_1fr_1.25fr] gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
         {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
           <button key={c} className={`${choiceCls(c)} ${mine === c ? 'pop' : ''}`} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
             {c === 'oui' && mine === c ? '✓ ' : ''}{VOTE_LABEL[c]}
@@ -290,22 +322,25 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         ))}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="text-sm text-muted">
-          {votes.length}/{active.length} votes
-        </p>
+      <div className="mt-3 flex items-center gap-2.5 text-base">
+        <p className="shrink-0"><b className="font-display text-[15px] font-semibold">{votes.length}/{active.length}</b> votes</p>
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+          <span className="block h-full rounded-full bg-outline transition-[width] duration-700" style={{ width: `${active.length ? (votes.length / active.length) * 100 : 0}%` }} />
+        </span>
         <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
           {more ? 'Moins' : 'Plus'} <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${more ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
       {waiting.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" aria-label={`Il manque ${waiting.map((m) => m.display_name).join(', ')}`}>
-          <span className="text-sm text-muted">Il manque</span>
-          {waiting.map((m) => (
-            <span key={m.id} className="flex items-center gap-1 rounded border border-line py-0.5 pr-2 pl-0.5 text-sm">
-              <Dot data={data} id={m.id} size={20} />{m.display_name.split(' ')[0]}
-            </span>
-          ))}
+        <div aria-label={`Il manque ${waiting.map((m) => m.display_name).join(', ')}`}>
+          <p className="mt-1 text-base text-muted">Il manque :</p>
+          <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-2">
+            {waiting.map((m) => (
+              <span key={m.id} className="flex items-center gap-[7px] text-base">
+                <Dot data={data} id={m.id} size={32} />{m.display_name.split(' ')[0]}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
@@ -396,7 +431,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   }
 
   return (
-    <li id={song.id} className="scroll-mt-28 rounded-2xl border border-line bg-card p-4">
+    <li id={song.id} className="scroll-mt-28 glass rounded-[26px] p-4">
       <div className="flex items-center gap-2">
         <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
@@ -447,11 +482,11 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   const votes = data.votes.filter((v) => v.song_id === song.id)
   const vetoes = data.vetoes.filter((v) => v.song_id === song.id)
   const badge: Record<string, { label: string; cls: string }> = {
-    valide: { label: 'Retenu', cls: 'border border-yes/60 bg-yes-soft text-yes-light' },
-    refuse: { label: 'Refusé', cls: 'bg-white/10 text-muted' },
-    veto: { label: 'Veto', cls: 'border border-outline/70 text-accent-dark' },
+    valide: { label: 'Retenu', cls: 'border border-yes text-yes' },
+    refuse: { label: 'Refusé', cls: 'border border-[#f2788a]/70 text-[#f2788a]' },
+    veto: { label: 'Veto', cls: 'border border-[rgba(200,215,240,0.30)] bg-white/[0.06] text-ink' },
   }
-  const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
+  const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'border border-line text-muted' }
   const canRevote = isAdmin && (song.current === 'refuse' || song.current === 'veto')
 
   async function revote() {
@@ -466,13 +501,15 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   }
 
   return (
-    <li id={song.id} className="scroll-mt-20">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-semibold">{song.title}</span>
-          {song.artist && <span className="text-muted"> — {song.artist}</span>}
+    <li id={song.id} className="scroll-mt-20 border-b border-line">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-1 py-2 text-left transition-colors duration-500 hover:bg-white/[0.04]">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[17px] font-bold">{song.title}</span>
+          {song.artist && <span className="block truncate text-base text-muted">{song.artist}</span>}
         </span>
-        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold ${b.cls}`}>{b.label}</span>
+        <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-[13px] font-display text-[13px] font-semibold tracking-[0.05em] uppercase ${b.cls}`}>
+          <span className="h-[7px] w-[7px] rounded-full bg-current" aria-hidden />{b.label}
+        </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (

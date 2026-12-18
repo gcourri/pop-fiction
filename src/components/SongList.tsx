@@ -12,7 +12,7 @@ const PLAY = 'M8 5v14l11-7z'
 const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
 
 /** Liste de morceaux : ▶ lance la lecture à partir de ce morceau et enchaîne la suite. */
-export default function SongList({ songs, cueFirst = false }: { songs: ListSong[]; cueFirst?: boolean }) {
+export default function SongList({ songs, cueFirst = false, numbered = false }: { songs: ListSong[]; cueFirst?: boolean; numbered?: boolean }) {
   const player = usePlayer()
   const [items, setItems] = useState<QueueItem[] | null>(null)
   const key = songs.map((s) => s.id).join(',')
@@ -43,45 +43,56 @@ export default function SongList({ songs, cueFirst = false }: { songs: ListSong[
   }
 
   return (
-    <ul className="stagger flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-      {songs.map((s) => {
+    <ol className="stagger -mx-1.5 flex flex-col gap-1.5">
+      {songs.map((s, k) => {
         const playable = items?.some((it) => it.songId === s.id)
         const isCurrent = player.current?.songId === s.id
         return (
-          <li key={s.id} className="flex items-center gap-2 px-2 py-1">
+          <li
+            key={s.id}
+            className={`flex min-h-16 items-center gap-3.5 rounded-[18px] border py-2 pr-2 pl-3 transition-colors duration-500 ${isCurrent ? 'active-soft' : 'border-transparent'}`}
+          >
+            {numbered && (
+              <span className={`w-[26px] shrink-0 font-display text-sm tabular-nums ${isCurrent ? 'text-outline' : 'text-muted'}`}>
+                {String(k + 1).padStart(2, '0')}
+              </span>
+            )}
+            <Link to={`/morceau/${s.id}`} className="block min-w-0 flex-1 py-1 transition-colors duration-500 hover:text-accent-dark">
+              <span className="block truncate text-lg leading-tight font-bold">
+                {isCurrent && (
+                  <span className={`eq ${player.playing ? '' : 'paused'}`} aria-hidden><i /><i /><i /><i /></span>
+                )}
+                {s.title}
+              </span>
+              {s.artist && <span className="block truncate text-base text-muted">{s.artist}</span>}
+            </Link>
             {playable ? (
               <button
                 onClick={() => play(s.id)}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`}
+                className={`round flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-colors duration-500 ${
+                  isCurrent ? 'border-outline bg-outline text-paper' : 'border-line bg-white/5 text-ink hover:border-outline/60'
+                }`}
                 aria-label={isCurrent && player.playing ? `Pause ${s.title}` : `Lire ${s.title}`}
               >
-                <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}>
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
-                    <path d={isCurrent && player.playing ? PAUSE : PLAY} />
-                  </svg>
-                </span>
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden>
+                  <path d={isCurrent && player.playing ? PAUSE : PLAY} />
+                </svg>
               </button>
             ) : (
               <Link
                 to={`/morceau/${s.id}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center round rounded-full text-muted opacity-35 hover:bg-accent-soft"
+                className="round flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line text-muted opacity-35"
                 aria-label={`${s.title} : pas encore d’audio. Ouvrir la fiche pour en ajouter un.`}
                 title="Pas encore d’audio : ajoute-le sur la fiche du morceau"
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden>
                   <path d={PLAY} />
                 </svg>
               </Link>
             )}
-            <Link to={`/morceau/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center py-1 hl hl-row">
-              <span className="min-w-0">
-                <span className={`font-semibold ${isCurrent ? 'text-accent-dark' : ''}`}>{s.title}</span>
-                {s.artist && <span className="text-muted"> — {s.artist}</span>}
-              </span>
-            </Link>
           </li>
         )
       })}
-    </ul>
+    </ol>
   )
 }

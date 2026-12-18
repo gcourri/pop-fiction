@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -38,18 +39,27 @@ export default function ConcertPage() {
 
   if (concerts === undefined) return <Spinner />
   const concert = concerts.find((c) => c.id === selected)
-  const pill = (on: boolean) => `min-h-11 shrink-0 rounded-full border px-4 font-semibold ${on ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink'}`
+  const gig = (on: boolean) =>
+    `flex min-h-[76px] min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-1 rounded-[20px] border px-3.5 py-3 text-left transition-colors duration-500 ${
+      on ? 'border-[1.5px] border-outline bg-outline/10' : 'glass hover:border-outline/40'
+    }`
+  const day = (d: string | null) => (d ? formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
 
   return (
     <div>
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Concerts à venir">
-        {concerts.map((c) => (
-          <button key={c.id} role="tab" aria-selected={c.id === selected && mode !== 'nouveau'} onClick={() => { setSelected(c.id); setMode('voir'); setNotice(null) }} className={pill(c.id === selected && mode !== 'nouveau')}>
-            {c.title}
-          </button>
-        ))}
+      <div className="kicker-label px-0.5 pt-2">Prochaines dates</div>
+      <div className="-mx-4 mt-3.5 mb-1 flex gap-2.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Concerts à venir">
+        {concerts.map((c) => {
+          const on = c.id === selected && mode !== 'nouveau'
+          return (
+            <button key={c.id} role="tab" aria-selected={on} onClick={() => { setSelected(c.id); setMode('voir'); setNotice(null) }} className={gig(on)}>
+              <b className="font-display text-base leading-tight font-semibold">{c.title}</b>
+              <span className={`text-base ${on ? 'text-ink' : 'text-muted'}`}>{day(c.date)}</span>
+            </button>
+          )
+        })}
         {isAdmin && (
-          <button onClick={() => { setMode('nouveau'); setNotice(null) }} className={pill(mode === 'nouveau')} aria-label="Nouveau concert">+ Concert</button>
+          <button onClick={() => { setMode('nouveau'); setNotice(null) }} className={`${gig(mode === 'nouveau')} !min-w-[76px] !flex-none items-center text-2xl`} aria-label="Nouveau concert">+</button>
         )}
       </div>
       {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
@@ -93,7 +103,11 @@ export default function ConcertPage() {
         </div>
       ) : (
         <>
-          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst />}
+          <div className="flex items-baseline justify-between px-0.5 pt-5 pb-2.5">
+            <h2 className="font-display text-xl font-semibold">Programme</h2>
+            {program && program.length > 0 && <span className="text-base text-muted">{program.length} morceau{program.length > 1 ? 'x' : ''}</span>}
+          </div>
+          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst numbered />}
           {isAdmin && (
             <div className="mt-4">
               <Button variant="ghost" onClick={() => { setMode('modifier'); setNotice(null) }}>Modifier ce concert</Button>
