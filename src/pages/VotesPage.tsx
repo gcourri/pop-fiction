@@ -292,12 +292,16 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="text-sm text-muted">
-          {votes.length}/{active.length}
+          {votes.length}/{active.length} votes
         </p>
         {waiting.length > 0 && (
           <div className="flex flex-1 flex-wrap items-center gap-1.5" aria-label={`On attend ${waiting.map((m) => m.display_name).join(', ')}`}>
-            <span className="text-sm text-muted">on attend</span>
-            {waiting.map((m) => <Dot key={m.id} data={data} id={m.id} size={24} />)}
+            <span className="text-sm text-muted">Il manque</span>
+            {waiting.map((m) => (
+              <span key={m.id} className="flex items-center gap-1 rounded border border-line py-0.5 pr-2 pl-0.5 text-sm">
+                <Dot data={data} id={m.id} size={20} />{m.display_name.split(/[\s-]/)[0]}
+              </span>
+            ))}
           </div>
         )}
         <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
@@ -445,7 +449,7 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
   const badge: Record<string, { label: string; cls: string }> = {
     valide: { label: 'Validé', cls: 'bg-green-950/60 text-green-400' },
     refuse: { label: 'Refusé', cls: 'bg-accent-soft text-accent-dark' },
-    veto: { label: 'Veto', cls: 'border border-outline/70 bg-accent-soft text-accent-dark' },
+    veto: { label: '⛔ Veto', cls: 'border border-outline/70 bg-accent-soft text-accent-dark' },
   }
   const b = badge[song.status] ?? { label: STATUS_LABEL[song.status], cls: 'bg-white/10 text-muted' }
   const canRevote = isAdmin && (song.current === 'refuse' || song.current === 'veto')

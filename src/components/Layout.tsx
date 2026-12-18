@@ -6,13 +6,14 @@ import { supabase } from '../lib/supabase'
 import { Avatar, Logo } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
+import { CalendarDays, History, Library, ThumbsUp } from 'lucide-react'
 
 
 const NAV = [
-  { to: '/', label: 'Concerts', end: true },
-  { to: '/votes', label: 'Votes', end: false },
-  { to: '/bibliotheque', label: 'Bibliothèque', end: false },
-  { to: '/historique', label: 'Historique', end: false },
+  { to: '/', label: 'Concerts', icon: CalendarDays, end: true },
+  { to: '/votes', label: 'Votes', icon: ThumbsUp, end: false },
+  { to: '/bibliotheque', label: 'Morceaux', icon: Library, end: false },
+  { to: '/historique', label: 'Historique', icon: History, end: false },
 ]
 
 
@@ -107,18 +108,19 @@ function Shell() {
           <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-12" /></Link>
           <ProfileMenu />
         </header>
-        <nav className="mx-auto flex w-full max-w-3xl justify-around px-2 sm:justify-start sm:gap-6 sm:px-4" aria-label="Navigation principale">
+        <nav className="mx-auto grid w-full max-w-3xl grid-cols-4 px-1 pb-1 sm:px-4" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink flex min-h-11 items-center gap-1.5 px-2 font-semibold ${isActive ? 'text-accent-dark' : 'text-muted hover:text-ink'}`
+                `navlink relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-semibold ${isActive ? 'text-accent-dark' : 'text-muted hover:text-ink'}`
               }
             >
-              {n.label}
-              {n.to === '/votes' && <Badge n={todo} />}
+              <n.icon className="h-5 w-5" aria-hidden />
+              <span>{n.label}</span>
+              {n.to === '/votes' && <span className="absolute top-1 left-1/2 ml-2"><Badge n={todo} /></span>}
             </NavLink>
           ))}
         </nav>

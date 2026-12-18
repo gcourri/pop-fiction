@@ -90,7 +90,8 @@ export default function PlayerBar() {
                 <p className="text-muted">{c.artist}</p>
                 {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 pt-1">
+              <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
+              <div className="flex items-center gap-1.5">
                 <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
                   className={`ov h-8 min-w-9 rounded border px-2 text-sm font-bold ${p.ab.a != null ? 'border-green-600/70 bg-green-950 text-green-400' : 'border-line text-muted'}`}>
                   In
@@ -102,6 +103,8 @@ export default function PlayerBar() {
                 {(p.ab.a != null || p.ab.b != null) && (
                   <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="ov flex h-8 w-8 items-center justify-center rounded text-muted"><X className="h-4 w-4" aria-hidden /></button>
                 )}
+              </div>
+              <span className="text-[11px] text-muted">Passage en boucle</span>
               </div>
             </div>
 
@@ -115,7 +118,8 @@ export default function PlayerBar() {
               <button className={btnSm} onClick={p.next} disabled={p.index + 1 >= p.queue.length && p.loop === 'off'} aria-label="Suivant"><I d={NEXT} className="h-6 w-6" /></button>
             </div>
 
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex items-start justify-center gap-3">
+              <label className="flex flex-col items-center gap-1">
               <button
                 onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                 aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
@@ -125,6 +129,9 @@ export default function PlayerBar() {
                 <I d={LOOP} className="h-4 w-4" />
                 {p.loop === 'one' && <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded border border-outline/60 bg-accent-soft text-[10px] font-bold text-accent-dark">1</span>}
               </button>
+              <span className="text-[11px] text-muted">Répéter</span>
+              </label>
+              <label className="flex flex-col items-center gap-1">
               <select
                 value={p.rate}
                 onChange={(e) => p.setRate(Number(e.target.value))}
@@ -134,7 +141,12 @@ export default function PlayerBar() {
               >
                 {RATES.map((r) => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
               </select>
+              <span className="text-[11px] text-muted">Vitesse</span>
+              </label>
+              <div className="flex flex-col items-center gap-1">
               <PitchControl />
+              <span className="text-[11px] text-muted">Ton</span>
+              </div>
             </div>
 
             {p.queue.length > 1 && (
