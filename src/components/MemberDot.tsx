@@ -1,8 +1,9 @@
 import type { VoteChoice } from '../lib/types'
+import { inkOn } from '../lib/members'
 
 const RING: Record<VoteChoice, string> = {
-  oui: '0 0 0 2px var(--color-card), 0 0 0 4px #22c55e',
-  non: '0 0 0 2px var(--color-card), 0 0 0 4px #ef4444',
+  oui: '0 0 0 2px var(--color-card), 0 0 0 4px #8fcb8a',
+  non: '0 0 0 2px var(--color-card), 0 0 0 4px #f2788a',
   sans_avis: '0 0 0 2px var(--color-card), 0 0 0 4px #6b7280',
 }
 const VOTE_WORD: Record<VoteChoice, string> = { oui: 'Oui', non: 'Non', sans_avis: 'Sans avis' }
@@ -16,8 +17,8 @@ export default function MemberDot({ name, label, color, vote, size = 28 }: { nam
   return (
     <span tabIndex={0} className="group relative inline-block shrink-0 outline-none" aria-label={full}>
       <span
-        className="flex items-center justify-center round rounded-full font-bold text-white"
-        style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.4), background: color ?? '#4b5563', boxShadow: vote ? RING[vote] : undefined }}
+        className="flex items-center justify-center round rounded-full font-bold"
+        style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.4), background: color ?? '#4b5563', color: inkOn(color ?? '#4b5563'), boxShadow: vote ? RING[vote] : undefined }}
         aria-hidden
       >
         {label}

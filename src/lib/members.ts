@@ -1,5 +1,14 @@
 /** Couleur fixe par membre (même ordre partout : par nom), pour reconnaître chacun d'un coup d'œil. */
-const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#db2777', '#4b5563', '#65a30d', '#7c2d12']
+const PALETTE = ['#b7a3f0', '#f29a82', '#8ec5f0', '#edbe6a', '#8fcb8a', '#f0a3c8', '#7fd6cf', '#c9b48f', '#a9b4cc', '#e5e18a']
+
+/** Texte foncé sur une pastille claire, blanc sur une pastille foncée. */
+export function inkOn(hex: string) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return '#ffffff'
+  const n = parseInt(m[1]!, 16)
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return lum > 0.6 ? '#0a1024' : '#ffffff'
+}
 
 export interface MemberColor {
   id: string

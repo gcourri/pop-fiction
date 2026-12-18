@@ -54,14 +54,16 @@ export default function PlayerBar() {
   return (
     <div
       ref={box}
-      className={`fixed inset-x-0 z-30 border-t border-line bg-card shadow-[0_-4px_16px_rgba(0,0,0,0.3)] ${
-        open ? 'sheet-up top-0 bottom-0 overflow-y-auto md:top-auto md:max-h-[85dvh]' : 'bottom-0 pb-[env(safe-area-inset-bottom)]'
+      className={`fixed z-40 bg-card ${
+        open
+          ? 'sheet-up player-night inset-x-0 top-0 bottom-0 z-50 overflow-y-auto border-t border-line md:top-auto md:max-h-[85dvh]'
+          : 'inset-x-2 mx-auto max-w-[calc(48rem-1rem)] rounded-2xl border border-line bg-card/95 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+0.5rem)]'
       }`}
       role="region"
       aria-label="Lecteur"
     >
       {open && (
-        <div className="sticky top-0 z-10 flex justify-center bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
+        <div className="sticky top-0 z-10 flex justify-center px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
           <button onClick={() => setOpen(false)} className="ov flex h-9 w-14 items-center justify-center rounded border border-outline/60 bg-accent-soft text-accent-dark" aria-label="Réduire le lecteur">
             <I d={CHEVRON_DOWN} className="h-6 w-6" />
           </button>

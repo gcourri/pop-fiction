@@ -71,7 +71,7 @@ export default function ProfilePage() {
   )
 }
 
-const SWATCHES = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#db2777', '#4b5563', '#65a30d', '#7c2d12']
+const SWATCHES = ['#b7a3f0', '#f29a82', '#8ec5f0', '#edbe6a', '#8fcb8a', '#f0a3c8', '#7fd6cf', '#c9b48f', '#a9b4cc', '#e5e18a']
 
 /** Ma pastille : couleur et initiales (2 caractères max), ou automatique. */
 function DotEditor() {

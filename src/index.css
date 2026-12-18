@@ -1,30 +1,34 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #19181a;
-  --color-card: #242226;
-  --color-field: #131214;
-  --color-ink: #f2eee6;
-  --color-muted: #c4bdb3;
-  --color-line: #3a373d;
+  /* Nuit douce : bleu nuit, un seul accent lilas. */
+  --color-paper: #0a1024;
+  --color-card: #121a36;
+  --color-field: #0d1430;
+  --color-ink: #eef2fa;
+  --color-muted: #a9b4cc;
+  --color-line: #253058;
   /* Suivent les réglages d'Admin → Couleurs : accent = contours et icônes, accent-dark = texte. */
-  --color-accent: #e3202b;
-  --color-accent-dark: #ff5a62;
-  --color-accent-soft: #3d1619;
-  --color-outline: #e3202b;
+  --color-accent: #b7a3f0;
+  --color-accent-dark: #cdbfff;
+  --color-accent-soft: #29254f;
+  --color-outline: #b7a3f0;
   --color-gold: #f7c51e;
   --color-ok: #4ade80;
   --color-warn: #fbbf24;
-  --font-display: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Style « Net » : angles de 3 px partout. */
-  --radius-lg: 3px;
-  --radius-xl: 3px;
-  --radius-2xl: 4px;
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Lexend", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Nuit douce : angles adoucis. */
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 18px;
   --font-poster: "Anton", "Impact", "Arial Narrow Bold", sans-serif;
-  --color-yes: #3fae5a;
-  --color-yes-soft: #1e3a26;
-  --color-yes-light: #bff0c9;
+  --color-yes: #8fcb8a;
+  --color-yes-soft: #1c3328;
+  --color-yes-light: #c9ecc5;
   --font-logo: "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", "Oswald", "Franklin Gothic Bold", sans-serif;
 }
 
@@ -35,7 +39,11 @@ html {
 }
 
 body {
-  background: var(--color-paper);
+  background:
+    radial-gradient(60rem 36rem at 15% -10%, rgba(120, 110, 220, 0.16), transparent 60%),
+    radial-gradient(50rem 30rem at 110% 30%, rgba(90, 140, 230, 0.10), transparent 60%),
+    var(--color-paper);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -51,17 +59,12 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Style « Net » : les pilules deviennent des rectangles à angles de 3 px.
-   Seuls les éléments marqués .round (pastilles des membres, boutons lecture,
-   interrupteurs) restent des cercles. Hors couche, donc prioritaire sur Tailwind. */
-.rounded-full:not(.round) {
-  border-radius: 3px;
-}
 
 /* ---------------------------------------------------------------- confort */
 
 /* Courbe douce : départ franc, arrivée très progressive. */
 :root {
+  --nav-h: 4rem;
   --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -145,7 +148,7 @@ summary:active {
   position: absolute;
   inset: 6px -2px;
   z-index: -1;
-  border-radius: 3px;
+  border-radius: 12px;
   pointer-events: none;
   background: var(--color-accent);
   opacity: 0;
@@ -231,7 +234,7 @@ summary:active {
   position: absolute;
   inset: 2px -6px;
   z-index: -1;
-  border-radius: 3px;
+  border-radius: 10px;
   pointer-events: none;
   background: var(--color-accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-outline) 35%, transparent);
@@ -254,3 +257,13 @@ summary:active {
   color: var(--color-accent);
 }
 
+
+/* Nuit douce : titres en Outfit. */
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* Lecteur agrandi : un projecteur très doux en haut. */
+.player-night {
+  background:
+    radial-gradient(40rem 22rem at 50% -5%, rgba(183, 163, 240, 0.16), transparent 65%),
+    var(--color-paper);
+}

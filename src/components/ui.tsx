@@ -1,13 +1,13 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMemberLook } from '../lib/memberLook'
-import { baseInitials } from '../lib/members'
+import { baseInitials, inkOn } from '../lib/members'
 import { LOGO_PATH, LOGO_VIEWBOX } from './logoPath'
 
 /** Logo « Pop Fiction » manuscrit (gris). La hauteur se règle avec une classe h-… ; la largeur suit. */
 export function Logo({ className = 'h-11' }: { className?: string }) {
   return (
-    <svg viewBox={LOGO_VIEWBOX} className={`block w-auto text-[#8A8580] ${className}`} role="img" aria-label="Pop Fiction">
+    <svg viewBox={LOGO_VIEWBOX} className={`block w-auto text-ink ${className}`} role="img" aria-label="Pop Fiction">
       <path fill="currentColor" d={LOGO_PATH} />
     </svg>
   )
@@ -116,8 +116,8 @@ export function Avatar({ id, name, size = 40, color, label }: { id?: string; nam
   const l = label ?? (id ? look.label(id) : undefined) ?? (baseInitials(name).slice(0, 2) || '?')
   return (
     <span
-      style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c }}
-      className="inline-flex shrink-0 items-center justify-center round rounded-full font-bold text-white"
+      style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c, color: inkOn(c) }}
+      className="inline-flex shrink-0 items-center justify-center round rounded-full font-bold"
       aria-hidden
     >
       {l}

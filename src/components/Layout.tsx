@@ -103,12 +103,12 @@ function Shell() {
   const todo = useVotesToDo()
   return (
     <div className="min-h-dvh">
-      <div className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
-        <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-2">
-          <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-12" /></Link>
-          <ProfileMenu />
-        </header>
-        <nav className="mx-auto grid w-full max-w-3xl grid-cols-4 px-1 pb-1 sm:px-4" aria-label="Navigation principale">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3">
+        <Link to="/" className="block py-1" aria-label="Pop Fiction, accueil"><Logo className="h-12" /></Link>
+        <ProfileMenu />
+      </header>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-4 px-1 sm:px-4" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -126,7 +126,7 @@ function Shell() {
         </nav>
       </div>
 
-      <main className={`mx-auto w-full max-w-3xl px-4 pt-5 ${current ? 'pb-[calc(var(--player-h,0px)+2rem)]' : 'pb-10'}`}>
+      <main className={`mx-auto w-full max-w-3xl px-4 pt-4 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-h)+2.5rem)]' : 'pb-[calc(var(--nav-h)+2.5rem)]'}`}>
         <RouteFade>
           <Outlet />
         </RouteFade>
