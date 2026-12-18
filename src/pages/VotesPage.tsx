@@ -146,7 +146,7 @@ export default function VotesPage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [data, location.hash])
 
-  const tabCls = (on: boolean) => `h-[46px] flex-1 rounded-full px-3 text-base font-bold transition-colors duration-500 ${on ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`
+  const tabCls = (on: boolean) => `h-11 flex-1 rounded-full px-3 text-base font-semibold transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
   const todoCount = data && tab === 'cours' ? data.songs.filter((x) => x.status === 'en_vote' && pending?.has(x.id)).length : 0
 
   return (
@@ -268,14 +268,14 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   const choiceCls = (c: VoteChoice) => {
     const on = mine === c
     const colors: Record<VoteChoice, string> = {
-      oui: on ? 'bg-yes text-paper border-yes' : 'border-yes text-yes hover:bg-yes-soft',
-      non: on ? 'bg-ink text-paper border-ink' : 'border-[rgba(200,215,240,0.30)] hover:bg-white/10',
-      sans_avis: on ? 'bg-muted text-paper border-muted' : 'border-[rgba(200,215,240,0.30)] hover:bg-white/10',
+      oui: on ? 'bg-yes text-paper' : 'bg-white/[0.06] hover:bg-yes-soft hover:text-yes-light',
+      non: on ? 'bg-ink text-paper' : 'bg-white/[0.06] hover:bg-white/10',
+      sans_avis: on ? 'bg-muted text-paper' : 'bg-white/[0.06] hover:bg-white/10',
     }
-    return `h-[52px] rounded-2xl border-[1.5px] bg-white/[0.04] px-2 text-[17px] font-bold transition-colors duration-500 disabled:opacity-60 ${colors[c]}`
+    return `h-[52px] rounded-2xl px-2 text-[17px] font-semibold transition-colors duration-500 disabled:opacity-60 ${colors[c]}`
   }
   const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : undefined
-  const by = [song.artist, proposer && `proposé par ${proposer.split(' ')[0]}`].filter(Boolean).join(' · ')
+  const by = [song.artist, proposer && `proposé par ${proposer.split(' ')[0]!.replace(/-/g, '\u2011')}`].filter(Boolean).join(' · ')
 
   // Déjà voté : une ligne compacte (titre, nombre de votes, mon choix) qui s'ouvre au clic.
   if (!highlight && mine && !unfold) {
@@ -286,7 +286,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
             <span className="block truncate font-display text-lg leading-tight font-semibold">{song.title}</span>
             <span className="block truncate text-base text-muted">{[song.artist, `${votes.length}/${active.length} votes`].filter(Boolean).join(' · ')}</span>
           </span>
-          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-4 text-[17px] font-bold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
+          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-4 text-[17px] font-semibold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
             {mine === 'oui' && <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             {VOTE_LABEL[mine]}
           </span>
@@ -304,7 +304,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
       )}
       <div className="mt-2 flex items-start gap-2">
         <Link to={`/morceau/${song.id}`} className="hl block min-w-0 flex-1">
-          <span className="block font-display text-[22px] leading-tight font-semibold">{song.title}</span>
+          <span className="block font-display text-[22px] leading-tight font-medium">{song.title}</span>
           {by && <span className="mt-0.5 block text-base text-muted">{by}</span>}
         </Link>
         {link && (
@@ -314,7 +314,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         )}
       </div>
 
-      <div className="mt-3.5 grid grid-cols-[1fr_1fr_1.25fr] gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
+      <div className="mt-3.5 grid grid-cols-3 gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
         {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
           <button key={c} className={`${choiceCls(c)} ${mine === c ? 'pop' : ''}`} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
             {c === 'oui' && mine === c ? '✓ ' : ''}{VOTE_LABEL[c]}
@@ -504,10 +504,10 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
     <li id={song.id} className="scroll-mt-20 border-b border-line">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-1 py-2 text-left transition-colors duration-500 hover:bg-white/[0.04]">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] font-bold">{song.title}</span>
+          <span className="block truncate text-[17px] font-semibold">{song.title}</span>
           {song.artist && <span className="block truncate text-base text-muted">{song.artist}</span>}
         </span>
-        <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-[13px] font-display text-[13px] font-semibold tracking-[0.05em] uppercase ${b.cls}`}>
+        <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 font-display text-xs font-medium tracking-[0.05em] uppercase ${b.cls}`}>
           <span className="h-[7px] w-[7px] rounded-full bg-current" aria-hidden />{b.label}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />

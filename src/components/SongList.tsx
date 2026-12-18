@@ -58,7 +58,7 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
               </span>
             )}
             <Link to={`/morceau/${s.id}`} className="block min-w-0 flex-1 py-1 transition-colors duration-500 hover:text-accent-dark">
-              <span className="block truncate text-lg leading-tight font-bold">
+              <span className="block truncate text-lg leading-tight font-semibold">
                 {isCurrent && (
                   <span className={`eq ${player.playing ? '' : 'paused'}`} aria-hidden><i /><i /><i /><i /></span>
                 )}
@@ -81,7 +81,7 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
             ) : (
               <Link
                 to={`/morceau/${s.id}`}
-                className="round flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line text-muted opacity-35"
+                className="round flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-dashed border-muted/40 text-muted/70"
                 aria-label={`${s.title} : pas encore d’audio. Ouvrir la fiche pour en ajouter un.`}
                 title="Pas encore d’audio : ajoute-le sur la fiche du morceau"
               >

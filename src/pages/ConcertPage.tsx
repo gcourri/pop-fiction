@@ -41,7 +41,7 @@ export default function ConcertPage() {
   const concert = concerts.find((c) => c.id === selected)
   const gig = (on: boolean) =>
     `flex min-h-[76px] min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-1 rounded-[20px] border px-3.5 py-3 text-left transition-colors duration-500 ${
-      on ? 'border-[1.5px] border-outline bg-outline/10' : 'glass hover:border-outline/40'
+      on ? 'border-outline bg-outline/10' : 'glass hover:border-outline/40'
     }`
   const day = (d: string | null) => (d ? formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
 

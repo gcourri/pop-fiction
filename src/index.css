@@ -64,7 +64,7 @@ body {
 
 /* Courbe douce : départ franc, arrivée très progressive. */
 :root {
-  --nav-h: 5rem;
+  --nav-h: 4.25rem;
   --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -175,6 +175,13 @@ summary:active {
 .navlink[aria-current='page']::before { opacity: 1; }
 .navlink[aria-current='page']::after { opacity: 1; transform: translateX(-50%) scaleX(1); }
 .navlink[aria-current='page'] svg { color: var(--color-outline); }
+@media (min-width: 1024px) {
+  :root { --nav-h: 0px; }
+  .navlink::before { top: 0; left: 0; width: 100%; height: 100%; transform: none; clip-path: none; border-radius: 12px;
+    background: color-mix(in oklab, var(--color-outline) 10%, transparent); }
+  .navlink::after { top: 25%; left: 0; width: 3px; height: 50%; transform: scaleY(0.3); }
+  .navlink[aria-current='page']::after { transform: scaleY(1); }
+}
 
 /* Nuit douce : éléments de la maquette */
 .kicker-label {
