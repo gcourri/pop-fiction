@@ -97,13 +97,13 @@ export default function PlayerBar() {
             <span className="h-9 w-9" aria-hidden />
           </div>
 
-          <div className="relative mt-1 grid h-[150px] place-items-center">
-            <div className="absolute h-[170px] w-[240px] round rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
-            <Logo className="relative h-[62px]" />
+          <div className="relative mt-1 grid h-[120px] place-items-center">
+            <div className="absolute h-[140px] w-[200px] round rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
+            <Logo className="relative h-[48px]" />
           </div>
 
           <div className="px-4 text-center">
-            <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-2xl leading-tight font-medium">{c.title}</Link>
+            <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-xl leading-tight font-medium">{c.title}</Link>
             <p className="mt-1 text-sm text-muted">{c.artist}</p>
             {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
           </div>
@@ -121,23 +121,23 @@ export default function PlayerBar() {
 
             <Timeline />
 
-            <div className="mt-1 flex items-center justify-center gap-5">
-              <button className={`${ring} h-11 w-11`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-[18px] w-[18px]" /></button>
-              <button className={`ov flex h-14 w-14 items-center justify-center round rounded-full bg-accent text-paper`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
-                <I d={p.playing ? PAUSE : PLAY} className="h-6 w-6" />
+            <div className="mt-1 flex items-center justify-center gap-4">
+              <button className={`${ring} h-9 w-9`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-[14px] w-[14px]" /></button>
+              <button className={`ov flex h-11 w-11 items-center justify-center round rounded-full bg-accent text-paper`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+                <I d={p.playing ? PAUSE : PLAY} className="h-[18px] w-[18px]" />
               </button>
-              <button className={`${ring} h-11 w-11`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[18px] w-[18px]" /></button>
+              <button className={`${ring} h-9 w-9`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[14px] w-[14px]" /></button>
             </div>
 
-            <div className="mt-4 grid grid-cols-[1fr_1fr_1.3fr] gap-1.5">
+            <div className="mt-3 grid grid-cols-[1fr_1fr_1.3fr] gap-1.5">
               <Knob label="Répéter" on={p.loop !== 'off'} word={p.loop === 'one' ? 'Morceau' : p.loop === 'all' ? 'Programme' : 'Non'}>
                 <button
                   onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                   aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
                   title={LOOP_LABEL[p.loop]}
-                  className={`ov relative flex h-9 w-9 items-center justify-center rounded-sm ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
+                  className={`ov relative flex h-7 w-7 items-center justify-center rounded-sm ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
                 >
-                  <I d={LOOP} className="h-[18px] w-[18px]" />
+                  <I d={LOOP} className="h-[15px] w-[15px]" />
                   {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center round rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
                 </button>
               </Knob>
@@ -146,7 +146,7 @@ export default function PlayerBar() {
                   value={p.rate}
                   onChange={(e) => p.setRate(Number(e.target.value))}
                   aria-label="Vitesse de lecture"
-                  className={`h-9 appearance-none bg-transparent px-1 text-center text-lg font-medium ${p.rate !== 1 ? 'text-accent' : ''}`}
+                  className={`h-7 appearance-none bg-transparent px-1 text-center text-sm font-medium ${p.rate !== 1 ? 'text-accent' : ''}`}
                 >
                   {RATES.map((r) => <option key={r} value={r} className="bg-paper text-base">{String(r).replace('.', ',')}×</option>)}
                 </select>
@@ -184,13 +184,13 @@ export default function PlayerBar() {
 
 function Knob({ label, on, word, children }: { label: string; on: boolean; word: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-sm bg-black/15 px-1 py-2 text-center">
-      <span className="text-[9.5px] tracking-[0.1em] whitespace-nowrap text-muted uppercase">
+    <div className="flex flex-col items-center rounded-sm bg-black/15 px-1 py-1.5 text-center">
+      <span className="text-[9px] tracking-[0.1em] whitespace-nowrap text-muted uppercase">
         <span className={`mr-1 inline-block h-[5px] w-[5px] round rounded-full align-[2px] ${on ? 'bg-accent' : 'bg-white/30'}`} />
         {label}
       </span>
-      <div className="mt-1 flex h-9 items-center justify-center">{children}</div>
-      <span className="mt-0.5 text-xs">{word}</span>
+      <div className="mt-1 flex h-7 items-center justify-center">{children}</div>
+      <span className="mt-0.5 text-[11px] text-muted">{word}</span>
     </div>
   )
 }
@@ -293,7 +293,7 @@ function PitchControl() {
   const off = !p.pitchAvailable
   const label = n === 0 ? '0' : n > 0 ? `+${n}` : `−${-n}`
   const why = off ? 'Tonalité modifiable seulement pour les fichiers déposés sur le site' : undefined
-  const b = 'ov flex h-8 w-8 items-center justify-center rounded-sm bg-white/[0.08] text-base font-medium disabled:opacity-30'
+  const b = 'ov flex h-7 w-7 items-center justify-center rounded-sm bg-white/[0.08] text-sm font-medium disabled:opacity-30'
   return (
     <div
       className={`flex items-center gap-1 ${n !== 0 && !off ? 'text-accent' : ''}`}
@@ -302,7 +302,7 @@ function PitchControl() {
       aria-label="Tonalité"
     >
       <button className={b} disabled={off || n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton">♭</button>
-      <button className="ov h-8 min-w-6 text-lg font-medium disabled:opacity-60" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
+      <button className="ov h-7 min-w-5 text-sm font-medium disabled:opacity-60" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
         {label}
       </button>
       <button className={b} disabled={off || n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton">♯</button>
