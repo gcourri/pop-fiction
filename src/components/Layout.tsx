@@ -75,7 +75,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Menu du profil"
       >
-        <Avatar id={me.id} name={me.display_name} size={48} />
+        <Avatar id={me.id} name={me.display_name} size={34} />
       </button>
       {open && (
         <div role="menu" className="menu-in absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
@@ -104,11 +104,11 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
-        <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[56px]" /></Link>
+        <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
         <ProfileMenu />
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(19,19,22,0.95)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r lg:bg-[rgba(19,19,22,0.6)] lg:px-3 lg:pt-6">
-        <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[50px]" /></Link>
+        <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
         <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-4 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
@@ -116,10 +116,10 @@ function Shell() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink relative flex flex-col items-center justify-center gap-1 px-1 text-[13px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-4 lg:py-3 lg:text-[15px] ${isActive ? 'font-semibold text-ink' : 'font-normal text-muted hover:text-ink'}`
+                `navlink relative flex flex-col items-center justify-center gap-1 px-1 text-[11px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
               }
             >
-              <n.icon className="h-[22px] w-[22px] lg:h-5 lg:w-5" strokeWidth={1.75} aria-hidden />
+              <n.icon className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden />
               <span>{n.label}</span>
               {n.to === '/votes' && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge n={todo} /></span>}
             </NavLink>

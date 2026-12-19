@@ -92,7 +92,7 @@ export default function PlayerBar() {
 
           <div className="relative mt-1 grid h-[230px] place-items-center">
             <div className="absolute h-[240px] w-[320px] round rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
-            <Logo className="relative h-[130px]" />
+            <Logo className="relative h-[90px]" />
           </div>
 
           <div className="px-4 text-center">
@@ -101,7 +101,7 @@ export default function PlayerBar() {
             {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
           </div>
 
-          <div className="mt-5 rounded-[10px] border border-line bg-white/[0.045] px-3.5 pt-3 pb-3.5 backdrop-blur-md">
+          <div className="mt-5 rounded-md border border-line bg-white/[0.045] px-3.5 pt-3 pb-3.5 backdrop-blur-md">
             <div className="flex items-center justify-end gap-1.5">
               <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
                 className={`ov h-9 min-w-12 rounded-lg px-2 font-display text-xs font-bold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
@@ -116,7 +116,7 @@ export default function PlayerBar() {
 
             <div className="mt-2.5 flex items-center justify-center gap-6">
               <button className={`${ring} h-[60px] w-[60px]`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-6 w-6" /></button>
-              <button className={`ov flex h-[88px] w-[88px] items-center justify-center round rounded-full bg-accent text-paper transition-[outline-color] duration-700 outline-[1.5px] outline-offset-[5px] outline-solid ${p.playing ? 'outline-rec' : 'outline-transparent'}`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+              <button className={`ov flex h-[68px] w-[68px] items-center justify-center round rounded-full bg-accent text-paper transition-[outline-color] duration-700`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
                 <I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" />
               </button>
               <button className={`${ring} h-[60px] w-[60px]`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-6 w-6" /></button>

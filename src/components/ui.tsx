@@ -4,21 +4,12 @@ import { useMemberLook } from '../lib/memberLook'
 import { baseInitials, inkOn } from '../lib/members'
 import { LOGO_PATH, LOGO_VIEWBOX } from './logoPath'
 
-/** Logo Pop Fiction : lettres claires et contour framboise fin collé aux lettres.
+/** Logo Pop Fiction, gris d'origine (#8A8580), sans contour.
  *  La hauteur se règle avec une classe h-… ; la largeur suit. */
 export function Logo({ className = 'h-11' }: { className?: string }) {
   return (
-    <svg viewBox={LOGO_VIEWBOX} className={`block w-auto overflow-visible text-ink ${className}`} role="img" aria-label="Pop Fiction">
-      <path
-        fill="currentColor"
-        d={LOGO_PATH}
-        stroke="var(--color-rec)"
-        strokeWidth={2}
-        strokeLinejoin="miter"
-        strokeMiterlimit={3}
-        paintOrder="stroke"
-        vectorEffect="non-scaling-stroke"
-      />
+    <svg viewBox={LOGO_VIEWBOX} className={`block w-auto ${className}`} role="img" aria-label="Pop Fiction">
+      <path fill="#8A8580" d={LOGO_PATH} />
     </svg>
   )
 }
@@ -43,7 +34,7 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'bg-card text-red-400 border border-red-900 hover:bg-red-950/50 disabled:opacity-60',
 }
 const BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-base font-semibold transition-colors'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors'
 
 export function Button({
   variant = 'primary',
@@ -72,7 +63,7 @@ export function ButtonLink({
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-line bg-card p-4 shadow-sm ${className}`}>{children}</section>
+  return <section className={`rounded-md border border-line bg-card p-4 ${className}`}>{children}</section>
 }
 
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {

@@ -152,8 +152,8 @@ export default function VotesPage() {
   return (
     <div>
       <div className="flex items-center justify-between pt-1">
-        <h1 className="font-display text-[30px] leading-none font-bold">Votes</h1>
-        <Link to="/votes/proposer" className="round ov flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
+        <h1 className="font-display text-2xl leading-none font-medium">Votes</h1>
+        <Link to="/votes/proposer" className="round ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
         </Link>
       </div>
@@ -299,12 +299,12 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
     <li id={song.id} className={`glass scroll-mt-28 rounded-lg px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
       {highlight && (
         <div className="flex items-center gap-2 font-display text-[13px] tracking-[0.2em] text-outline uppercase">
-          <span className="h-2 w-2 rounded-full bg-rec" aria-hidden />À voter
+          <span className="h-1.5 w-1.5 rounded-full bg-outline" aria-hidden />À voter
         </div>
       )}
       <div className="mt-2 flex items-start gap-2">
         <Link to={`/morceau/${song.id}`} className="hl block min-w-0 flex-1">
-          <span className="block font-display text-[22px] leading-tight font-medium">{song.title}</span>
+          <span className="block font-display text-lg leading-tight font-medium">{song.title}</span>
           {by && <span className="mt-0.5 block text-base text-muted">{by}</span>}
         </Link>
         {link && (
