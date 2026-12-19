@@ -50,7 +50,7 @@ export default function AdminMembers() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link to="/admin" className="inline-flex min-h-11 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
+        <Link to="/admin" className="inline-flex min-h-9 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
         <PageTitle action={!showInvite && <Button onClick={() => setShowInvite(true)}>Ajouter</Button>}>Membres</PageTitle>
       </div>
 
@@ -84,7 +84,7 @@ export default function AdminMembers() {
 
       {former.length > 0 && (
         <section>
-          <button onClick={() => setShowFormer((s) => !s)} className="min-h-11 font-semibold text-muted" aria-expanded={showFormer}>
+          <button onClick={() => setShowFormer((s) => !s)} className="min-h-9 font-semibold text-muted" aria-expanded={showFormer}>
             {showFormer ? '▾' : '▸'} Anciens membres ({former.length})
           </button>
           {showFormer && (
@@ -132,7 +132,7 @@ function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
   return (
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Ajouter un membre</h2>
+        <h2 className="text-base font-semibold">Ajouter un membre</h2>
         <Field label="Nom affiché" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         <Field label="Instrument(s) ou rôle" placeholder="chant, guitare" value={instruments} onChange={(e) => setInstruments(e.target.value)} />
         {error && <Notice kind="error">{error}</Notice>}
@@ -164,7 +164,7 @@ function BandPasswordCard() {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Mot de passe du groupe</h2>
+      <h2 className="text-base font-semibold">Mot de passe du groupe</h2>
       <p className="text-muted">Le même pour tout le monde. Ceux qui sont déjà connectés le restent.</p>
       {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
       {open ? (

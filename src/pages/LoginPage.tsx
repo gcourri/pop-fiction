@@ -72,7 +72,7 @@ export default function LoginPage() {
 
       {step === 'password' && (
         <form onSubmit={checkPassword} className="flex flex-col gap-4">
-          <h1 className="text-center font-display text-2xl font-bold">Espace membres</h1>
+          <h1 className="text-center font-display text-xl font-semibold">Espace membres</h1>
           <Field
             label="Mot de passe du groupe"
             type="password"
@@ -91,7 +91,7 @@ export default function LoginPage() {
 
       {step === 'members' && (
         <div className="flex flex-col gap-4">
-          <h1 className="text-center font-display text-2xl font-bold">Qui es-tu ?</h1>
+          <h1 className="text-center font-display text-xl font-semibold">Qui es-tu ?</h1>
           {members.length === 0 ? (
             <Notice>Aucun membre pour l’instant.</Notice>
           ) : (
@@ -101,11 +101,11 @@ export default function LoginPage() {
                   <button
                     onClick={() => pick(m)}
                     disabled={busy}
-                    className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-line bg-card px-4 py-2 text-left hover:border-outline disabled:opacity-60"
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-card px-4 py-2 text-left hover:border-outline disabled:opacity-60"
                   >
                     <Avatar name={m.display_name} color={look.color(m.id)} label={look.label(m.id)} size={44} />
                     <span>
-                      <span className="block text-lg font-semibold">{m.display_name}</span>
+                      <span className="block text-base font-semibold">{m.display_name}</span>
                       {m.instruments && <span className="text-muted">{m.instruments}</span>}
                     </span>
                   </button>
@@ -118,7 +118,7 @@ export default function LoginPage() {
         </div>
       )}
 
-      <Link to="/videos" className="mt-10 flex min-h-11 items-center justify-center text-muted hl">
+      <Link to="/videos" className="mt-10 flex min-h-9 items-center justify-center text-muted hl">
         ← Voir les vidéos du groupe
       </Link>
     </div>
@@ -155,7 +155,7 @@ function SetupForm({ onToken }: { onToken: (tokenHash: string) => Promise<void> 
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <h1 className="text-center font-display text-2xl font-bold">Bienvenue !</h1>
+      <h1 className="text-center font-display text-xl font-semibold">Bienvenue !</h1>
       <p className="text-center text-muted">
         Personne n’est encore inscrit. Tu seras le premier membre, et l’admin du site.
       </p>

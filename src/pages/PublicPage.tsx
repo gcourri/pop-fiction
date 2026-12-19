@@ -44,7 +44,7 @@ export default function PublicPage() {
     <div className="min-h-dvh">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
         <Logo className="h-12" />
-        <Link to={session ? '/' : '/connexion'} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" aria-label="Espace membres" title="Espace membres">
+        <Link to={session ? '/' : '/connexion'} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" aria-label="Espace membres" title="Espace membres">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="12" cy="8" r="4" />
             <path d="M4 21a8 8 0 0 1 16 0" />
@@ -65,7 +65,7 @@ export default function PublicPage() {
           <div className="flex flex-col gap-10">
             {others.length > 0 && (
               <article>
-                <h2 className="font-display text-2xl font-bold">Autres vidéos</h2>
+                <h2 className="font-display text-xl font-semibold">Autres vidéos</h2>
                 <div className="mt-3 flex flex-col gap-4">
                   {others.map((v) => {
                     const src = youtubeEmbed(v.url)
@@ -77,7 +77,7 @@ export default function PublicPage() {
                         <figcaption className="mt-1 text-muted">{[v.title, v.recorded_on && formatDate(v.recorded_on)].filter(Boolean).join(' · ')}</figcaption>
                       </figure>
                     ) : (
-                      <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">▶ {v.title || 'Voir la vidéo'}</a>
+                      <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center font-semibold text-accent-dark hl">▶ {v.title || 'Voir la vidéo'}</a>
                     )
                   })}
                 </div>
@@ -85,7 +85,7 @@ export default function PublicPage() {
             )}
             {concerts.map((c) => (
               <article key={c.id}>
-                <h2 className="font-display text-2xl font-bold">{c.title}</h2>
+                <h2 className="font-display text-xl font-semibold">{c.title}</h2>
                 <p className="text-muted">{[formatDate(c.date), c.place].filter(Boolean).join(' · ')}</p>
                 <div className="mt-3 flex flex-col gap-4">
                   {[...c.concert_videos]
@@ -107,7 +107,7 @@ export default function PublicPage() {
                           {v.title && <figcaption className="mt-1 text-muted">{v.title}</figcaption>}
                         </figure>
                       ) : (
-                        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">
+                        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center font-semibold text-accent-dark hl">
                           ▶ {v.title || 'Voir la vidéo'}
                         </a>
                       )

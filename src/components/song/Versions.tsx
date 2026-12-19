@@ -46,10 +46,10 @@ function Menu({ v, song, onFirst, onDelete }: { v: SongVersion; song: SongLite; 
   if (!canDelete && !canFirst) return null
   return (
     <details className="relative shrink-0">
-      <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-xl text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}><MoreHorizontal className="h-5 w-5" aria-hidden /></summary>
+      <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-lg text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}><MoreHorizontal className="h-5 w-5" aria-hidden /></summary>
       <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
-        {canFirst && <button onClick={onFirst} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
-        {canDelete && <button onClick={onDelete} className="flex min-h-11 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>}
+        {canFirst && <button onClick={onFirst} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
+        {canDelete && <button onClick={onDelete} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>}
       </div>
     </details>
   )
@@ -160,8 +160,8 @@ function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string;
     onDone(true)
   }
 
-  const input = 'min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base'
-  const tab = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  const input = 'min-h-9 w-full rounded-xl border border-line bg-field px-3 py-2 text-base'
+  const tab = (on: boolean) => `min-h-9 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-line bg-card p-3">
       {kinds.length > 1 && (
@@ -244,11 +244,11 @@ function AudioRows(props: Common) {
         return (
           <li key={v.id} className="flex items-center gap-2 px-2 py-1">
             {versionSource(v) ? (
-              <button onClick={() => play(v)} className={`flex h-11 w-11 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
+              <button onClick={() => play(v)} className={`flex h-9 w-9 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
                 <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
               </button>
             ) : (
-              <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
+              <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
             )}
             <span className="min-w-0 flex-1 truncate font-semibold">{versionName(v)}</span>
             <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />

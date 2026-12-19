@@ -26,7 +26,7 @@ export default function Played({ songId }: { songId: string }) {
           const open = playing === r.concerts.id
           return (
             <li key={r.concerts.id} className="rounded-xl border border-line bg-card px-4 py-2">
-              <div className="flex min-h-11 items-center justify-between gap-3">
+              <div className="flex min-h-9 items-center justify-between gap-3">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{r.concerts.title}</span>
                   <span className="text-sm text-muted">
@@ -35,7 +35,7 @@ export default function Played({ songId }: { songId: string }) {
                 </span>
                 {r.video_url &&
                   (embed ? (
-                    <button onClick={() => setPlaying(open ? null : r.concerts.id)} className="min-h-11 shrink-0 font-semibold text-accent-dark hl">
+                    <button onClick={() => setPlaying(open ? null : r.concerts.id)} className="min-h-9 shrink-0 font-semibold text-accent-dark hl">
                       {open ? 'Fermer' : '▶ Regarder'}
                     </button>
                   ) : (

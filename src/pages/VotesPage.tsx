@@ -146,21 +146,21 @@ export default function VotesPage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [data, location.hash])
 
-  const tabCls = (on: boolean) => `h-11 flex-1 rounded-md px-3 text-base font-semibold transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
+  const tabCls = (on: boolean) => `h-8 flex-1 rounded-sm px-3 text-sm font-medium transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
   const todoCount = data && tab === 'cours' ? data.songs.filter((x) => x.status === 'en_vote' && pending?.has(x.id)).length : 0
 
   return (
     <div>
       <div className="flex items-center justify-between pt-1">
-        <h1 className="font-display text-2xl leading-none font-medium">Votes</h1>
+        <h1 className="font-display text-xl leading-none font-medium">Votes</h1>
         <Link to="/votes/proposer" className="round ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
         </Link>
       </div>
-      <div className="glass mt-3 mb-3 flex rounded-lg p-[4px]" role="tablist">
+      <div className="mt-3 mb-2 flex gap-1 border-b border-line pb-2" role="tablist">
         <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>
           En cours
-          {todoCount > 0 && <span className="ml-1.5 inline-grid h-[22px] min-w-[22px] place-items-center rounded-full bg-outline px-1 align-[1px] text-[13px] text-paper">{todoCount}</span>}
+          {todoCount > 0 && <span className="ml-1.5 inline-grid h-[17px] min-w-[17px] place-items-center rounded-full bg-outline px-1 align-[1px] text-[10px] text-paper">{todoCount}</span>}
         </button>
         <button role="tab" aria-selected={tab === 'historique'} className={tabCls(tab === 'historique')} onClick={() => { setData(null); setLimit(PAGE); setTab('historique'); setNotice(null) }}>Terminés</button>
       </div>
@@ -184,7 +184,7 @@ export default function VotesPage() {
               if (!list.length) return null
               return (
                 <section key={String(todo)}>
-                  <ul className="stagger flex flex-col gap-3">
+                  <ul className="stagger flex flex-col">
                     {list.map((x) => (
                       <OpenVoteCard key={x.id} song={x} data={data} meId={me.id} highlight={todo} onChange={load} onNotice={setNotice} />
                     ))}
@@ -195,7 +195,7 @@ export default function VotesPage() {
             {data.songs.some((x) => x.status === 'valide') && (
               <section>
                 <h2 className="kicker-label mt-3 mb-2 px-0.5">Validés · délai de veto</h2>
-                <ul className="stagger flex flex-col gap-3">
+                <ul className="stagger flex flex-col">
                   {data.songs.filter((x) => x.status === 'valide').map((x) => (
                     <VetoWindowCard key={x.id} song={x} data={data} meId={me.id} onChange={load} onNotice={setNotice} />
                   ))}
@@ -272,7 +272,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
       non: on ? 'bg-ink text-paper' : 'bg-white/[0.06] hover:bg-white/10',
       sans_avis: on ? 'bg-muted text-paper' : 'bg-white/[0.06] hover:bg-white/10',
     }
-    return `h-[52px] rounded-2xl px-2 text-[17px] font-semibold transition-colors duration-500 disabled:opacity-60 ${colors[c]}`
+    return `h-9 rounded-sm px-2 text-sm font-medium transition-colors duration-500 disabled:opacity-60 ${colors[c]}`
   }
   const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : undefined
   const by = [song.artist, proposer && `proposé par ${proposer.split(' ')[0]!.replace(/-/g, '\u2011')}`].filter(Boolean).join(' · ')
@@ -280,13 +280,13 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   // Déjà voté : une ligne compacte (titre, nombre de votes, mon choix) qui s'ouvre au clic.
   if (!highlight && mine && !unfold) {
     return (
-      <li id={song.id} className="glass scroll-mt-28 rounded-lg">
+      <li id={song.id} className="scroll-mt-28 border-b border-line">
         <button onClick={() => setUnfold(true)} aria-expanded={false} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-display text-lg leading-tight font-semibold">{song.title}</span>
+            <span className="block truncate font-display text-base leading-tight font-medium">{song.title}</span>
             <span className="block truncate text-base text-muted">{[song.artist, `${votes.length}/${active.length} votes`].filter(Boolean).join(' · ')}</span>
           </span>
-          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 text-[17px] font-semibold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
+          <span className={`flex h-8 shrink-0 items-center gap-1 rounded-sm px-3 text-sm font-medium ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
             {mine === 'oui' && <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             {VOTE_LABEL[mine]}
           </span>
@@ -296,25 +296,25 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   }
 
   return (
-    <li id={song.id} className={`glass scroll-mt-28 rounded-lg px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
+    <li id={song.id} className={`scroll-mt-28 border-b border-line px-1 pt-3 pb-4 ${highlight ? 'bg-white/[0.03]' : ''}`}>
       {highlight && (
-        <div className="flex items-center gap-2 font-display text-[13px] tracking-[0.2em] text-outline uppercase">
+        <div className="flex items-center gap-2 font-display text-[10.5px] tracking-[0.2em] text-outline uppercase">
           <span className="h-1.5 w-1.5 rounded-full bg-outline" aria-hidden />À voter
         </div>
       )}
       <div className="mt-2 flex items-start gap-2">
         <Link to={`/morceau/${song.id}`} className="hl block min-w-0 flex-1">
-          <span className="block font-display text-lg leading-tight font-medium">{song.title}</span>
+          <span className="block font-display text-base leading-tight font-medium">{song.title}</span>
           {by && <span className="mt-0.5 block text-base text-muted">{by}</span>}
         </Link>
         {link && (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Écouter ${song.title}`} title="Écouter">
+          <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Écouter ${song.title}`} title="Écouter">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
           </a>
         )}
       </div>
 
-      <div className="mt-3.5 grid grid-cols-3 gap-2" role="group" aria-label={`Voter pour ${song.title}`}>
+      <div className="mt-3 grid grid-cols-3 gap-1.5" role="group" aria-label={`Voter pour ${song.title}`}>
         {(['oui', 'non', 'sans_avis'] as VoteChoice[]).map((c) => (
           <button key={c} className={`${choiceCls(c)} ${mine === c ? 'pop' : ''}`} disabled={busy} aria-pressed={mine === c} onClick={() => vote(c)}>
             {c === 'oui' && mine === c ? '✓ ' : ''}{VOTE_LABEL[c]}
@@ -322,12 +322,12 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
         ))}
       </div>
 
-      <div className="mt-3 flex items-center gap-2.5 text-base">
-        <p className="shrink-0"><b className="font-display text-[15px] font-semibold">{votes.length}/{active.length}</b> votes</p>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+      <div className="mt-3 flex items-center gap-2.5 text-sm">
+        <p className="shrink-0"><b className="font-display text-sm font-medium">{votes.length}/{active.length}</b> votes</p>
+        <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
           <span className="block h-full rounded-full bg-outline transition-[width] duration-700" style={{ width: `${active.length ? (votes.length / active.length) * 100 : 0}%` }} />
         </span>
-        <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted hover:text-ink">
+        <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-medium text-muted hover:text-ink">
           {more ? 'Moins' : 'Plus'} <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${more ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
@@ -349,8 +349,8 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
       {mine &&
         (why === null ? (
           <div className="mt-2 flex items-center gap-2">
-            {myVote?.comment && <p className="min-w-0 flex-1 rounded-xl bg-paper px-3 py-2 text-sm">{myVote.comment}</p>}
-            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent-dark hl">
+            {myVote?.comment && <p className="min-w-0 flex-1 rounded-sm bg-paper px-3 py-2 text-sm">{myVote.comment}</p>}
+            <button onClick={() => setWhy(myVote?.comment ?? '')} className="flex min-h-9 shrink-0 items-center gap-1.5 text-sm font-semibold text-accent-dark hl">
               <MessageCircle className="h-4 w-4" strokeWidth={2.25} aria-hidden /> {myVote?.comment ? 'Modifier' : 'Ajouter un commentaire'}
             </button>
           </div>
@@ -371,7 +371,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
                 value={why}
                 onChange={(e) => setWhy(e.target.value)}
                 placeholder="ex. Trop aigu pour moi, parfait pour finir le concert…"
-                className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base focus:border-outline"
+                className="w-full rounded-sm border border-line bg-field px-3 py-2 text-base focus:border-outline"
               />
             </label>
             <div className="flex gap-2">
@@ -393,7 +393,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
           <p className="text-muted">Validé s’il y a {majorityText(ratio)} (Sans avis ne compte pas).</p>
           <Explanations votes={votes.filter((v) => v.member_id !== meId)} data={data} />
       {isAdmin && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-paper px-3 py-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-sm bg-paper px-3 py-2">
           <span className="text-sm font-semibold text-muted">Admin :</span>
           <Button variant="secondary" disabled={busy} onClick={() => force('valide')}>Valider maintenant</Button>
           <Button variant="ghost" disabled={busy} onClick={() => force('refuse')}>Refuser</Button>
@@ -431,13 +431,13 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   }
 
   return (
-    <li id={song.id} className="scroll-mt-28 glass rounded-lg p-4">
+    <li id={song.id} className="scroll-mt-28 border-b border-line px-1 py-3">
       <div className="flex items-center gap-2">
         <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </Link>
-        <span className="shrink-0 rounded-md border border-yes/60 bg-yes-soft px-2.5 py-0.5 text-sm font-semibold text-yes-light">Retenu</span>
+        <span className="shrink-0 rounded-sm border border-yes/60 bg-yes-soft px-2 py-0.5 text-xs font-medium text-yes-light">Retenu</span>
       </div>
       <div className="mt-3"><Voters votes={votes} data={data} /></div>
       <p className="mt-2 text-sm text-muted">Entre dans la bibliothèque {until}</p>
@@ -455,7 +455,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
                 rows={2}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded-xl border border-line bg-field px-3 py-2 text-base focus:border-outline"
+                className="w-full rounded-sm border border-line bg-field px-3 py-2 text-base focus:border-outline"
               />
             </label>
             <div className="flex gap-2">
@@ -464,7 +464,7 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
             </div>
           </form>
         ) : data.vetoesLeft > 0 ? (
-          <button onClick={() => setOpen(true)} className="mt-1 min-h-11 text-sm font-semibold text-accent-dark hl">
+          <button onClick={() => setOpen(true)} className="mt-1 min-h-9 text-sm font-semibold text-accent-dark hl">
             Poser un veto ({data.vetoesLeft} restant{data.vetoesLeft > 1 ? 's' : ''}) jusqu’au {until}
           </button>
         ) : (
@@ -502,13 +502,13 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
 
   return (
     <li id={song.id} className="scroll-mt-20 border-b border-line">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-1 py-2 text-left transition-colors duration-500 hover:bg-white/[0.04]">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-9 w-full items-center gap-3 rounded-sm px-1 py-1.5 text-left transition-colors duration-500 hover:bg-white/[0.04]">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] font-semibold">{song.title}</span>
+          <span className="block truncate text-base font-medium">{song.title}</span>
           {song.artist && <span className="block truncate text-base text-muted">{song.artist}</span>}
         </span>
-        <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 font-display text-xs font-medium tracking-[0.05em] uppercase ${b.cls}`}>
-          <span className="h-[7px] w-[7px] rounded-full bg-current" aria-hidden />{b.label}
+        <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm px-2 font-display text-[10px] font-medium tracking-[0.05em] uppercase ${b.cls}`}>
+          <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden />{b.label}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
@@ -520,7 +520,7 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
               {vetoes.map((v) => (
                 <li key={v.member_id + v.created_at} className="flex items-start gap-3">
                   <span className="pt-1"><Dot data={data} id={v.member_id} vote="non" /></span>
-                  <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-accent-soft px-3 py-2 text-accent-dark"><span className="font-bold">Veto</span> · {v.reason}</p>
+                  <p className="min-w-0 flex-1 rounded-sm bg-accent-soft px-3 py-2 text-accent-dark"><span className="font-semibold">Veto</span> · {v.reason}</p>
                 </li>
               ))}
             </ul>
@@ -539,11 +539,11 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
               {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
             {canRevote ? (
-              <button disabled={busy} onClick={revote} className="ml-auto min-h-11 rounded-full border border-line px-3 text-sm font-semibold hover:bg-white/5 disabled:opacity-60 inline-flex items-center gap-1.5"><RotateCcw className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Remettre en vote</button>
+              <button disabled={busy} onClick={revote} className="ml-auto min-h-9 rounded-sm border border-line px-3 text-xs font-medium hover:bg-white/5 disabled:opacity-60 inline-flex items-center gap-1.5"><RotateCcw className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Remettre en vote</button>
             ) : null}
             <Link
               to={`/morceau/${song.id}`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-lg text-accent hover:bg-accent-soft"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-base text-accent hover:bg-accent-soft"
               aria-label={`Voir la fiche de ${song.title}`}
               title="Voir la fiche du morceau"
             >
@@ -564,7 +564,7 @@ function Explanations({ votes, data }: { votes: VoteRow[]; data: Data }) {
       {withText.map((v) => (
         <li key={v.member_id} className="flex items-start gap-3">
           <span className="pt-1"><Dot data={data} id={v.member_id} vote={v.choice} /></span>
-          <p className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-paper px-3 py-2">{v.comment}</p>
+          <p className="min-w-0 flex-1 rounded-sm bg-paper px-3 py-2">{v.comment}</p>
         </li>
       ))}
     </ul>

@@ -90,11 +90,11 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
           {facts.length > 0 && <p className="flex flex-wrap gap-1.5">{facts.map((f) => <span key={f} className="rounded-md bg-accent-soft px-3 py-1 font-semibold text-accent-dark">{f}</span>)}</p>}
           {info.notes && <p className="whitespace-pre-line">{info.notes}</p>}
           {info.lyrics_url && (
-            <a href={info.lyrics_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">Paroles / accords ↗</a>
+            <a href={info.lyrics_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center font-semibold text-accent-dark hl">Paroles / accords ↗</a>
           )}
           {info.lyrics_text && (
             <details className="rounded-xl border border-line bg-card px-4 py-2">
-              <summary className="min-h-11 cursor-pointer py-2 font-semibold">Paroles / accords</summary>
+              <summary className="min-h-9 cursor-pointer py-2 font-semibold">Paroles / accords</summary>
               <pre className="overflow-x-auto pb-2 font-mono text-sm whitespace-pre-wrap">{info.lyrics_text}</pre>
             </details>
           )}

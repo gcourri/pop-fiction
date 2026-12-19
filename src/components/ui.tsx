@@ -63,13 +63,13 @@ export function ButtonLink({
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-md border border-line bg-card p-4 ${className}`}>{children}</section>
+  return <section className={`rounded-md bg-white/[0.03] p-4 ${className}`}>{children}</section>
 }
 
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">{children}</h1>
+      <h1 className="font-display text-xl font-semibold sm:text-2xl">{children}</h1>
       {action}
     </div>
   )
@@ -85,8 +85,8 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-card/60 px-4 py-8 text-center">
-      <p className="text-lg font-semibold">{title}</p>
+    <div className="rounded-md border border-dashed border-line px-4 py-8 text-center">
+      <p className="text-base font-semibold">{title}</p>
       {text && <p className="mt-1 text-muted">{text}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -102,7 +102,7 @@ export function Field({
     <label className="block">
       <span className="mb-1 block font-medium">{label}</span>
       <input
-        className="min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-outline"
+        className="min-h-9 w-full rounded-xl border border-line bg-field px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-outline"
         {...props}
       />
       {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}
@@ -118,7 +118,7 @@ export function Avatar({ id, name, size = 40, color, label }: { id?: string; nam
   return (
     <span
       style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c, color: inkOn(c) }}
-      className="inline-flex shrink-0 items-center justify-center round rounded-full font-bold"
+      className="inline-flex shrink-0 items-center justify-center round rounded-full font-semibold"
       aria-hidden
     >
       {l}

@@ -37,7 +37,7 @@ function useVotesToDo() {
 function Badge({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center round rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-bold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+    <span className="flex h-5 min-w-5 items-center justify-center round rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
       {n}
     </span>
   )
@@ -65,12 +65,12 @@ function ProfileMenu() {
     }
   }, [open])
 
-  const item = 'flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft'
+  const item = 'flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft'
   return (
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 min-w-11 items-center justify-center round rounded-full"
+        className="flex min-h-9 min-w-11 items-center justify-center round rounded-full"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu du profil"

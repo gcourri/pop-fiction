@@ -22,7 +22,7 @@ interface Member { id: string; display_name: string; active: boolean }
 /** Historique : les concerts passés (programme, musiciens, vidéos) et les autres vidéos (répétitions…). */
 export default function HistoryPage() {
   const [tab, setTab] = useState<'concerts' | 'videos'>('concerts')
-  const tabCls = (on: boolean) => `min-h-11 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  const tabCls = (on: boolean) => `min-h-9 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
   return (
     <div>
       <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
@@ -97,7 +97,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
 
   return (
     <li>
-      <button onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
+      <button onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{c.title}</span>
           <span className="block truncate text-sm text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
@@ -153,10 +153,10 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
             managing ? (
               <div className="flex flex-col gap-2">
                 <PastConcert concert={c} onChange={(t) => onChange(t)} onDeleted={(t) => { setManaging(false); onChange(t) }} />
-                <button onClick={() => setManaging(false)} className="min-h-11 self-start font-semibold text-muted hl">Terminé</button>
+                <button onClick={() => setManaging(false)} className="min-h-9 self-start font-semibold text-muted hl">Terminé</button>
               </div>
             ) : (
-              <button onClick={() => setManaging(true)} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
+              <button onClick={() => setManaging(true)} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
                 <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo · Modifier
               </button>
             )
@@ -193,10 +193,10 @@ function OtherVideos() {
         (adding ? (
           <div className="flex flex-col gap-2">
             <AddVideo concertId={null} nextPosition={0} onAdded={() => { setAdding(false); setNotice('Vidéo ajoutée. Elle est privée : passe-la en « Public » pour la partager.'); load() }} />
-            <button onClick={() => setAdding(false)} className="min-h-11 self-start font-semibold text-muted hl">Annuler</button>
+            <button onClick={() => setAdding(false)} className="min-h-9 self-start font-semibold text-muted hl">Annuler</button>
           </div>
         ) : (
-          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-11 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>
+          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-9 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>
         ))}
       {videos.length === 0 ? (
         <EmptyState title="Aucune autre vidéo" text="Répétitions, clips… : les vidéos qui ne sont pas d’un concert arrivent ici." />

@@ -59,7 +59,7 @@ export default function ConcertPage() {
           )
         })}
         {isAdmin && (
-          <button onClick={() => { setMode('nouveau'); setNotice(null) }} className={`${gig(mode === 'nouveau')} !min-w-[76px] !flex-none items-center text-2xl`} aria-label="Nouveau concert">+</button>
+          <button onClick={() => { setMode('nouveau'); setNotice(null) }} className={`${gig(mode === 'nouveau')} !min-w-[76px] !flex-none items-center text-xl`} aria-label="Nouveau concert">+</button>
         )}
       </div>
       {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
@@ -104,7 +104,7 @@ export default function ConcertPage() {
       ) : (
         <>
           <div className="flex items-baseline justify-between px-0.5 pt-5 pb-2.5">
-            <h2 className="font-display text-xl font-semibold">Programme</h2>
+            <h2 className="font-display text-lg font-semibold">Programme</h2>
             {program && program.length > 0 && <span className="text-base text-muted">{program.length} morceau{program.length > 1 ? 'x' : ''}</span>}
           </div>
           {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst numbered />}

@@ -90,26 +90,26 @@ export default function SongPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
+        <button onClick={() => navigate(-1)} className="inline-flex min-h-9 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
         {isAdmin && (
           <details className="relative">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
+            <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
             <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
-              {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
-              {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-11 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
-              <button onClick={remove} className="flex min-h-11 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
+              {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
+              {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
+              <button onClick={remove} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
             </div>
           </details>
         )}
       </div>
 
       <div>
-        <h1 className="font-display text-2xl leading-tight font-bold">
+        <h1 className="font-display text-xl leading-tight font-semibold">
           {song.title}
-          {song.artist && <span className="font-sans text-xl font-normal text-muted"> — {song.artist}</span>}
+          {song.artist && <span className="font-sans text-lg font-normal text-muted"> — {song.artist}</span>}
         </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent-dark hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
+        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-9 items-center font-semibold text-accent-dark hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 
@@ -122,7 +122,7 @@ export default function SongPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(tab === t.key ? null : t.key)}
-            className={`flex min-h-11 items-center gap-1.5 rounded-md border px-4 font-semibold ${tab === t.key ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink hover:border-outline'}`}
+            className={`flex min-h-9 items-center gap-1.5 rounded-md border px-4 font-semibold ${tab === t.key ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink hover:border-outline'}`}
           >
             {t.label}
             {t.n ? <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-accent-soft text-accent-dark'}`}>{t.n}</span> : null}

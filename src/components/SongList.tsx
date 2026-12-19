@@ -50,7 +50,7 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
         return (
           <li
             key={s.id}
-            className={`flex min-h-12 items-center gap-3 rounded-sm border py-1.5 pr-1.5 pl-2.5 transition-colors duration-500 ${isCurrent ? 'active-soft' : 'border-transparent'}`}
+            className={`flex min-h-10 items-center gap-3 rounded-sm border py-1.5 pr-1.5 pl-2.5 transition-colors duration-500 ${isCurrent ? 'active-soft' : 'border-transparent'}`}
           >
             {numbered && (
               <span className={`w-[22px] shrink-0 font-display text-xs tabular-nums ${isCurrent ? 'text-outline' : 'text-muted'}`}>

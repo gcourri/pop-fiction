@@ -6,7 +6,7 @@ export default function InactivePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
       <Logo className="h-24" />
-      <h1 className="font-display text-2xl font-bold">Accès fermé</h1>
+      <h1 className="font-display text-xl font-semibold">Accès fermé</h1>
       <p className="text-muted">
         {profile
           ? 'Ton compte est marqué « ancien membre ». Merci pour tout ce que tu as joué avec le groupe ! Si c’est une erreur, contacte un admin.'

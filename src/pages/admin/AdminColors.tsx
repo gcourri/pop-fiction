@@ -49,7 +49,7 @@ export default function AdminColors() {
 
   return (
     <div>
-      <Link to="/admin" className="mb-2 inline-flex min-h-11 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
+      <Link to="/admin" className="mb-2 inline-flex min-h-9 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
       <PageTitle>Couleurs</PageTitle>
       <Card>
         <div className="flex flex-col gap-4">
@@ -60,8 +60,8 @@ export default function AdminColors() {
           <div className="rounded-lg border border-line bg-paper p-3">
             <p className="mb-2 text-sm text-muted">Aperçu</p>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-outline/60 bg-accent-soft text-accent-dark"><Play className="h-6 w-6" aria-hidden /></span>
-              <span className="flex min-h-11 items-center rounded border border-outline/60 bg-accent-soft px-4 font-semibold text-accent-dark">Concert sélectionné</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-outline/60 bg-accent-soft text-accent-dark"><Play className="h-6 w-6" aria-hidden /></span>
+              <span className="flex min-h-9 items-center rounded border border-outline/60 bg-accent-soft px-4 font-semibold text-accent-dark">Concert sélectionné</span>
               <span className="rounded border border-outline/70 bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-dark">Veto</span>
             </div>
           </div>

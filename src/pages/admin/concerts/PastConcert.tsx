@@ -133,7 +133,7 @@ function PerfRow({ perf, videos, onSaved }: { perf: Perf; videos: Video[]; onSav
     onSaved()
   }
 
-  const select = 'min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-field px-3 text-base'
+  const select = 'min-h-9 min-w-0 flex-1 rounded-xl border border-line bg-field px-3 text-base'
   return (
     <li className="rounded-xl bg-paper px-3 py-2">
       <p className="font-medium">{perf.songs.title}</p>
@@ -144,7 +144,7 @@ function PerfRow({ perf, videos, onSaved }: { perf: Perf; videos: Video[]; onSav
           {perf.video_url && !videos.some((v) => v.url === perf.video_url) && <option value={perf.video_url}>{perf.video_url}</option>}
         </select>
         {video && (
-          <input value={start} onChange={(e) => setStart(e.target.value)} placeholder="début 12:34" aria-label="Début dans la vidéo" inputMode="numeric" className="min-h-11 w-28 rounded-xl border border-line bg-field px-3 text-base" />
+          <input value={start} onChange={(e) => setStart(e.target.value)} placeholder="début 12:34" aria-label="Début dans la vidéo" inputMode="numeric" className="min-h-9 w-28 rounded-xl border border-line bg-field px-3 text-base" />
         )}
         {dirty && <Button variant="secondary" onClick={save}>Enregistrer</Button>}
       </div>

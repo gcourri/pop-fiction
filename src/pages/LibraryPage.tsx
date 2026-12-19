@@ -22,7 +22,7 @@ export default function LibraryPage() {
 
   const needle = search.trim().toLowerCase()
   const shown = (rows ?? []).filter((r) => !needle || `${r.title} ${r.artist}`.toLowerCase().includes(needle))
-  const tabCls = (on: boolean) => `min-h-11 flex-1 rounded-lg px-2 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
+  const tabCls = (on: boolean) => `min-h-9 flex-1 rounded-lg px-2 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
 
   return (
     <div>
@@ -32,7 +32,7 @@ export default function LibraryPage() {
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Chercher un titre ou un artiste"
         aria-label="Rechercher"
-        className="mb-3 min-h-11 w-full rounded-xl border border-line bg-field px-3 py-2 text-base"
+        className="mb-3 min-h-9 w-full rounded-xl border border-line bg-field px-3 py-2 text-base"
       />
       <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
         {(['morceaux', 'archives'] as Tab[]).map((t) => (
