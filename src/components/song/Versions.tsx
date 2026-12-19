@@ -70,7 +70,7 @@ export function YouTubeTab(props: Common) {
       {videos.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {videos.map((x) => (
-            <button key={x.id} onClick={() => setShown(x.id)} className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${x.id === v?.id ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card'}`}>
+            <button key={x.id} onClick={() => setShown(x.id)} className={`min-h-9 rounded-md border px-3 text-sm font-semibold ${x.id === v?.id ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card'}`}>
               {versionName(x)}
             </button>
           ))}

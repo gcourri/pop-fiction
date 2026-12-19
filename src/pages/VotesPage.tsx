@@ -146,7 +146,7 @@ export default function VotesPage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [data, location.hash])
 
-  const tabCls = (on: boolean) => `h-11 flex-1 rounded-full px-3 text-base font-semibold transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
+  const tabCls = (on: boolean) => `h-11 flex-1 rounded-md px-3 text-base font-semibold transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
   const todoCount = data && tab === 'cours' ? data.songs.filter((x) => x.status === 'en_vote' && pending?.has(x.id)).length : 0
 
   return (
@@ -157,7 +157,7 @@ export default function VotesPage() {
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
         </Link>
       </div>
-      <div className="glass mt-3 mb-3 flex rounded-full p-[5px]" role="tablist">
+      <div className="glass mt-3 mb-3 flex rounded-lg p-[4px]" role="tablist">
         <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setData(null); setPending(null); setTab('cours'); setNotice(null) }}>
           En cours
           {todoCount > 0 && <span className="ml-1.5 inline-grid h-[22px] min-w-[22px] place-items-center rounded-full bg-outline px-1 align-[1px] text-[13px] text-paper">{todoCount}</span>}
@@ -280,13 +280,13 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   // Déjà voté : une ligne compacte (titre, nombre de votes, mon choix) qui s'ouvre au clic.
   if (!highlight && mine && !unfold) {
     return (
-      <li id={song.id} className="glass scroll-mt-28 rounded-[26px]">
+      <li id={song.id} className="glass scroll-mt-28 rounded-lg">
         <button onClick={() => setUnfold(true)} aria-expanded={false} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
           <span className="min-w-0 flex-1">
             <span className="block truncate font-display text-lg leading-tight font-semibold">{song.title}</span>
             <span className="block truncate text-base text-muted">{[song.artist, `${votes.length}/${active.length} votes`].filter(Boolean).join(' · ')}</span>
           </span>
-          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-4 text-[17px] font-semibold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
+          <span className={`flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 text-[17px] font-semibold ${mine === 'oui' ? 'bg-yes text-paper' : mine === 'non' ? 'bg-ink text-paper' : 'bg-muted text-paper'}`}>
             {mine === 'oui' && <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             {VOTE_LABEL[mine]}
           </span>
@@ -296,7 +296,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
   }
 
   return (
-    <li id={song.id} className={`glass scroll-mt-28 rounded-[26px] px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
+    <li id={song.id} className={`glass scroll-mt-28 rounded-lg px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
       {highlight && (
         <div className="flex items-center gap-2 font-display text-[13px] tracking-[0.2em] text-outline uppercase">
           <span className="h-2 w-2 rounded-full bg-rec" aria-hidden />À voter
@@ -431,13 +431,13 @@ function VetoWindowCard({ song, data, meId, onChange, onNotice }: { song: SongRo
   }
 
   return (
-    <li id={song.id} className="scroll-mt-28 glass rounded-[26px] p-4">
+    <li id={song.id} className="scroll-mt-28 glass rounded-lg p-4">
       <div className="flex items-center gap-2">
         <Link to={`/morceau/${song.id}`} className="min-w-0 flex-1 hl">
           <span className="font-semibold">{song.title}</span>
           {song.artist && <span className="text-muted"> — {song.artist}</span>}
         </Link>
-        <span className="shrink-0 rounded-full border border-yes/60 bg-yes-soft px-2.5 py-0.5 text-sm font-semibold text-yes-light">Retenu</span>
+        <span className="shrink-0 rounded-md border border-yes/60 bg-yes-soft px-2.5 py-0.5 text-sm font-semibold text-yes-light">Retenu</span>
       </div>
       <div className="mt-3"><Voters votes={votes} data={data} /></div>
       <p className="mt-2 text-sm text-muted">Entre dans la bibliothèque {until}</p>
@@ -507,7 +507,7 @@ function ResultCard({ song, data, onChange, onNotice }: { song: SongRow; data: D
           <span className="block truncate text-[17px] font-semibold">{song.title}</span>
           {song.artist && <span className="block truncate text-base text-muted">{song.artist}</span>}
         </span>
-        <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 font-display text-xs font-medium tracking-[0.05em] uppercase ${b.cls}`}>
+        <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-3 font-display text-xs font-medium tracking-[0.05em] uppercase ${b.cls}`}>
           <span className="h-[7px] w-[7px] rounded-full bg-current" aria-hidden />{b.label}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />

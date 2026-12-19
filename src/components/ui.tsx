@@ -1,30 +1,24 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMemberLook } from '../lib/memberLook'
 import { baseInitials, inkOn } from '../lib/members'
 import { LOGO_PATH, LOGO_VIEWBOX } from './logoPath'
 
-/** Logo « Pop Fiction » manuscrit, entouré d'une « bulle » : un trait framboise à angles vifs
- *  qui suit la silhouette du logo à distance (bleu nuit entre les deux).
+/** Logo Pop Fiction : lettres claires et contour framboise fin collé aux lettres.
  *  La hauteur se règle avec une classe h-… ; la largeur suit. */
 export function Logo({ className = 'h-11' }: { className?: string }) {
-  const id = `bulle${useId().replace(/:/g, '')}`
   return (
     <svg viewBox={LOGO_VIEWBOX} className={`block w-auto overflow-visible text-ink ${className}`} role="img" aria-label="Pop Fiction">
-      <defs>
-        <filter id={id} filterUnits="userSpaceOnUse" x="-300" y="-300" width="3500" height="2000">
-          <feMorphology in="SourceAlpha" operator="dilate" radius="120" result="o" />
-          <feMorphology in="SourceAlpha" operator="dilate" radius="80" result="i" />
-          <feComposite in="o" in2="i" operator="out" result="bord" />
-          <feFlood style={{ floodColor: 'var(--color-rec)' }} />
-          <feComposite in2="bord" operator="in" result="trait" />
-          <feMerge>
-            <feMergeNode in="trait" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <path fill="currentColor" d={LOGO_PATH} filter={`url(#${id})`} />
+      <path
+        fill="currentColor"
+        d={LOGO_PATH}
+        stroke="var(--color-rec)"
+        strokeWidth={2}
+        strokeLinejoin="miter"
+        strokeMiterlimit={3}
+        paintOrder="stroke"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   )
 }

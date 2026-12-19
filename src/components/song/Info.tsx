@@ -87,7 +87,7 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
         <div><Button variant="secondary" onClick={start}>+ Ajouter des infos</Button></div>
       ) : (
         <div className="flex flex-col gap-2">
-          {facts.length > 0 && <p className="flex flex-wrap gap-1.5">{facts.map((f) => <span key={f} className="rounded-full bg-accent-soft px-3 py-1 font-semibold text-accent-dark">{f}</span>)}</p>}
+          {facts.length > 0 && <p className="flex flex-wrap gap-1.5">{facts.map((f) => <span key={f} className="rounded-md bg-accent-soft px-3 py-1 font-semibold text-accent-dark">{f}</span>)}</p>}
           {info.notes && <p className="whitespace-pre-line">{info.notes}</p>}
           {info.lyrics_url && (
             <a href={info.lyrics_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-accent-dark hl">Paroles / accords ↗</a>

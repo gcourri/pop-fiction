@@ -59,7 +59,7 @@ export default function PlayerBar() {
       className={`fixed ${
         open
           ? 'sheet-up player-night inset-0 z-50 overflow-y-auto'
-          : 'inset-x-3 z-40 mx-auto max-w-[calc(48rem-1.5rem)] overflow-hidden rounded-3xl border border-line bg-[rgba(22,32,62,0.86)] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.7)] backdrop-blur-md bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+0.5rem)] lg:left-[calc(220px+0.75rem)] lg:max-w-3xl'
+          : 'inset-x-3 z-40 mx-auto max-w-[calc(48rem-1.5rem)] overflow-hidden rounded-3xl border border-line bg-[rgba(32,32,37,0.9)] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.7)] backdrop-blur-md bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+0.5rem)] lg:left-[calc(220px+0.75rem)] lg:max-w-3xl'
       }`}
       role="region"
       aria-label="Lecteur"
@@ -91,7 +91,7 @@ export default function PlayerBar() {
           </div>
 
           <div className="relative mt-1 grid h-[230px] place-items-center">
-            <div className="absolute h-[240px] w-[320px] round rounded-full bg-[radial-gradient(closest-side,rgba(183,163,240,0.16),transparent)]" />
+            <div className="absolute h-[240px] w-[320px] round rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
             <Logo className="relative h-[130px]" />
           </div>
 
@@ -101,7 +101,7 @@ export default function PlayerBar() {
             {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
           </div>
 
-          <div className="mt-5 rounded-[28px] border border-line bg-white/[0.045] px-3.5 pt-3 pb-3.5 backdrop-blur-md">
+          <div className="mt-5 rounded-[10px] border border-line bg-white/[0.045] px-3.5 pt-3 pb-3.5 backdrop-blur-md">
             <div className="flex items-center justify-end gap-1.5">
               <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
                 className={`ov h-9 min-w-12 rounded-lg px-2 font-display text-xs font-bold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
@@ -128,7 +128,7 @@ export default function PlayerBar() {
                   onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
                   aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
                   title={LOOP_LABEL[p.loop]}
-                  className={`ov relative flex h-12 w-12 items-center justify-center rounded-[14px] ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
+                  className={`ov relative flex h-12 w-12 items-center justify-center rounded-lg ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
                 >
                   <I d={LOOP} className="h-6 w-6" />
                   {p.loop === 'one' && <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center round rounded-full bg-accent text-[11px] font-bold text-paper">1</span>}
@@ -177,7 +177,7 @@ export default function PlayerBar() {
 
 function Knob({ label, on, word, children }: { label: string; on: boolean; word: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-[18px] bg-black/15 px-1.5 py-2.5 text-center">
+    <div className="flex flex-col items-center rounded-lg bg-black/15 px-1.5 py-2.5 text-center">
       <span className="text-[11px] tracking-[0.08em] whitespace-nowrap text-muted uppercase">
         <span className={`mr-1.5 inline-block h-[7px] w-[7px] round rounded-full align-[2px] ${on ? 'bg-accent' : 'bg-white/30'}`} />
         {label}

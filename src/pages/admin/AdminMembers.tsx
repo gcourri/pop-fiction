@@ -66,7 +66,7 @@ export default function AdminMembers() {
                 <div className="min-w-0">
                   <p className="font-semibold">
                     {p.display_name}
-                    {p.role === 'admin' && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-sm text-accent-dark">admin</span>}
+                    {p.role === 'admin' && <span className="ml-2 rounded-md bg-accent-soft px-2 py-0.5 text-sm text-accent-dark">admin</span>}
                   </p>
                   <p className="text-muted">{p.instruments || '—'}</p>
                 </div>

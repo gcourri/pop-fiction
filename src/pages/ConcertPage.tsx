@@ -40,7 +40,7 @@ export default function ConcertPage() {
   if (concerts === undefined) return <Spinner />
   const concert = concerts.find((c) => c.id === selected)
   const gig = (on: boolean) =>
-    `flex min-h-[76px] min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-1 rounded-[20px] border px-3.5 py-3 text-left transition-colors duration-500 ${
+    `flex min-h-[76px] min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-1 rounded-lg border px-3.5 py-3 text-left transition-colors duration-500 ${
       on ? 'border-transparent bg-white/[0.06] outline-[1.5px] outline-rec outline-offset-[3px] outline-solid' : 'glass hover:border-outline/40'
     }`
   const day = (d: string | null) => (d ? formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')

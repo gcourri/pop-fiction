@@ -2,7 +2,7 @@ import { ChevronLeft, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { applyColors, DEFAULT_COLORS, rememberColors, type SiteColors } from '../../lib/theme'
+import { applyColors, DEFAULT_COLORS, normalizeColors, rememberColors, type SiteColors } from '../../lib/theme'
 import { Button, Card, Notice, PageTitle, Spinner } from '../../components/ui'
 
 export default function AdminColors() {
@@ -14,7 +14,7 @@ export default function AdminColors() {
   useEffect(() => {
     supabase.from('settings').select('color_dark, color_light, color_outline').eq('id', 1).single().then(({ data }) => {
       const d = data as { color_dark: string; color_light: string; color_outline: string } | null
-      const c = d ? { dark: d.color_dark, light: d.color_light, outline: d.color_outline ?? DEFAULT_COLORS.outline } : DEFAULT_COLORS
+      const c = d ? normalizeColors({ dark: d.color_dark, light: d.color_light, outline: d.color_outline ?? DEFAULT_COLORS.outline }) : DEFAULT_COLORS
       saved.current = c
       setColors(c)
       applyColors(c)

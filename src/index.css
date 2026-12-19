@@ -2,30 +2,31 @@
 
 @theme {
   --color-rec: #ff3d6e; /* framboise : signature (logo) et « en direct » */
-  /* Nuit douce : bleu nuit, un seul accent lilas. */
-  --color-paper: #0a1024;
-  --color-card: #121a36;
-  --color-field: #0d1430;
-  --color-ink: #eef2fa;
-  --color-muted: #a9b4cc;
-  --color-line: #253058;
+  /* Anthracite : gris très foncé neutre, accent crème, framboise pour le logo et ses rappels. */
+  --color-paper: #131316;
+  --color-card: #1c1c21;
+  --color-field: #18181c;
+  --color-ink: #f1f0ee;
+  --color-muted: #a3a2a8;
+  --color-line: #2e2e35;
   /* Suivent les réglages d'Admin → Couleurs : accent = contours et icônes, accent-dark = texte. */
-  --color-accent: #b7a3f0;
-  --color-accent-dark: #cdbfff;
-  --color-accent-soft: #29254f;
-  --color-outline: #b7a3f0;
+  --color-accent: #ece4d4;
+  --color-accent-dark: #f3ecdf;
+  --color-accent-soft: #34312b;
+  --color-outline: #ece4d4;
   --color-gold: #f7c51e;
   --color-ok: #4ade80;
   --color-warn: #fbbf24;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Lexend", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Nuit douce : angles adoucis. */
-  --radius-sm: 8px;
-  --radius: 10px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 18px;
+  /* Angles nets : 8 px au plus. */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 10px;
   --font-poster: "Anton", "Impact", "Arial Narrow Bold", sans-serif;
   --color-yes: #8fcb8a;
   --color-yes-soft: #1c3328;
@@ -41,9 +42,8 @@ html {
 
 body {
   background:
-    radial-gradient(70% 34rem at 92% 0%, rgba(130, 160, 230, 0.16), transparent 72%),
-    radial-gradient(80% 36rem at 10% 104%, rgba(110, 140, 210, 0.12), transparent 72%),
-    linear-gradient(180deg, #0e1530 0%, #0a1024 55%, #0c1430 100%);
+    radial-gradient(70% 34rem at 92% 0%, rgba(255, 245, 230, 0.05), transparent 72%),
+    linear-gradient(180deg, #1a1a1f 0%, #131316 55%, #151518 100%);
   background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -178,7 +178,7 @@ summary:active {
 .navlink[aria-current='page'] svg { color: var(--color-outline); }
 @media (min-width: 1024px) {
   :root { --nav-h: 0px; }
-  .navlink::before { top: 0; left: 0; width: 100%; height: 100%; transform: none; clip-path: none; border-radius: 12px;
+  .navlink::before { top: 0; left: 0; width: 100%; height: 100%; transform: none; clip-path: none; border-radius: 8px;
     background: color-mix(in oklab, var(--color-outline) 10%, transparent); }
   .navlink::after { top: 25%; left: 0; width: 3px; height: 50%; transform: scaleY(0.3); }
   .navlink[aria-current='page']::after { transform: scaleY(1); }
@@ -194,8 +194,8 @@ summary:active {
   font-weight: 600;
 }
 .glass {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(200, 215, 240, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -280,7 +280,7 @@ summary:active {
   position: absolute;
   inset: 2px -6px;
   z-index: -1;
-  border-radius: 10px;
+  border-radius: 6px;
   pointer-events: none;
   background: var(--color-accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-outline) 35%, transparent);
@@ -310,6 +310,6 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 /* Lecteur agrandi : un projecteur très doux en haut. */
 .player-night {
   background:
-    radial-gradient(40rem 22rem at 50% -5%, rgba(183, 163, 240, 0.16), transparent 65%),
+    radial-gradient(40rem 22rem at 50% -5%, rgba(236, 228, 212, 0.07), transparent 65%),
     var(--color-paper);
 }

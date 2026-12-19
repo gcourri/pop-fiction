@@ -12,15 +12,21 @@ export interface SiteColors {
   outline: string
 }
 
-export const DEFAULT_COLORS: SiteColors = { dark: '#29254f', light: '#cdbfff', outline: '#b7a3f0' }
-/** Les anciennes couleurs rouges d'origine valent « non réglé » : on prend le lilas de la Nuit douce. */
-const OLD_DEFAULTS = ['#3d1619', '#ff5a62', '#e3202b']
-const isOldDefault = (c: SiteColors) => [c.dark, c.light, c.outline].every((v, i) => (v ?? '').toLowerCase() === OLD_DEFAULTS[i])
+export const DEFAULT_COLORS: SiteColors = { dark: '#34312b', light: '#f3ecdf', outline: '#ece4d4' }
+/** Les anciennes couleurs d'origine (rouge, puis lilas de la Nuit douce) valent « non réglé » : on prend la crème. */
+const OLD_DEFAULTS = [
+  ['#3d1619', '#ff5a62', '#e3202b'],
+  ['#29254f', '#cdbfff', '#b7a3f0'],
+]
+const isOldDefault = (c: SiteColors) =>
+  OLD_DEFAULTS.some((old) => [c.dark, c.light, c.outline].every((v, i) => (v ?? '').toLowerCase() === old[i]))
+/** Couleurs à afficher : celles d'origine si rien n'a vraiment été choisi. */
+export const normalizeColors = (c: SiteColors): SiteColors => (isOldDefault(c) ? DEFAULT_COLORS : c)
 const KEY = 'popfiction.colors'
 const HEX = /^#[0-9a-fA-F]{6}$/
 
 export function applyColors(c: SiteColors) {
-  if (isOldDefault(c)) c = DEFAULT_COLORS
+  c = normalizeColors(c)
   const root = document.documentElement.style
   const dark = HEX.test(c.dark) ? c.dark : DEFAULT_COLORS.dark
   const light = HEX.test(c.light) ? c.light : DEFAULT_COLORS.light
