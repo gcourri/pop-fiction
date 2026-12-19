@@ -116,7 +116,7 @@ export default function PlayerBar() {
 
             <div className="mt-2.5 flex items-center justify-center gap-6">
               <button className={`${ring} h-[60px] w-[60px]`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-6 w-6" /></button>
-              <button className="ov flex h-[88px] w-[88px] items-center justify-center round rounded-full bg-accent text-paper shadow-[0_0_0_6px_rgba(183,163,240,0.12)]" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+              <button className={`ov flex h-[88px] w-[88px] items-center justify-center round rounded-full bg-accent text-paper transition-[outline-color] duration-700 outline-[1.5px] outline-offset-[5px] outline-solid ${p.playing ? 'outline-rec' : 'outline-transparent'}`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
                 <I d={p.playing ? PAUSE : PLAY} className="h-8 w-8" />
               </button>
               <button className={`${ring} h-[60px] w-[60px]`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-6 w-6" /></button>

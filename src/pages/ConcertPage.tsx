@@ -41,14 +41,14 @@ export default function ConcertPage() {
   const concert = concerts.find((c) => c.id === selected)
   const gig = (on: boolean) =>
     `flex min-h-[76px] min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-1 rounded-[20px] border px-3.5 py-3 text-left transition-colors duration-500 ${
-      on ? 'border-outline bg-outline/10' : 'glass hover:border-outline/40'
+      on ? 'border-transparent bg-white/[0.06] outline-[1.5px] outline-rec outline-offset-[3px] outline-solid' : 'glass hover:border-outline/40'
     }`
   const day = (d: string | null) => (d ? formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
 
   return (
     <div>
       <div className="kicker-label px-0.5 pt-2">Prochaines dates</div>
-      <div className="-mx-4 mt-3.5 mb-1 flex gap-2.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Concerts à venir">
+      <div className="-mx-4 mt-2.5 flex gap-3 overflow-x-auto px-4 py-1.5" role="tablist" aria-label="Concerts à venir">
         {concerts.map((c) => {
           const on = c.id === selected && mode !== 'nouveau'
           return (

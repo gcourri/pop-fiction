@@ -299,7 +299,7 @@ function OpenVoteCard({ song, data, meId, highlight, onChange, onNotice }: { son
     <li id={song.id} className={`glass scroll-mt-28 rounded-[26px] px-4 pt-4 pb-3.5 ${highlight ? '!border-outline/45' : ''}`}>
       {highlight && (
         <div className="flex items-center gap-2 font-display text-[13px] tracking-[0.2em] text-outline uppercase">
-          <span className="h-2 w-2 rounded-full bg-current" aria-hidden />À voter
+          <span className="h-2 w-2 rounded-full bg-rec" aria-hidden />À voter
         </div>
       )}
       <div className="mt-2 flex items-start gap-2">
