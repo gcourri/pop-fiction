@@ -118,7 +118,7 @@ export function Avatar({ id, name, size = 40, color, label }: { id?: string; nam
   return (
     <span
       style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c, color: inkOn(c) }}
-      className="inline-flex shrink-0 items-center justify-center round rounded-full font-semibold"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold"
       aria-hidden
     >
       {l}
@@ -129,7 +129,7 @@ export function Avatar({ id, name, size = 40, color, label }: { id?: string; nam
 export function Spinner({ label = 'Chargement…' }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-12 text-muted" role="status">
-      <span className="h-5 w-5 animate-spin round rounded-full border-2 border-line border-t-accent" />
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" />
       {label}
     </div>
   )

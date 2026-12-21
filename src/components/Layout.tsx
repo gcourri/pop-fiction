@@ -1,9 +1,9 @@
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { Avatar, Logo } from './ui'
+import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { Clock, Music, Ticket, Vote } from 'lucide-react'
@@ -37,7 +37,7 @@ function useVotesToDo() {
 function Badge({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center round rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
       {n}
     </span>
   )
@@ -70,7 +70,7 @@ function ProfileMenu() {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-9 min-w-11 items-center justify-center round rounded-full"
+        className="flex min-h-9 min-w-11 items-center justify-center rounded-full"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu du profil"
@@ -128,9 +128,11 @@ function Shell() {
       </div>
 
       <main className={`mx-auto w-full max-w-3xl px-4 pt-4 lg:ml-[calc(220px+max(0px,(100vw-220px-48rem)/2))] lg:px-6 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-h)+2.5rem)]' : 'pb-[calc(var(--nav-h)+2.5rem)]'}`}>
-        <RouteFade>
-          <Outlet />
-        </RouteFade>
+        <Suspense fallback={<Spinner />}>
+          <RouteFade>
+            <Outlet />
+          </RouteFade>
+        </Suspense>
       </main>
 
       <PlayerBar />

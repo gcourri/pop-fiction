@@ -99,5 +99,6 @@ supabase/
 - Connexion : mot de passe du groupe (haché, 10 essais ratés max par quart d'heure), puis choix de son nom.
   Chaque membre a son propre compte, donc ses votes et sa progression lui restent attribués.
 - Un **ancien membre** disparaît de la liste de connexion et ne voit plus rien (son historique reste visible pour les autres).
+- Les pages d'administration demandent en plus le code personnel de l'admin.
 - Le statut d'un morceau, les votes et les vetos ne peuvent pas être modifiés directement :
   ils passent par des fonctions SQL contrôlées côté serveur.

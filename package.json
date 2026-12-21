@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.1",
-    "@fontsource/dm-sans": "^5.3.1",
     "@fontsource/lexend": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",
     "@soundtouchjs/audio-worklet": "^2.1.1",

@@ -1,25 +1,26 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
 import Layout from './components/Layout'
 import { Spinner } from './components/ui'
-import PublicPage from './pages/PublicPage'
-import LoginPage from './pages/LoginPage'
-import VotesPage from './pages/VotesPage'
-import ProposePage from './pages/ProposePage'
-import SongPage from './pages/SongPage'
+const PublicPage = lazy(() => import('./pages/PublicPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const VotesPage = lazy(() => import('./pages/VotesPage'))
+const ProposePage = lazy(() => import('./pages/ProposePage'))
+const SongPage = lazy(() => import('./pages/SongPage'))
 import ConcertPage from './pages/ConcertPage'
-import LibraryPage from './pages/LibraryPage'
-import ProfilePage from './pages/ProfilePage'
+const LibraryPage = lazy(() => import('./pages/LibraryPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 import InactivePage from './pages/InactivePage'
 import NotConfiguredPage from './pages/NotConfiguredPage'
-import AdminHome from './pages/admin/AdminHome'
-import AdminMembers from './pages/admin/AdminMembers'
-import AdminRules from './pages/admin/AdminRules'
-import AdminColors from './pages/admin/AdminColors'
-import HistoryPage from './pages/HistoryPage'
-import { AdminPinSetup, AdminUnlock } from './pages/admin/AdminLock'
+const AdminHome = lazy(() => import('./pages/admin/AdminHome'))
+const AdminMembers = lazy(() => import('./pages/admin/AdminMembers'))
+const AdminRules = lazy(() => import('./pages/admin/AdminRules'))
+const AdminColors = lazy(() => import('./pages/admin/AdminColors'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const AdminPinSetup = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminPinSetup })))
+const AdminUnlock = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminUnlock })))
 
 function Members({ children }: { children: ReactNode }) {
   const { session, profile, inactive } = useAuth()
@@ -45,6 +46,8 @@ export default function App() {
 
   return (
     <HashRouter>
+      {/* Pages chargées à la demande : on ne télécharge que ce qu'on ouvre. */}
+      <Suspense fallback={<Spinner />}>
       <Routes>
         <Route path="/videos" element={<PublicPage />} />
         <Route path="/connexion" element={session ? <Navigate to="/" replace /> : <LoginPage />} />
@@ -76,6 +79,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </HashRouter>
   )
 }

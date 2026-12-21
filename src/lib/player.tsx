@@ -63,7 +63,7 @@ const Ctx = createContext<PlayerState | null>(null)
  * Lien d'écoute → adresse lisible directement par le navigateur, ou null.
  * Fichiers .mp3/.m4a/… directs, Dropbox (converti en lien brut) et Google Drive (lien de téléchargement).
  */
-export function audioUrl(raw: string): string | null {
+function audioUrl(raw: string): string | null {
   let u: URL
   try {
     u = new URL(raw)

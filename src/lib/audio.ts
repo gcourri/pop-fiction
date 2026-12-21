@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export const MAX_AUDIO_BYTES = 20 * 1024 * 1024
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024
 
 const BY_EXT: Record<string, string> = {
   mp3: 'audio/mpeg',
@@ -16,7 +16,7 @@ const BY_EXT: Record<string, string> = {
 }
 
 /** Type du fichier : celui du navigateur s'il est fiable, sinon déduit de l'extension. */
-export function audioType(file: File): { ext: string; mime: string } | null {
+function audioType(file: File): { ext: string; mime: string } | null {
   const ext = (file.name.split('.').pop() ?? '').toLowerCase()
   const mime = file.type.startsWith('audio/') ? file.type : BY_EXT[ext]
   if (!mime) return null

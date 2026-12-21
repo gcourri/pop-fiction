@@ -10,7 +10,7 @@ import { Button, Notice } from '../ui'
 
 export interface SongLite { id: string; title: string; artist: string; reference_version_id: string | null }
 
-export const versionName = (v: SongVersion) => v.label || KIND_LABEL[v.kind]
+const versionName = (v: SongVersion) => v.label || KIND_LABEL[v.kind]
 export const isYouTube = (v: SongVersion) => Boolean(v.url && youtubeId(v.url))
 
 interface Common {
@@ -244,8 +244,8 @@ function AudioRows(props: Common) {
         return (
           <li key={v.id} className="flex items-center gap-2 px-2 py-1">
             {versionSource(v) ? (
-              <button onClick={() => play(v)} className={`flex h-9 w-9 shrink-0 items-center justify-center round rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
-                <span className={`flex h-8 w-8 items-center justify-center round rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
+              <button onClick={() => play(v)} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
               </button>
             ) : (
               <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>

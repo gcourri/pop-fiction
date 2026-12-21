@@ -153,7 +153,7 @@ export default function VotesPage() {
     <div>
       <div className="flex items-center justify-between pt-1">
         <h1 className="font-display text-xl leading-none font-medium">Votes</h1>
-        <Link to="/votes/proposer" className="round ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
+        <Link to="/votes/proposer" className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
         </Link>
       </div>

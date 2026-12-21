@@ -58,7 +58,7 @@ export default function PlayerBar() {
   if (!p.current) return null
   const c = p.current
   const canNext = !(p.index + 1 >= p.queue.length && p.loop === 'off')
-  const ring = 'ov flex items-center justify-center round rounded-full border border-line bg-white/5 disabled:opacity-35'
+  const ring = 'ov flex items-center justify-center rounded-full border border-line bg-white/5 disabled:opacity-35'
 
   return (
     <div
@@ -77,11 +77,11 @@ export default function PlayerBar() {
             <span className="block truncate font-display text-sm font-medium">{c.title}</span>
             <span className="block truncate text-xs text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
           </button>
-          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center round rounded-full bg-ink text-paper" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
             <I d={p.playing ? PAUSE : PLAY} className="h-4 w-4" />
           </button>
-          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center round rounded-full disabled:opacity-35" onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-4 w-4" /></button>
-          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center round rounded-full" onClick={() => setOpen(true)} aria-label="Agrandir le lecteur"><I d={CHEVRON_UP} className="h-5 w-5" /></button>
+          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-35" onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-4 w-4" /></button>
+          <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full" onClick={() => setOpen(true)} aria-label="Agrandir le lecteur"><I d={CHEVRON_UP} className="h-5 w-5" /></button>
           <div className="absolute right-3 bottom-0 left-3 h-[2px] overflow-hidden rounded-full bg-white/12">
             <div className="h-full bg-accent" style={{ width: p.duration ? `${Math.min(100, (p.time / p.duration) * 100)}%` : '0%' }} />
           </div>
@@ -98,7 +98,7 @@ export default function PlayerBar() {
           </div>
 
           <div className="relative mt-1 grid h-[120px] place-items-center">
-            <div className="absolute h-[140px] w-[200px] round rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
+            <div className="absolute h-[140px] w-[200px] rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
             <Logo className="relative h-[48px]" />
           </div>
 
@@ -123,7 +123,7 @@ export default function PlayerBar() {
 
             <div className="mt-1 flex items-center justify-center gap-4">
               <button className={`${ring} h-9 w-9`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-[14px] w-[14px]" /></button>
-              <button className={`ov flex h-11 w-11 items-center justify-center round rounded-full bg-accent text-paper`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+              <button className={`ov flex h-11 w-11 items-center justify-center rounded-full bg-accent text-paper`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
                 <I d={p.playing ? PAUSE : PLAY} className="h-[18px] w-[18px]" />
               </button>
               <button className={`${ring} h-9 w-9`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[14px] w-[14px]" /></button>
@@ -138,7 +138,7 @@ export default function PlayerBar() {
                   className={`ov relative flex h-7 w-7 items-center justify-center rounded-sm ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
                 >
                   <I d={LOOP} className="h-[15px] w-[15px]" />
-                  {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center round rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
+                  {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
                 </button>
               </Knob>
               <Knob label="Vitesse" on={p.rate !== 1} word={p.rate === 1 ? 'Normale' : p.rate < 1 ? 'Ralentie' : 'Accélérée'}>
@@ -186,7 +186,7 @@ function Knob({ label, on, word, children }: { label: string; on: boolean; word:
   return (
     <div className="flex flex-col items-center rounded-sm bg-black/15 px-1 py-1.5 text-center">
       <span className="text-[9px] tracking-[0.1em] whitespace-nowrap text-muted uppercase">
-        <span className={`mr-1 inline-block h-[5px] w-[5px] round rounded-full align-[2px] ${on ? 'bg-accent' : 'bg-white/30'}`} />
+        <span className={`mr-1 inline-block h-[5px] w-[5px] rounded-full align-[2px] ${on ? 'bg-accent' : 'bg-white/30'}`} />
         {label}
       </span>
       <div className="mt-1 flex h-7 items-center justify-center">{children}</div>
@@ -195,7 +195,7 @@ function Knob({ label, on, word, children }: { label: string; on: boolean; word:
   )
 }
 
-/** Barre de temps : toucher ou glisser pour se déplacer ; marqueurs In (vert) et Out (rouge) déplaçables. */
+/** Barre de temps : toucher ou glisser pour se déplacer ; marqueurs In (couleur d’accent) et Out (blanc) déplaçables. */
 function Timeline() {
   const p = usePlayer()
   const track = useRef<HTMLDivElement>(null)
@@ -273,7 +273,7 @@ function Timeline() {
           <div className="absolute top-[26px] h-4 rounded-sm border border-accent/45 bg-accent/15" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
         )}
         <div className="absolute top-8 left-0 h-[3px] rounded-full bg-accent" style={{ width: pct(p.time) }} />
-        <div className="absolute top-[26px] h-[15px] w-[15px] -translate-x-1/2 round rounded-full bg-ink shadow-[0_0_0_3px_rgba(0,0,0,0.35)]" style={{ left: pct(p.time) }} />
+        <div className="absolute top-[26px] h-[15px] w-[15px] -translate-x-1/2 rounded-full bg-ink shadow-[0_0_0_3px_rgba(0,0,0,0.35)]" style={{ left: pct(p.time) }} />
         {marker('a')}
         {marker('b')}
       </div>

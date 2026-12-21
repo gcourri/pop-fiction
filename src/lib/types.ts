@@ -43,11 +43,6 @@ export const STATUS_LABEL: Record<SongStatus, string> = {
   archive: 'Archivé',
 }
 
-export const PROGRESS_LABEL: Record<Progress, string> = {
-  a_apprendre: 'À apprendre',
-  en_cours: 'En cours',
-  pret: 'Prêt',
-}
 
 export type VoteChoice = 'oui' | 'non' | 'sans_avis'
 

@@ -114,7 +114,7 @@ function DotEditor() {
           <div className="flex flex-wrap items-center gap-2">
             {SWATCHES.map((c) => (
               <button key={c} type="button" onClick={() => { setColor(c); setMsg(null) }} aria-label={`Couleur ${c}`} aria-pressed={shownColor === c}
-                className="round h-9 w-9 rounded-full" style={{ background: c, boxShadow: shownColor === c ? '0 0 0 2px var(--color-card), 0 0 0 4px var(--color-ink)' : undefined }} />
+                className="h-9 w-9 rounded-full" style={{ background: c, boxShadow: shownColor === c ? '0 0 0 2px var(--color-card), 0 0 0 4px var(--color-ink)' : undefined }} />
             ))}
             <label className="ov flex h-9 cursor-pointer items-center gap-2 rounded border border-line px-2 text-sm text-muted">
               <input type="color" value={shownColor} onChange={(e) => { setColor(e.target.value); setMsg(null) }} className="h-6 w-6 cursor-pointer border-0 bg-transparent p-0" />
