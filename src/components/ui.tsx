@@ -14,18 +14,6 @@ export function Logo({ className = 'h-11' }: { className?: string }) {
   )
 }
 
-/** Ancien logo (texte jaune en capitales, ombre rouge), gardé de côté au cas où. */
-export function LogoTexte({ className = '' }: { className?: string }) {
-  return (
-    <span
-      className={`inline-block font-logo text-[1.7rem] leading-none tracking-wide text-gold uppercase ${className}`}
-      style={{ textShadow: '2px 2px 0 var(--color-accent), 3px 3px 0 #000' }}
-    >
-      Pop Fiction
-    </span>
-  )
-}
-
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANTS: Record<Variant, string> = {
   primary: 'ov border border-outline/60 bg-accent-soft text-accent-dark disabled:opacity-60',
