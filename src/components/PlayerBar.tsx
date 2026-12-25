@@ -5,6 +5,7 @@ import type React from 'react'
 import { Logo } from './ui'
 import { formatDuration } from '../lib/format'
 import { MAX_SEMITONES, RATES, usePlayer, type LoopMode } from '../lib/player'
+import { DEFAULT_MIX, mixActive, STEM_LABEL, STEMS, stemGain, type Stem } from '../lib/stems'
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
 const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
@@ -155,6 +156,7 @@ export default function PlayerBar() {
                 <PitchControl />
               </Knob>
             </div>
+            {p.stemsAvailable && <Mixer />}
           </div>
 
           {p.queue.length > 1 && (
@@ -179,6 +181,57 @@ export default function PlayerBar() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Pistes séparées : volume, coupé (M) et seul (S) pour chaque instrument. */
+function Mixer() {
+  const p = usePlayer()
+  const m = p.mix
+  const toggle = (list: Stem[], x: Stem) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+  const chip = (on: boolean, tone: string) =>
+    `ov h-6 w-6 shrink-0 rounded-sm font-display text-[10px] font-semibold ${on ? tone : 'bg-white/[0.06] text-muted'}`
+  return (
+    <section className="mt-3 rounded-sm bg-black/15 px-2.5 pt-2 pb-2.5" aria-label="Pistes séparées">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[9px] tracking-[0.1em] text-muted uppercase">
+          <span className={`mr-1 inline-block h-[5px] w-[5px] rounded-full align-[2px] ${p.stemsOn ? 'bg-accent' : 'bg-white/30'}`} />
+          Pistes
+        </span>
+        <div className="flex rounded-sm bg-white/[0.05] p-0.5 text-[11px]" role="group" aria-label="Mode d'écoute">
+          {([false, true] as const).map((on) => (
+            <button key={String(on)} onClick={() => p.setStemsOn(on)} aria-pressed={p.stemsOn === on}
+              className={`ov h-6 rounded-[2px] px-2.5 ${p.stemsOn === on ? 'bg-white/10 text-ink' : 'text-muted'}`}>
+              {on ? 'Séparées' : 'Original'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {p.stemsOn && (
+        <ul className="reveal mt-2 flex flex-col gap-1">
+          {STEMS.map((x) => {
+            const silent = stemGain(m, x) === 0
+            return (
+              <li key={x} className="flex items-center gap-2">
+                <span className={`w-[58px] shrink-0 text-xs ${silent ? 'text-muted' : ''}`}>{STEM_LABEL[x]}</span>
+                <input type="range" min={0} max={1} step={0.05} value={m.vol[x]} aria-label={`Volume ${STEM_LABEL[x]}`}
+                  onChange={(e) => p.setMix({ ...m, vol: { ...m.vol, [x]: Number(e.target.value) } })}
+                  className={`h-6 min-w-0 flex-1 accent-[var(--color-accent)] ${silent ? 'opacity-40' : ''}`} />
+                <button onClick={() => p.setMix({ ...m, mute: toggle(m.mute, x) })} aria-pressed={m.mute.includes(x)} aria-label={`Couper ${STEM_LABEL[x]}`} title="Couper"
+                  className={chip(m.mute.includes(x), 'bg-ink text-paper')}>M</button>
+                <button onClick={() => p.setMix({ ...m, solo: toggle(m.solo, x) })} aria-pressed={m.solo.includes(x)} aria-label={`${STEM_LABEL[x]} seul`} title="Seul"
+                  className={chip(m.solo.includes(x), 'bg-accent text-paper')}>S</button>
+              </li>
+            )
+          })}
+          {mixActive(m) && (
+            <li className="flex justify-end">
+              <button onClick={() => p.setMix(DEFAULT_MIX)} className="ov h-6 rounded-sm px-2 text-[11px] text-muted">Tout remettre</button>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
   )
 }
 

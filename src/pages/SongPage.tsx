@@ -54,6 +54,14 @@ export default function SongPage() {
     })
   }, [id, loadVersions])
 
+  // Pendant la séparation des instruments : regarder régulièrement si les pistes sont prêtes.
+  const separating = versions.some((v) => v.stems_status === 'en_attente' || v.stems_status === 'en_cours')
+  useEffect(() => {
+    if (!separating) return
+    const t = window.setInterval(() => void loadVersions(), 20000)
+    return () => window.clearInterval(t)
+  }, [separating, loadVersions])
+
   if (song === undefined) return <Spinner />
   if (song === null)
     return <EmptyState title="Morceau introuvable" action={<Link to="/morceaux" className="font-semibold text-accent-dark">Retour aux morceaux</Link>} />

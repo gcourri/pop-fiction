@@ -103,6 +103,7 @@ summary:active {
   from { opacity: 0; transform: translateY(-6px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+@keyframes pulse-soft { 50% { opacity: 0.25; } }
 @keyframes pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.06); }
@@ -138,6 +139,8 @@ summary:active {
   /* Choix qui vient d'être fait. */
   .pop { animation: pop 600ms var(--ease-soft); }
   details[open] > :not(summary) { animation: reveal 700ms var(--ease-soft) both; }
+  /* Travail en cours (séparation des instruments). */
+  .pulse-soft { animation: pulse-soft 1.8s ease-in-out infinite; }
 
   /* Pas de coupure : tout ce qui apparaît dans la page (blocs, lignes, messages,
      textes, images, vidéos, formulaires) arrive en fondu. Les classes ci-dessus

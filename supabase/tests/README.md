@@ -23,6 +23,8 @@ psql -d popfiction_test -f supabase/tests/phase13_pastille.sql
 # Refonte : la migration convertit les données des phases précédentes, puis on la teste
 psql -d popfiction_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261225000019_notes_repetitions.sql
 psql -d popfiction_test -f supabase/tests/phase14_notes_repetitions.sql
+psql -d popfiction_test -f supabase/migrations/20261225000020_pistes_separees.sql
+psql -d popfiction_test -f supabase/tests/phase15_pistes.sql
 ```
 
 Les phases 2 à 13 décrivent l'ancien fonctionnement (Oui / Non, veto) : elles se lancent avant la migration 19.

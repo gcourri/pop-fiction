@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
 import { youtubeEmbed, youtubeId } from '../../lib/format'
 import { removeAudio, uploadAudio } from '../../lib/audio'
+import { wakeStemsWorker } from '../../lib/stems'
 import { usePlayer, versionSource } from '../../lib/player'
 import { KIND_LABEL, type SongVersion } from '../../lib/types'
 import { Button, Notice } from '../ui'
@@ -31,7 +32,7 @@ function useActions({ song, reload, onReferenceChange }: Common) {
     if (!confirm(`Supprimer « ${versionName(v)} » ?`)) return
     const { error } = await supabase.from('song_versions').delete().eq('id', v.id)
     if (error) return setError('Suppression impossible.')
-    if (v.audio_path) await removeAudio([v.audio_path])
+    if (v.audio_path) await removeAudio([v.audio_path, ...Object.values(v.stems ?? {})])
     if (song.reference_version_id === v.id) onReferenceChange(null)
     reload()
   }
@@ -157,6 +158,7 @@ function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string;
       if (path) await removeAudio([path])
       return setError('Ajout impossible. Réessaie.')
     }
+    if (path && !isPrivate) wakeStemsWorker()
     onDone(true)
   }
 
@@ -250,11 +252,46 @@ function AudioRows(props: Common) {
             ) : (
               <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
             )}
-            <span className="min-w-0 flex-1 truncate font-semibold">{versionName(v)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{versionName(v)}</span>
+              {!v.private && <StemsState v={v} reload={props.reload} />}
+            </span>
             <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/** État de la séparation des instruments d'un fichier déposé. */
+function StemsState({ v, reload }: { v: SongVersion; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  if (!v.audio_path || !v.stems_status) return null
+  if (v.stems_status === 'pret') return <span className="block text-xs text-muted">Pistes séparées · voix, batterie, basse…</span>
+  if (v.stems_status === 'echec')
+    return (
+      <span className="flex items-center gap-2 text-xs text-muted">
+        <span className="truncate" title={v.stems_error ?? undefined}>Séparation impossible</span>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            await supabase.rpc('request_stems', { p_version: v.id })
+            wakeStemsWorker()
+            setBusy(false)
+            reload()
+          }}
+          className="ov shrink-0 rounded-sm px-1.5 text-accent disabled:opacity-40"
+        >
+          Relancer
+        </button>
+      </span>
+    )
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-muted">
+      <span className="pulse-soft inline-block h-[5px] w-[5px] rounded-full bg-accent" aria-hidden />
+      Séparation des instruments en cours…
+    </span>
   )
 }

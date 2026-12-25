@@ -7,3 +7,4 @@ supabase/.temp
 .claude/launch.json
 *.tsbuildinfo
 CLAUDE.md
+__pycache__/

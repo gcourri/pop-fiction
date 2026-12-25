@@ -78,4 +78,8 @@ export interface SongVersion {
   added_by: string | null
   created_at: string
   private: boolean
+  /** Séparation des instruments (fichiers déposés sur le site). */
+  stems_status?: 'en_attente' | 'en_cours' | 'pret' | 'echec' | null
+  stems?: Partial<Record<'vocals' | 'drums' | 'bass' | 'guitar' | 'piano' | 'other', string>> | null
+  stems_error?: string | null
 }
