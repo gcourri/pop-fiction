@@ -339,14 +339,16 @@ function RankRow({ rank, song, data, onChange, onNotice }: { rank: number; song:
     <li id={song.id} className="scroll-mt-20 border-b border-line">
       <div className="flex items-center gap-3 py-2.5">
         <span className={`w-5 shrink-0 text-center font-display text-base font-semibold tabular-nums ${rank <= 3 ? 'text-outline' : 'text-muted'}`}>{rank}</span>
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1">
+          <Link to={`/morceau/${song.id}`} className="hl block min-w-0" title="Voir la fiche">
             <span className="block truncate text-base font-medium">{song.title}</span>
             {song.artist && <span className="block truncate text-sm text-muted">{song.artist}</span>}
-            <span className="mt-1.5 flex gap-1" aria-hidden>
-              {votes.map((v) => <Dot key={v.member_id} data={data} id={v.member_id} size={16} />)}
-            </span>
-          </span>
+          </Link>
+          <button onClick={() => setOpen(!open)} className="mt-1.5 flex gap-1" aria-hidden tabIndex={-1}>
+            {votes.map((v) => <Dot key={v.member_id} data={data} id={v.member_id} size={16} />)}
+          </button>
+        </span>
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Détail des notes de ${song.title}`} className="flex shrink-0 items-center gap-3 text-left">
           <span className="w-14 shrink-0 text-right">
             <b className="block font-display text-lg leading-none font-semibold tabular-nums">{comma(avg)}</b>
             <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-white/10" aria-hidden>
