@@ -37,7 +37,6 @@ function when(date: string) {
 }
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const longDay = (d: string) => cap(formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))
-const shortDay = (d: string) => cap(formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))
 function hour(t: string | null) {
   if (!t) return null
   const [h, m] = t.split(':')
@@ -57,12 +56,17 @@ export default function RehearsalsPage() {
   const [mode, setMode] = useState<'voir' | 'nouvelle' | 'modifier'>('voir')
   const [showPast, setShowPast] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [comingCount, setComingCount] = useState<Record<string, number>>({})
 
   const load = useCallback(async (select?: string) => {
-    const [r, c] = await Promise.all([
+    const [r, c, a] = await Promise.all([
       supabase.from('rehearsals').select('*, rehearsal_songs(song_id, position, songs(id, title, artist))').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('concerts').select('id, title, date, concert_songs(song_id, songs(id, title, artist))').eq('status', 'en_preparation').order('date', { nullsFirst: false }),
+      supabase.from('rehearsal_attendance').select('rehearsal_id').eq('presence', 'present'),
     ])
+    const counts: Record<string, number> = {}
+    for (const x of (a.data ?? []) as { rehearsal_id: string }[]) counts[x.rehearsal_id] = (counts[x.rehearsal_id] ?? 0) + 1
+    setComingCount(counts)
     const list = ((r.data ?? []) as unknown as RehearsalRow[]).map((x) => ({ ...x, rehearsal_songs: [...x.rehearsal_songs].sort((a, b) => a.position - b.position) }))
     setRehearsals(list)
     setConcerts((c.data ?? []) as unknown as ConcertRow[])
@@ -79,12 +83,17 @@ export default function RehearsalsPage() {
   const past = rehearsals.filter((r) => r.date < t).reverse()
   const current = rehearsals.find((r) => r.id === selected)
 
+  const toggle = (id: string) => setSelected((cur) => (cur === id ? null : id))
+  const card = (r: RehearsalRow) => (
+    <RehearsalCard key={r.id} r={r} open={r.id === selected} coming={comingCount[r.id] ?? 0} onToggle={() => toggle(r.id)}>
+      <Detail r={r} rehearsals={rehearsals} concerts={concerts} onEdit={() => setMode('modifier')} onChange={() => load(r.id)} />
+    </RehearsalCard>
+  )
+
   return (
     <div>
       <div className="flex items-center justify-between pt-1">
-        <div className="kicker-label px-0.5">
-          {mode === 'nouvelle' ? 'Nouvelle répétition' : !current ? 'Répétitions' : current.date < t ? 'Répétition passée' : current.id === upcoming[0]?.id ? 'Prochaine répétition' : 'Répétition'}
-        </div>
+        <div className="kicker-label px-0.5">{mode === 'nouvelle' ? 'Nouvelle répétition' : mode === 'modifier' ? 'Modifier la répétition' : 'Répétitions'}</div>
         {isAdmin && mode === 'voir' && (
           <button onClick={() => { setMode('nouvelle'); setNotice(null) }} className="ov flex h-8 w-8 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Nouvelle répétition" title="Nouvelle répétition">
             <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
@@ -117,55 +126,62 @@ export default function RehearsalsPage() {
             await load()
           }}
         />
-      ) : !current ? (
-        <EmptyState
-          title="Pas de répétition prévue"
-          text={isAdmin ? 'Ajoute la prochaine date avec le bouton +.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'}
-          action={isAdmin ? <Button variant="secondary" onClick={() => setMode('nouvelle')}>Ajouter une répétition</Button> : undefined}
-        />
       ) : (
-        <Detail key={current.id} r={current} rehearsals={rehearsals} concerts={concerts} onEdit={() => setMode('modifier')} onChange={() => load(current.id)} />
-      )}
-
-      {mode === 'voir' && (upcoming.some((r) => r.id !== current?.id) || past.length > 0) && (
-        <section className="mt-8">
-          {upcoming.filter((r) => r.id !== current?.id).length > 0 && (
-            <>
-              <h2 className="mb-1 font-display text-base font-semibold">Ensuite</h2>
-              <ul className="flex flex-col">
-                {upcoming.filter((r) => r.id !== current?.id).map((r) => <OtherRow key={r.id} r={r} onOpen={() => { setSelected(r.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />)}
-              </ul>
-            </>
+        <>
+          {upcoming.length === 0 ? (
+            <EmptyState
+              title="Pas de répétition prévue"
+              text={isAdmin ? 'Ajoute la prochaine date avec le bouton +.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'}
+              action={isAdmin ? <Button variant="secondary" onClick={() => setMode('nouvelle')}>Ajouter une répétition</Button> : undefined}
+            />
+          ) : (
+            <ul className="stagger mt-3 flex flex-col gap-2">{upcoming.map(card)}</ul>
           )}
           {past.length > 0 && (
-            <>
-              <button onClick={() => setShowPast(!showPast)} aria-expanded={showPast} className="mt-5 flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-                Répétitions passées ({past.length}) <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${showPast ? 'rotate-180' : ''}`} aria-hidden />
+            <section className="mt-7">
+              <button onClick={() => setShowPast(!showPast)} aria-expanded={showPast} className="flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+                Répétitions passées ({past.length}) <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${showPast ? 'rotate-180' : ''}`} aria-hidden />
               </button>
-              {showPast && (
-                <ul className="reveal flex flex-col">
-                  {past.map((r) => <OtherRow key={r.id} r={r} onOpen={() => { setSelected(r.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />)}
-                </ul>
-              )}
-            </>
+              {showPast && <ul className="stagger mt-2 flex flex-col gap-2">{past.map(card)}</ul>}
+            </section>
           )}
-        </section>
+        </>
       )}
     </div>
   )
 }
 
-function OtherRow({ r, onOpen }: { r: RehearsalRow; onOpen: () => void }) {
+const dayParts = (d: string) => ({
+  wd: formatDate(d, { weekday: 'short' }).replace('.', ''),
+  n: formatDate(d, { day: 'numeric' }),
+  mo: formatDate(d, { month: 'short' }).replace('.', ''),
+})
+
+/** Une répétition = une case : la date à gauche, l'essentiel au milieu ; un clic la déplie. */
+function RehearsalCard({ r, open, coming, onToggle, children }: { r: RehearsalRow; open: boolean; coming: number; onToggle: () => void; children: ReactNode }) {
+  const past = r.date < today()
   const n = r.rehearsal_songs.length
+  const d = dayParts(r.date)
+  const soon = !past && daysUntil(r.date) <= 7
   return (
-    <li className="border-b border-line">
-      <button onClick={onOpen} className="flex min-h-11 w-full items-center justify-between gap-3 px-0.5 text-left transition-colors duration-500 hover:bg-white/[0.03]">
-        <span className="min-w-0">
-          <span className="block text-base font-medium">{shortDay(r.date)}</span>
-          {(hours(r) || r.place) && <span className="block truncate text-sm text-muted">{[hours(r), r.place].filter(Boolean).join(' · ')}</span>}
+    <li className={`rounded-[4px] border transition-colors duration-500 ${open ? 'border-outline/45 bg-white/[0.035]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
+      <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
+        <span className={`flex w-11 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${open || soon ? 'bg-outline/12 text-outline' : 'bg-white/[0.05]'}`} aria-hidden>
+          <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.wd}</span>
+          <span className="my-0.5 font-display text-xl font-semibold">{d.n}</span>
+          <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.mo}</span>
         </span>
-        <span className="shrink-0 text-sm text-muted">{n ? `${n} morceau${n > 1 ? 'x' : ''}` : 'à programmer'}</span>
+        <span className="min-w-0 flex-1">
+          <span className="sr-only">{longDay(r.date)} · </span>
+          <span className="block truncate text-sm font-medium">{hours(r) ?? longDay(r.date)}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted">
+            {[r.place, n ? `${n} morceau${n > 1 ? 'x' : ''}` : 'Programme à faire', coming ? `${coming} ${past ? 'venu' : 'présent'}${coming > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+        {!past && <span className="hidden shrink-0 rounded-[2px] border border-outline/50 px-1.5 py-0.5 font-display text-[10px] font-medium tracking-[0.08em] text-outline uppercase min-[380px]:inline">{when(r.date)}</span>}
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
+      {open && <div className="reveal border-t border-line px-3 pb-3">{children}</div>}
     </li>
   )
 }
@@ -238,22 +254,16 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
 
   return (
     <div>
-      <div className="mt-2 border-y border-line py-3">
+      <div className="pt-3">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-xl leading-tight font-semibold">{longDay(r.date)}</h1>
-            {(hours(r) || r.place) && <p className="mt-0.5 text-sm text-muted">{[hours(r), r.place].filter(Boolean).join(' · ')}</p>}
-          </div>
-          <span className="flex shrink-0 items-center gap-2">
-            <span className="rounded-[2px] border border-outline/50 px-1.5 py-0.5 font-display text-[10px] font-medium tracking-[0.08em] text-outline uppercase">{when(r.date)}</span>
-            {isAdmin && (
-              <button onClick={onEdit} className="ov flex h-8 w-8 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier la date, l’heure, le lieu">
-                <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              </button>
-            )}
-          </span>
+          <p className="min-w-0 text-sm text-muted">{[longDay(r.date), hours(r), r.place].filter(Boolean).join(' · ')}</p>
+          {isAdmin && (
+            <button onClick={onEdit} className="ov -mt-1.5 -mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier la date, l’heure, le lieu">
+              <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </button>
+          )}
         </div>
-        {r.note && <p className="mt-2 whitespace-pre-line text-sm text-ink/90">{r.note}</p>}
+        {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/90">{r.note}</p>}
 
         {!past && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Ma présence">
