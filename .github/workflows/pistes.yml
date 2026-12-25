@@ -1,16 +1,14 @@
 name: Séparation des instruments
 
-# Toutes les 15 minutes, regarde si un fichier audio déposé sur le site attend d'être
-# découpé en pistes (voix, batterie, basse, guitare, piano, autres). S'il n'y a rien,
-# l'exécution s'arrête en quelques secondes. Sinon, Demucs découpe le fichier et les
-# pistes sont rangées dans le stockage Supabase (voir stems-worker/app.py).
+# Lancé par le bouton « Séparer les pistes » du site (via Supabase, jeton GitHub rangé dans
+# le coffre-fort Supabase), ou à la main (Run workflow). Découpe les fichiers en attente en
+# pistes (voix, batterie, basse, guitare, piano, autres) avec Demucs et les range dans le
+# stockage Supabase (voir stems-worker/app.py). Aucun passage automatique.
 #
 # Réglage nécessaire (Settings → Secrets and variables → Actions → New repository secret) :
 #   SUPABASE_SERVICE_KEY : clé secrète Supabase (sb_secret_… ou service_role).
 # L'adresse du projet est déjà là (VITE_SUPABASE_URL, utilisée pour le site).
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:

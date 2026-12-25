@@ -1,10 +1,9 @@
-import { MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal, SlidersHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
 import { youtubeEmbed, youtubeId } from '../../lib/format'
 import { removeAudio, uploadAudio } from '../../lib/audio'
-import { wakeStemsWorker } from '../../lib/stems'
 import { usePlayer, versionSource } from '../../lib/player'
 import { KIND_LABEL, type SongVersion } from '../../lib/types'
 import { Button, Notice } from '../ui'
@@ -158,7 +157,6 @@ function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string;
       if (path) await removeAudio([path])
       return setError('Ajout impossible. Réessaie.')
     }
-    if (path && !isPrivate) wakeStemsWorker()
     onDone(true)
   }
 
@@ -264,34 +262,50 @@ function AudioRows(props: Common) {
   )
 }
 
-/** État de la séparation des instruments d'un fichier déposé. */
+/** Séparation des instruments d'un fichier déposé : bouton, travail en cours, prêt, échec. */
 function StemsState({ v, reload }: { v: SongVersion; reload: () => void }) {
   const [busy, setBusy] = useState(false)
-  if (!v.audio_path || !v.stems_status) return null
-  if (v.stems_status === 'pret') return <span className="block text-xs text-muted">Pistes séparées · voix, batterie, basse…</span>
-  if (v.stems_status === 'echec')
-    return (
-      <span className="flex items-center gap-2 text-xs text-muted">
+  const [note, setNote] = useState<string | null>(null)
+  if (!v.audio_path) return null
+  async function ask() {
+    setBusy(true)
+    setNote(null)
+    const { data, error } = await supabase.rpc('request_stems', { p_version: v.id })
+    setBusy(false)
+    if (error) return setNote('Impossible de lancer la séparation.')
+    if (data === 'sans_lancement') setNote('En attente : le lancement automatique n’est pas encore réglé.')
+    reload()
+  }
+  const link = 'ov shrink-0 rounded-sm px-1.5 text-accent disabled:opacity-40'
+  const stuck = v.stems_updated_at != null && Date.now() - new Date(v.stems_updated_at).getTime() > 45 * 60 * 1000
+  let body
+  if (v.stems_status === 'pret') body = <span>Pistes séparées · voix, batterie, basse…</span>
+  else if (v.stems_status === 'echec')
+    body = (
+      <>
         <span className="truncate" title={v.stems_error ?? undefined}>Séparation impossible</span>
-        <button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            await supabase.rpc('request_stems', { p_version: v.id })
-            wakeStemsWorker()
-            setBusy(false)
-            reload()
-          }}
-          className="ov shrink-0 rounded-sm px-1.5 text-accent disabled:opacity-40"
-        >
-          Relancer
-        </button>
-      </span>
+        <button disabled={busy} onClick={ask} className={link}>Relancer</button>
+      </>
+    )
+  else if (v.stems_status === 'en_attente' || v.stems_status === 'en_cours')
+    body = (
+      <>
+        <span className="pulse-soft inline-block h-[5px] w-[5px] shrink-0 rounded-full bg-accent" aria-hidden />
+        <span className="truncate">Séparation des instruments en cours…</span>
+        {stuck && <button disabled={busy} onClick={ask} className={link}>Relancer</button>}
+      </>
+    )
+  else
+    body = (
+      <button disabled={busy} onClick={ask} className="ov -ml-1 flex items-center gap-1 rounded-sm px-1 text-accent disabled:opacity-40">
+        <SlidersHorizontal className="h-3 w-3" aria-hidden />
+        {busy ? 'Lancement…' : 'Séparer les pistes'}
+      </button>
     )
   return (
-    <span className="flex items-center gap-1.5 text-xs text-muted">
-      <span className="pulse-soft inline-block h-[5px] w-[5px] rounded-full bg-accent" aria-hidden />
-      Séparation des instruments en cours…
+    <span className="block text-xs text-muted">
+      <span className="flex min-h-5 items-center gap-1.5">{body}</span>
+      {note && <span className="block">{note}</span>}
     </span>
   )
 }

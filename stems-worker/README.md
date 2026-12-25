@@ -14,17 +14,21 @@ Découpe les fichiers audio déposés sur le site du groupe en six pistes
 (voix, batterie, basse, guitare, piano, autres) avec [Demucs](https://github.com/facebookresearch/demucs)
 (modèle `htdemucs_6s`), puis les range dans le stockage Supabase du site.
 
-## Où ça tourne : GitHub Actions (gratuit)
+## Où ça tourne : GitHub Actions (gratuit), à la demande
 
-Le workflow `.github/workflows/pistes.yml` passe toutes les 15 minutes : s'il y a un
-fichier en attente, il installe Demucs et lance `python stems-worker/app.py --once`.
-Sinon il s'arrête en quelques secondes.
+Sur la fiche d'un morceau, le bouton « Séparer les pistes » appelle `request_stems` dans
+Supabase, qui met le fichier en file et lance le workflow `.github/workflows/pistes.yml`
+(via pg_net et un jeton GitHub rangé dans le coffre-fort Supabase sous le nom
+`github_dispatch_token`). Le workflow lance `python stems-worker/app.py --once`.
 
-Réglage : dans le dépôt, **Settings → Secrets and variables → Actions → New repository secret**,
-nom `SUPABASE_SERVICE_KEY`, valeur la clé secrète Supabase (`sb_secret_…` ou `service_role`).
-L'adresse du projet est reprise de `VITE_SUPABASE_URL`.
+Réglages :
+- GitHub, **Settings → Secrets and variables → Actions → New repository secret** :
+  `SUPABASE_SERVICE_KEY`, la clé secrète Supabase (`sb_secret_…` ou `service_role`).
+  L'adresse du projet est reprise de `VITE_SUPABASE_URL`.
+- Supabase, SQL Editor : `select vault.create_secret('<jeton GitHub>', 'github_dispatch_token');`
+  avec un jeton « fine-grained » limité à ce dépôt, permission **Actions : Read and write**.
 
-Pour lancer tout de suite : onglet **Actions → Séparation des instruments → Run workflow**.
+Pour lancer à la main : onglet **Actions → Séparation des instruments → Run workflow**.
 
 ## Autres façons de le lancer
 

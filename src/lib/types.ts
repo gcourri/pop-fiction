@@ -82,4 +82,5 @@ export interface SongVersion {
   stems_status?: 'en_attente' | 'en_cours' | 'pret' | 'echec' | null
   stems?: Partial<Record<'vocals' | 'drums' | 'bass' | 'guitar' | 'piano' | 'other', string>> | null
   stems_error?: string | null
+  stems_updated_at?: string | null
 }
