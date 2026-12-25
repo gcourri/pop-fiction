@@ -130,7 +130,8 @@ summary:active {
   .stagger > *:nth-child(8) { animation-delay: calc(var(--t-step) * 7); }
   .stagger > *:nth-child(n + 9) { animation-delay: calc(var(--t-step) * 8); }
   /* Contenu qui se déplie : il se dévoile de haut en bas. */
-  .reveal { animation: reveal 750ms var(--ease-soft) both; }
+  /* « backwards » : une fois dévoilé, plus aucun découpage (les menus peuvent déborder). */
+  .reveal { animation: reveal 750ms var(--ease-soft) backwards; }
   /* Lecteur qui s'ouvre et se ferme, lecteur réduit qui arrive, menus. */
   .sheet-up { animation: sheet 800ms var(--ease-soft) both; }
   .sheet-down { animation: sheet-out 520ms cubic-bezier(0.4, 0, 1, 1) both; }
@@ -138,7 +139,7 @@ summary:active {
   .menu-in { animation: menu 500ms var(--ease-soft) both; transform-origin: top right; }
   /* Choix qui vient d'être fait. */
   .pop { animation: pop 600ms var(--ease-soft); }
-  details[open] > :not(summary) { animation: reveal 700ms var(--ease-soft) both; }
+  details[open] > :not(summary) { animation: reveal 700ms var(--ease-soft) backwards; }
   /* Travail en cours (séparation des instruments). */
   .pulse-soft { animation: pulse-soft 1.8s ease-in-out infinite; }
 
