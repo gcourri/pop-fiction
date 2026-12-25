@@ -1,7 +1,8 @@
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMemberLook } from '../lib/memberLook'
-import { baseInitials, inkOn } from '../lib/members'
+import { baseInitials } from '../lib/members'
+import { DotFace } from './MemberDot'
 import { LOGO_PATH, LOGO_VIEWBOX } from './logoPath'
 
 /** Logo Pop Fiction, gris d'origine (#8A8580), sans contour.
@@ -98,19 +99,13 @@ export function Field({
   )
 }
 
-/** Pastille d'un membre : ses initiales sur sa couleur, la même partout sur le site. */
+/** Pastille d'un membre : ses initiales dans un contour à sa couleur, la même partout sur le site. */
 export function Avatar({ id, name, size = 40, color, label }: { id?: string; name: string; size?: number; color?: string; label?: string }) {
   const look = useMemberLook()
   const c = color ?? (id ? look.color(id) : undefined) ?? '#4b5563'
   const l = label ?? (id ? look.label(id) : undefined) ?? (baseInitials(name).slice(0, 2) || '?')
   return (
-    <span
-      style={{ width: size, height: size, fontSize: size * (l.length > 2 ? 0.32 : 0.4), background: c, color: inkOn(c) }}
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold"
-      aria-hidden
-    >
-      {l}
-    </span>
+    <DotFace label={l} color={c} size={size} />
   )
 }
 

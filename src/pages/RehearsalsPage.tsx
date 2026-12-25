@@ -27,14 +27,6 @@ function daysUntil(date: string) {
   const t = new Date()
   return Math.round((new Date(y!, m! - 1, d!).getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 86400000)
 }
-function when(date: string) {
-  const n = daysUntil(date)
-  if (n === 0) return 'Aujourd’hui'
-  if (n === 1) return 'Demain'
-  if (n > 1 && n < 60) return `Dans ${n} jours`
-  if (n >= 60) return `Dans ${Math.round(n / 30)} mois`
-  return n === -1 ? 'Hier' : `Il y a ${-n} jours`
-}
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const longDay = (d: string) => cap(formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))
 function hour(t: string | null) {
@@ -56,17 +48,12 @@ export default function RehearsalsPage() {
   const [mode, setMode] = useState<'voir' | 'nouvelle' | 'modifier'>('voir')
   const [showPast, setShowPast] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [comingCount, setComingCount] = useState<Record<string, number>>({})
 
   const load = useCallback(async (select?: string) => {
-    const [r, c, a] = await Promise.all([
+    const [r, c] = await Promise.all([
       supabase.from('rehearsals').select('*, rehearsal_songs(song_id, position, songs(id, title, artist))').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('concerts').select('id, title, date, concert_songs(song_id, songs(id, title, artist))').eq('status', 'en_preparation').order('date', { nullsFirst: false }),
-      supabase.from('rehearsal_attendance').select('rehearsal_id').eq('presence', 'present'),
     ])
-    const counts: Record<string, number> = {}
-    for (const x of (a.data ?? []) as { rehearsal_id: string }[]) counts[x.rehearsal_id] = (counts[x.rehearsal_id] ?? 0) + 1
-    setComingCount(counts)
     const list = ((r.data ?? []) as unknown as RehearsalRow[]).map((x) => ({ ...x, rehearsal_songs: [...x.rehearsal_songs].sort((a, b) => a.position - b.position) }))
     setRehearsals(list)
     setConcerts((c.data ?? []) as unknown as ConcertRow[])
@@ -85,7 +72,7 @@ export default function RehearsalsPage() {
 
   const toggle = (id: string) => setSelected((cur) => (cur === id ? null : id))
   const card = (r: RehearsalRow) => (
-    <RehearsalCard key={r.id} r={r} open={r.id === selected} coming={comingCount[r.id] ?? 0} onToggle={() => toggle(r.id)}>
+    <RehearsalCard key={r.id} r={r} open={r.id === selected} next={r.id === upcoming[0]?.id} onToggle={() => toggle(r.id)}>
       <Detail r={r} rehearsals={rehearsals} concerts={concerts} onEdit={() => setMode('modifier')} onChange={() => load(r.id)} />
     </RehearsalCard>
   )
@@ -158,15 +145,14 @@ const dayParts = (d: string) => ({
 })
 
 /** Une répétition = une case : la date à gauche, l'essentiel au milieu ; un clic la déplie. */
-function RehearsalCard({ r, open, coming, onToggle, children }: { r: RehearsalRow; open: boolean; coming: number; onToggle: () => void; children: ReactNode }) {
+function RehearsalCard({ r, open, next, onToggle, children }: { r: RehearsalRow; open: boolean; next: boolean; onToggle: () => void; children: ReactNode }) {
   const past = r.date < today()
   const n = r.rehearsal_songs.length
   const d = dayParts(r.date)
-  const soon = !past && daysUntil(r.date) <= 7
   return (
     <li className={`rounded-[4px] border transition-colors duration-500 ${open ? 'border-outline/45 bg-white/[0.035]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
-        <span className={`flex w-11 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${open || soon ? 'bg-outline/12 text-outline' : 'bg-white/[0.05]'}`} aria-hidden>
+        <span className={`flex w-11 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${next ? 'bg-outline/12 text-outline' : 'bg-white/[0.05]'}`} aria-hidden>
           <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.wd}</span>
           <span className="my-0.5 font-display text-xl font-semibold">{d.n}</span>
           <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.mo}</span>
@@ -175,10 +161,10 @@ function RehearsalCard({ r, open, coming, onToggle, children }: { r: RehearsalRo
           <span className="sr-only">{longDay(r.date)} · </span>
           <span className="block truncate text-sm font-medium">{hours(r) ?? longDay(r.date)}</span>
           <span className="mt-0.5 block truncate text-xs text-muted">
-            {[r.place, n ? `${n} morceau${n > 1 ? 'x' : ''}` : 'Programme à faire', coming ? `${coming} ${past ? 'venu' : 'présent'}${coming > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}
+            {[r.place, n ? `${n} morceau${n > 1 ? 'x' : ''}` : 'Programme à faire'].filter(Boolean).join(' · ')}
           </span>
         </span>
-        {!past && <span className="hidden shrink-0 rounded-[2px] border border-outline/50 px-1.5 py-0.5 font-display text-[10px] font-medium tracking-[0.08em] text-outline uppercase min-[380px]:inline">{when(r.date)}</span>}
+        {next && <span className="shrink-0 font-display text-[10px] font-medium tracking-[0.12em] text-outline uppercase">Prochaine</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && <div className="reveal border-t border-line px-3 pb-3">{children}</div>}
@@ -256,44 +242,40 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
     <div>
       <div className="pt-3">
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-sm text-muted">{[longDay(r.date), hours(r), r.place].filter(Boolean).join(' · ')}</p>
+          {r.note ? <p className="min-w-0 whitespace-pre-line text-sm text-ink/90">{r.note}</p> : <span />}
           {isAdmin && (
             <button onClick={onEdit} className="ov -mt-1.5 -mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier la date, l’heure, le lieu">
               <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </button>
           )}
         </div>
-        {r.note && <p className="mt-1 whitespace-pre-line text-sm text-ink/90">{r.note}</p>}
 
-        {!past && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Ma présence">
-            <button className={segCls(mine === 'present')} aria-pressed={mine === 'present'} disabled={busy} onClick={() => answer('present')}>Je viens</button>
-            <button className={segCls(mine === 'absent')} aria-pressed={mine === 'absent'} disabled={busy} onClick={() => answer('absent')}>Absent</button>
-          </div>
-        )}
-        {members.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm">
-            {coming.map((m) => <span key={m.id}>{dot(m.id)}</span>)}
-            {away.map((m) => <span key={m.id}>{dot(m.id, 22, true)}</span>)}
-            <span className="ml-1 text-muted">
-              {[
-                coming.length ? `${coming.length} présent${coming.length > 1 ? 's' : ''}` : null,
-                away.length ? `${away.map(first).join(', ')} absent${away.length > 1 ? 's' : ''}` : null,
-                unknown.length && !past ? `${unknown.map(first).join(', ')} ?` : null,
-              ].filter(Boolean).join(' · ')}
-            </span>
-          </div>
-        )}
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${r.note ? 'mt-3' : ''}`}>
+          {!past && (
+            <div className="flex items-center gap-1.5" role="group" aria-label="Ma présence">
+              <button className={segCls(mine === 'present')} aria-pressed={mine === 'present'} disabled={busy} onClick={() => answer('present')}>Je viens</button>
+              <button className={segCls(mine === 'absent')} aria-pressed={mine === 'absent'} disabled={busy} onClick={() => answer('absent')}>Absent</button>
+            </div>
+          )}
+          {members.length > 0 && (
+            <div className="flex items-center gap-1" aria-label={`Présents : ${coming.map(first).join(', ') || 'personne'}`}>
+              {coming.map((m) => <MemberDot key={m.id} name={`${m.display_name} · vient`} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={24} />)}
+              {!past && unknown.map((m) => <MemberDot key={m.id} name={`${m.display_name} · pas répondu`} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={24} dashed muted />)}
+              {away.map((m) => <MemberDot key={m.id} name={`${m.display_name} · absent`} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={24} muted />)}
+            </div>
+          )}
+        </div>
       </div>
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
 
       {missing.length > 0 && concert && (
-        <div className="reveal mt-3 border-l-2 border-outline bg-outline/[0.06] px-3 py-2 text-sm">
-          <p>
-            <b className="font-medium">{concert.title}</b> {when(concert.date!).toLowerCase()} : {missing.length === 1 ? '1 morceau du concert n’est' : `${missing.length} morceaux du concert ne sont`} prévu{missing.length > 1 ? 's' : ''} dans aucune répétition.
-          </p>
-          <ul className="mt-1.5 flex flex-col gap-1">
+        <details className="mt-3 border-l-2 border-outline bg-outline/[0.06] px-3 py-1.5 text-sm">
+          <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2">
+            <span className="min-w-0 truncate">{missing.length === 1 ? '1 morceau' : `${missing.length} morceaux`} de <b className="font-medium">{concert.title}</b> pas encore prévu{missing.length > 1 ? 's' : ''}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          </summary>
+          <ul className="mt-1 mb-1 flex flex-col gap-1">
             {missing.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-ink/90">{s.title}{s.artist && <span className="text-muted"> · {s.artist}</span>}</span>
@@ -305,7 +287,7 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
 
       <div className="flex items-baseline justify-between px-0.5 pt-5 pb-2">
@@ -334,7 +316,7 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
         />
       )}
 
-      <Discussion r={r} messages={messages} members={members} dot={dot} programme={new Set(songs.map((s) => s.id))} onChange={async () => { await loadSide(); onChange() }} />
+      <Discussion r={r} messages={messages} dot={dot} programme={new Set(songs.map((s) => s.id))} onChange={async () => { await loadSide(); onChange() }} />
     </div>
   )
 }
@@ -411,10 +393,9 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
   )
 }
 
-function Discussion({ r, messages, members, dot, programme, onChange }: {
+function Discussion({ r, messages, dot, programme, onChange }: {
   r: RehearsalRow
   messages: Message[] | null
-  members: Member[]
   dot: (id: string, size?: number) => ReactNode
   programme: Set<string>
   onChange: () => void
@@ -427,6 +408,7 @@ function Discussion({ r, messages, members, dot, programme, onChange }: {
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [shown, setShown] = useState(false)
 
   useEffect(() => {
     if (!suggest || candidates.length) return
@@ -463,19 +445,24 @@ function Discussion({ r, messages, members, dot, programme, onChange }: {
     onChange()
   }
 
-  const name = (id: string | null) => members.find((m) => m.id === id)?.display_name.split(' ')[0] ?? 'Ancien membre'
   const ago = (iso: string) => {
     const d = daysUntil(iso.slice(0, 10))
-    return d === 0 ? formatDate(iso, { hour: '2-digit', minute: '2-digit' }) : d === -1 ? 'hier' : formatDate(iso, { day: 'numeric', month: 'short' })
+    return d === 0 ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : d === -1 ? 'hier' : formatDate(iso, { day: 'numeric', month: 'short' })
   }
   const open = candidates.filter((c) => !programme.has(c.id))
+  const pending = messages?.filter((m) => m.suggestion === 'en_attente').length ?? 0
 
   return (
-    <section className="mt-7">
-      <div className="flex items-baseline justify-between px-0.5 pb-1">
-        <h2 className="font-display text-base font-semibold">Discussion</h2>
-        {messages && messages.length > 0 && <span className="text-sm text-muted">{messages.length}</span>}
-      </div>
+    <section className="mt-5 border-t border-line pt-1">
+      <button onClick={() => setShown(!shown)} aria-expanded={shown} className="flex min-h-10 w-full items-center justify-between gap-2 px-0.5 text-left">
+        <span className="flex items-center gap-2">
+          <h2 className="font-display text-base font-semibold">Discussion</h2>
+          {messages && messages.length > 0 && <span className="text-sm text-muted">{messages.length}</span>}
+          {pending > 0 && <span className="rounded-[2px] bg-outline/15 px-1.5 py-0.5 text-[11px] text-outline">{pending} proposition{pending > 1 ? 's' : ''}</span>}
+        </span>
+        <ChevronDown className={`h-4 w-4 text-muted transition-transform duration-500 ${shown ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {!shown ? null : <div className="reveal">
       {messages === null ? (
         <Spinner />
       ) : (
@@ -484,9 +471,7 @@ function Discussion({ r, messages, members, dot, programme, onChange }: {
             <li key={m.id} className="flex gap-2.5 border-b border-line/70 py-2.5">
               <span className="pt-0.5">{m.author_id ? dot(m.author_id) : <span className="inline-block w-[22px]" />}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm">
-                  <b className="font-medium">{name(m.author_id)}</b> <span className="text-xs text-muted">{ago(m.created_at)}</span>
-                </p>
+                <p className="text-xs text-muted">{ago(m.created_at)}</p>
                 {m.song_id && m.songs && (
                   <p className="mt-1 border-l-2 border-muted/60 pl-2 text-sm">
                     Propose <b className="font-medium">{m.songs.title}</b>
@@ -545,6 +530,7 @@ function Discussion({ r, messages, members, dot, programme, onChange }: {
           {suggest ? 'Annuler la proposition' : '+ Proposer un morceau pour cette répétition'}
         </button>
       </form>
+      </div>}
     </section>
   )
 }

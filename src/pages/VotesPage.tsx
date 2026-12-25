@@ -159,7 +159,7 @@ function RateCard({ song, data, meId, todo, onChange, onNotice }: { song: SongRo
   const waiting = active.filter((m) => !voted.has(m.id))
   const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
   const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : undefined
-  const by = [song.artist, proposer && `proposé par ${proposer.split(' ')[0]!.replace(/-/g, '\u2011')}`].filter(Boolean).join(' · ')
+  const by = song.artist
 
   async function rate(rating: number, comment?: string) {
     setBusy(true)
@@ -200,16 +200,16 @@ function RateCard({ song, data, meId, todo, onChange, onNotice }: { song: SongRo
 
   return (
     <li id={song.id} className={`scroll-mt-28 border-b border-line px-1 pt-3 pb-4 ${todo ? 'bg-white/[0.03]' : ''}`}>
-      {todo && (
-        <div className="flex items-center gap-2 font-display text-[10.5px] tracking-[0.2em] text-outline uppercase">
-          <span className="h-1.5 w-1.5 rounded-full bg-outline" aria-hidden />À noter
-        </div>
-      )}
-      <div className="mt-2 flex items-start gap-2">
+      <div className="flex items-start gap-2">
         <Link to={`/morceau/${song.id}`} className="hl block min-w-0 flex-1">
           <span className="block font-display text-base leading-tight font-medium">{song.title}</span>
           {by && <span className="mt-0.5 block text-sm text-muted">{by}</span>}
         </Link>
+        {song.proposed_by && (
+          <span className="pt-0.5">
+            <MemberDot name={`Proposé par ${proposer ?? 'un ancien membre'}`} label={data.labels.get(song.proposed_by) ?? '?'} color={data.colors.get(song.proposed_by)} size={24} />
+          </span>
+        )}
         {link && (
           <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Écouter ${song.title}`} title="Écouter">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
@@ -233,10 +233,6 @@ function RateCard({ song, data, meId, todo, onChange, onNotice }: { song: SongRo
             </button>
           )
         })}
-      </div>
-      <div className="mt-1 flex justify-between text-[11px] text-muted" aria-hidden>
-        <span>Pas pour nous</span>
-        <span>On fonce</span>
       </div>
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
@@ -278,34 +274,23 @@ function RateCard({ song, data, meId, todo, onChange, onNotice }: { song: SongRo
 
       <div className="mt-3 flex items-center gap-2.5 text-sm">
         <p className="shrink-0"><b className="font-display text-sm font-medium">{votes.length}/{active.length}</b> notes</p>
-        <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        <span className="h-[3px] min-w-6 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
           <span className="block h-full rounded-full bg-outline transition-[width] duration-700" style={{ width: `${active.length ? (votes.length / active.length) * 100 : 0}%` }} />
         </span>
+        {waiting.length > 0 && (
+          <span className="flex shrink-0 items-center gap-1" aria-label={`Pas encore noté : ${waiting.map((m) => m.display_name).join(', ')}`}>
+            {waiting.map((m) => <MemberDot key={m.id} name={`${m.display_name} · pas encore noté`} label={data.labels.get(m.id) ?? '?'} color={data.colors.get(m.id)} size={22} dashed />)}
+          </span>
+        )}
         <button onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-9 shrink-0 items-center gap-1 px-1 text-xs font-medium text-muted hover:text-ink">
           {more ? 'Moins' : 'Plus'} <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${more ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
-      {waiting.length > 0 && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label={`Il manque ${waiting.map((m) => m.display_name).join(', ')}`}>
-          <span className="text-sm text-muted">Il manque :</span>
-          {waiting.map((m) => (
-            <span key={m.id} className="flex items-center gap-1.5 text-sm">
-              <Dot data={data} id={m.id} size={22} />{m.display_name.split(' ')[0]}
-            </span>
-          ))}
-        </div>
-      )}
 
       {more && (
         <div className="reveal mt-3 flex flex-col gap-2 border-t border-line pt-3 text-sm">
-          <div className="flex items-start gap-3">
-            <span className="pt-0.5">{song.proposed_by ? <Dot data={data} id={song.proposed_by} size={24} /> : <span className="inline-block w-6" />}</span>
-            <div className="min-w-0 flex-1">
-              {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
-              <p className="text-muted">Proposé le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}</p>
-            </div>
-          </div>
-          <p className="text-muted">Les notes des autres restent cachées jusqu’à la fin du vote. Il se termine quand tout le monde a noté.</p>
+          {song.proposal_reason && <p className="whitespace-pre-line italic">« {song.proposal_reason} »</p>}
+          <p className="text-muted">Proposé le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · notes cachées jusqu’à la fin du vote</p>
           {isAdmin && (
             <div className="mt-1">
               <Button variant="secondary" disabled={busy || votes.length === 0} onClick={close}>Clore le vote maintenant</Button>
@@ -324,7 +309,6 @@ function Ranking({ data, onChange, onNotice }: { data: Data; onChange: () => voi
   const sorted = [...data.songs].sort((a, b) => avg(b) - avg(a) || count(b) - count(a) || a.title.localeCompare(b.title))
   return (
     <>
-      <p className="mb-1 px-0.5 text-sm text-muted">Du mieux au moins bien noté. Quand un morceau est choisi pour être répété, il passe dans Morceaux.</p>
       <ol className="stagger flex flex-col">
         {sorted.map((s, i) => <RankRow key={s.id} rank={i + 1} song={s} data={data} onChange={onChange} onNotice={onNotice} />)}
       </ol>
