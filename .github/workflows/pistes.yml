@@ -1,0 +1,73 @@
+name: Séparation des instruments
+
+# Toutes les 15 minutes, regarde si un fichier audio déposé sur le site attend d'être
+# découpé en pistes (voix, batterie, basse, guitare, piano, autres). S'il n'y a rien,
+# l'exécution s'arrête en quelques secondes. Sinon, Demucs découpe le fichier et les
+# pistes sont rangées dans le stockage Supabase (voir stems-worker/app.py).
+#
+# Réglage nécessaire (Settings → Secrets and variables → Actions → New repository secret) :
+#   SUPABASE_SERVICE_KEY : clé secrète Supabase (sb_secret_… ou service_role).
+# L'adresse du projet est déjà là (VITE_SUPABASE_URL, utilisée pour le site).
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pistes
+  cancel-in-progress: false
+
+jobs:
+  decoupage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - name: Quelque chose à découper ?
+        id: file
+        run: |
+          if [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "Clé SUPABASE_SERVICE_KEY pas encore ajoutée : rien à faire."
+            echo "todo=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          AUTH=(-H "apikey: $SUPABASE_SERVICE_KEY")
+          case "$SUPABASE_SERVICE_KEY" in eyJ*) AUTH+=(-H "Authorization: Bearer $SUPABASE_SERVICE_KEY");; esac
+          N=$(curl --fail --silent --show-error "${AUTH[@]}" \
+            "$SUPABASE_URL/rest/v1/song_versions?select=id&stems_status=in.(en_attente,en_cours)&limit=1" | grep -o '"id"' | wc -l)
+          echo "Fichiers en attente : $N"
+          echo "todo=$N" >> "$GITHUB_OUTPUT"
+
+      - if: steps.file.outputs.todo != '0'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: stems-worker
+
+      - if: steps.file.outputs.todo != '0'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - if: steps.file.outputs.todo != '0'
+        name: Modèle de découpage (gardé d'une fois sur l'autre)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/torch
+            ~/.cache/pip
+          key: demucs-htdemucs_6s-torch2.5.1
+
+      - if: steps.file.outputs.todo != '0'
+        name: Installation
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q demucs==4.0.1 requests==2.32.3 "numpy<2"
+
+      - if: steps.file.outputs.todo != '0'
+        name: Découpage
+        run: python stems-worker/app.py --once

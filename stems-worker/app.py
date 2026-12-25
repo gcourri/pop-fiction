@@ -1,4 +1,8 @@
-"""Pop Fiction : découpe les fichiers audio du site en pistes (voix, batterie, basse, guitare, piano, autres)."""
+"""Pop Fiction : découpe les fichiers audio du site en pistes (voix, batterie, basse, guitare, piano, autres).
+
+python app.py --once : découpe ce qui attend puis s'arrête (GitHub Actions, ou sur un ordinateur).
+python app.py        : serveur permanent qui surveille la file (Hugging Face, Docker).
+"""
 import html
 import json
 import os
@@ -217,7 +221,32 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-if __name__ == "__main__":
+def once():
+    """Mode GitHub Actions : découpe tout ce qui attend, puis s'arrête."""
+    budget = time.time() + float(os.environ.get("STEMS_RUN_MINUTES", "300")) * 60
+    reset_stuck()  # une seule exécution à la fois : un « en cours » est un reste d'exécution interrompue
+    done = 0
+    while time.time() < budget:
+        v = claim()
+        if not v:
+            break
+        try:
+            process(v)
+            done += 1
+        except Exception as e:  # noqa: BLE001
+            fail(v, e)
+    try:
+        cleanup()
+    except Exception as e:  # noqa: BLE001
+        log("nettoyage :", e)
+    log(f"terminé : {done} morceau(x) découpé(s), {state['failed']} échec(s)")
+
+
+if __name__ == "__main__" and "--once" in sys.argv:
+    if not URL or not KEY:
+        sys.exit("SUPABASE_URL et SUPABASE_SERVICE_KEY manquent")
+    once()
+elif __name__ == "__main__":
     if not URL or not KEY:
         log("SUPABASE_URL et SUPABASE_SERVICE_KEY manquent dans les réglages du Space")
         state["status"] = "réglages manquants (SUPABASE_URL, SUPABASE_SERVICE_KEY)"

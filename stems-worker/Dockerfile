@@ -11,7 +11,7 @@ ENV HOME=/home/user PATH=/home/user/.local/bin:$PATH TORCH_HOME=/home/user/.cach
 WORKDIR /home/user/app
 
 RUN pip install --no-cache-dir --user torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-RUN pip install --no-cache-dir --user demucs==4.0.1 requests==2.32.3
+RUN pip install --no-cache-dir --user demucs==4.0.1 requests==2.32.3 "numpy<2"
 # Le modèle est téléchargé une fois pour toutes pendant la construction.
 RUN python -c "from demucs.pretrained import get_model; get_model('htdemucs_6s')"
 
