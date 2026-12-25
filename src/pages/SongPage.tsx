@@ -56,7 +56,7 @@ export default function SongPage() {
 
   if (song === undefined) return <Spinner />
   if (song === null)
-    return <EmptyState title="Morceau introuvable" action={<Link to="/bibliotheque" className="font-semibold text-accent-dark">Retour à la bibliothèque</Link>} />
+    return <EmptyState title="Morceau introuvable" action={<Link to="/morceaux" className="font-semibold text-accent-dark">Retour aux morceaux</Link>} />
 
   async function setStatus(status: SongStatus, note: string) {
     setError(null)
@@ -69,7 +69,7 @@ export default function SongPage() {
     if (!confirm(`Supprimer définitivement « ${song!.title} » ?\n\nSes audios, votes et commentaires seront effacés.`)) return
     const { error } = await supabase.rpc('admin_delete_song', { p_song: song!.id })
     if (error) return setError(error.message)
-    navigate('/bibliotheque', { replace: true })
+    navigate('/morceaux', { replace: true })
   }
 
   const shared = versions.filter((v) => !v.private)
@@ -96,7 +96,8 @@ export default function SongPage() {
             <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
             <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
-              {song.status === 'archive' && <button onClick={() => setStatus('valide', 'Sorti des archives')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Sortir des archives</button>}
+              {song.status === 'valide' && <button onClick={() => setStatus('au_travail', 'Choisi depuis le classement')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Passer en cours</button>}
+              {song.status === 'archive' && <button onClick={() => setStatus('au_travail', 'Sorti des archives')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Remettre en cours</button>}
               <button onClick={remove} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
             </div>
           </details>
@@ -109,7 +110,8 @@ export default function SongPage() {
           {song.artist && <span className="font-sans text-lg font-normal text-muted"> — {song.artist}</span>}
         </h1>
         {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-9 items-center font-semibold text-accent-dark hl">En vote : voter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
+        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-9 items-center font-semibold text-accent-dark hl">En vote : noter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
+        {song.status === 'valide' && <p className="mt-1 text-sm font-semibold text-muted">Au classement</p>}
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 

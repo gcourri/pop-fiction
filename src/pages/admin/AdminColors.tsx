@@ -62,7 +62,7 @@ export default function AdminColors() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-outline/60 bg-accent-soft text-accent-dark"><Play className="h-6 w-6" aria-hidden /></span>
               <span className="flex min-h-9 items-center rounded border border-outline/60 bg-accent-soft px-4 font-semibold text-accent-dark">Concert sélectionné</span>
-              <span className="rounded border border-outline/70 bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-dark">Veto</span>
+              <span className="rounded border border-outline/70 bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-dark">Classé</span>
             </div>
           </div>
 

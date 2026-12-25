@@ -5,7 +5,8 @@ Vérifications à lancer sur une base Postgres **jetable** (jamais sur la base S
 ```sh
 createdb popfiction_test
 psql -d popfiction_test -f supabase/tests/supabase_stub.sql      # imite les schémas auth/storage de Supabase
-for f in supabase/migrations/*.sql; do psql -d popfiction_test -v ON_ERROR_STOP=1 -f "$f"; done
+# Toutes les migrations sauf la dernière (20261225000019), que la phase 14 teste à part
+for f in supabase/migrations/*.sql; do case "$f" in *20261225000019*) continue;; esac; psql -d popfiction_test -v ON_ERROR_STOP=1 -f "$f"; done
 psql -d popfiction_test -f supabase/tests/phase2_votes.sql
 psql -d popfiction_test -f supabase/tests/phase3_corrections.sql   # toujours après la phase 2
 psql -d popfiction_test -f supabase/tests/phase4_audio.sql         # toujours après la phase 3
@@ -17,6 +18,13 @@ psql -d popfiction_test -f supabase/tests/phase8_perso.sql
 psql -d popfiction_test -f supabase/tests/phase9_veto_delai.sql
 psql -d popfiction_test -f supabase/tests/phase10_videos.sql
 psql -d popfiction_test -f supabase/tests/phase11_historique.sql
+psql -d popfiction_test -f supabase/tests/phase12_couleurs.sql
+psql -d popfiction_test -f supabase/tests/phase13_pastille.sql
+# Refonte : la migration convertit les données des phases précédentes, puis on la teste
+psql -d popfiction_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261225000019_notes_repetitions.sql
+psql -d popfiction_test -f supabase/tests/phase14_notes_repetitions.sql
 ```
+
+Les phases 2 à 13 décrivent l'ancien fonctionnement (Oui / Non, veto) : elles se lancent avant la migration 19.
 
 Chaque fichier se termine par `reussis | total` ; la liste au-dessus montre les vérifications en échec.

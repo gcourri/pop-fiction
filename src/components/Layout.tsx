@@ -6,18 +6,18 @@ import { supabase } from '../lib/supabase'
 import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
-import { Clock, Music, Ticket, Vote } from 'lucide-react'
+import { AudioLines, Music, Ticket, Vote } from 'lucide-react'
 
 
 const NAV = [
-  { to: '/', label: 'Concerts', icon: Ticket, end: true },
+  { to: '/', label: 'Répétitions', icon: AudioLines, end: true },
   { to: '/votes', label: 'Votes', icon: Vote, end: false },
-  { to: '/bibliotheque', label: 'Morceaux', icon: Music, end: false },
-  { to: '/historique', label: 'Historique', icon: Clock, end: false },
+  { to: '/morceaux', label: 'Morceaux', icon: Music, end: false },
+  { to: '/concerts', label: 'Concerts', icon: Ticket, end: false },
 ]
 
 
-/** Nombre de votes en cours où je n'ai pas encore voté (pastille sur l'onglet Votes). */
+/** Nombre de morceaux en vote que je n'ai pas encore notés (pastille sur l'onglet Votes). */
 function useVotesToDo() {
   const me = useMe()
   const location = useLocation()
@@ -37,7 +37,7 @@ function useVotesToDo() {
 function Badge({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} vote${n > 1 ? 's' : ''} à faire`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} morceau${n > 1 ? 'x' : ''} à noter`}>
       {n}
     </span>
   )

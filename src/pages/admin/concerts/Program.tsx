@@ -21,7 +21,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
     const { data } = await supabase.from('concert_songs').select('song_id, position, songs(id, title, artist, duration_sec)').eq('concert_id', concert.id).order('position')
     const prog = (data ?? []) as unknown as ProgSong[]
     const ids = prog.map((p) => p.song_id)
-    const c = await supabase.from('songs').select('id, title, artist, status').in('status', ['valide', 'au_travail', 'archive']).or(`veto_until.is.null,veto_until.lt.${new Date().toISOString()}`).order('title')
+    const c = await supabase.from('songs').select('id, title, artist, status').in('status', ['valide', 'au_travail', 'archive']).order('title')
     setCandidates(((c.data ?? []) as Candidate[]).filter((s) => !ids.includes(s.id)))
     setProgram(prog)
   }, [concert.id])
@@ -97,14 +97,14 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
             <Button variant="ghost" onClick={() => { setAdding(false); setSearch('') }}>Fermer</Button>
           </div>
           {shownCandidates.length === 0 ? (
-            <p className="px-1 py-3 text-muted">{candidates.length === 0 ? 'Aucun morceau disponible : les morceaux validés par le vote arrivent ici.' : 'Aucun morceau ne correspond.'}</p>
+            <p className="px-1 py-3 text-muted">{candidates.length === 0 ? 'Aucun morceau disponible : les morceaux en cours et du classement arrivent ici.' : 'Aucun morceau ne correspond.'}</p>
           ) : (
             <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
               {shownCandidates.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-card px-3 py-1">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{c.title}</span>
-                    <span className="text-sm text-muted">{c.artist}{c.status !== 'valide' && ` · ${STATUS_LABEL[c.status]}`}</span>
+                    <span className="text-sm text-muted">{c.artist}{c.status !== 'au_travail' && ` · ${STATUS_LABEL[c.status]}`}</span>
                   </span>
                   <Button variant="ghost" disabled={busy} onClick={() => add(c)}>Ajouter</Button>
                 </li>
@@ -164,7 +164,7 @@ function CloseConcert({ concert, program, onCancel, onClosed }: { concert: Conce
   return (
     <div className="flex flex-col gap-3">
       <p className="font-semibold">Clôturer « {concert.title} »</p>
-      <p className="text-muted">Coche les morceaux à archiver. Les autres restent dans la bibliothèque.</p>
+      <p className="text-muted">Coche les morceaux à archiver. Les autres restent en cours.</p>
       {program.length > 0 && (
         <ul className="flex flex-col">
           {program.map((p) => (

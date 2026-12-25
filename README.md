@@ -1,6 +1,6 @@
 # Pop Fiction
 
-Le site du groupe : propositions et votes de morceaux, préparation des concerts, révision, archives, et une page publique avec les vidéos de concert.
+Le site du groupe : répétitions (dates, programme, présence, discussion), propositions de morceaux notées de 1 à 5 et classement, morceaux en cours et archivés, concerts, lecteur pour s'entraîner, et une page publique avec les vidéos de concert.
 
 - **Front** : Vite + React + TypeScript + Tailwind, hébergé sur GitHub Pages.
 - **Back** : Supabase (base de données, comptes des membres, stockage, fonctions).
@@ -100,5 +100,5 @@ supabase/
   Chaque membre a son propre compte, donc ses votes et sa progression lui restent attribués.
 - Un **ancien membre** disparaît de la liste de connexion et ne voit plus rien (son historique reste visible pour les autres).
 - Les pages d'administration demandent en plus le code personnel de l'admin.
-- Le statut d'un morceau, les votes et les vetos ne peuvent pas être modifiés directement :
+- Le statut d'un morceau, les notes et le programme des répétitions ne peuvent pas être modifiés directement :
   ils passent par des fonctions SQL contrôlées côté serveur.

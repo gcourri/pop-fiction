@@ -37,32 +37,22 @@ export interface ConcertVideo {
 export const STATUS_LABEL: Record<SongStatus, string> = {
   en_vote: 'En vote',
   refuse: 'Refusé',
-  veto: 'Bloqué (veto)',
-  valide: 'Validé',
-  au_travail: 'À travailler',
+  veto: 'Bloqué',
+  valide: 'Classé',
+  au_travail: 'En cours',
   archive: 'Archivé',
 }
 
+/** Résultat d'un vote clos, gardé sur le morceau. */
+export interface VoteResult { result_avg?: number; result_count?: number; result_members?: number }
 
-export type VoteChoice = 'oui' | 'non' | 'sans_avis'
-
-export const VOTE_LABEL: Record<VoteChoice, string> = {
-  oui: 'Oui',
-  non: 'Non',
-  sans_avis: 'Sans avis',
-}
-
-export interface Settings {
-  majority_ratio: number
-  vetoes_per_member: number
-  veto_period_days: number
-  repropose_delay_days: number
-  veto_window_days: number
-}
-
-/** Nombre minimal de « oui » pour valider : strictement plus que majorité × (oui + non). « Sans avis » ne compte pas. */
-export function yesNeeded(ratio: number, voters: number) {
-  return Math.floor(ratio * voters + 1e-9) + 1
+export interface Rehearsal {
+  id: string
+  date: string
+  start_time: string | null
+  end_time: string | null
+  place: string | null
+  note: string | null
 }
 
 export type VersionKind = 'originale' | 'live' | 'reprise' | 'tuto' | 'repetition' | 'autre'

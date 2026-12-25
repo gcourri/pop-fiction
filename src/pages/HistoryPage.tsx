@@ -19,22 +19,8 @@ type Concert = ConcertRow & {
 }
 interface Member { id: string; display_name: string; active: boolean }
 
-/** Historique : les concerts passés (programme, musiciens, vidéos) et les autres vidéos (répétitions…). */
-export default function HistoryPage() {
-  const [tab, setTab] = useState<'concerts' | 'videos'>('concerts')
-  const tabCls = (on: boolean) => `min-h-9 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
-  return (
-    <div>
-      <div className="mb-4 flex gap-1 rounded-xl bg-line/60 p-1" role="tablist">
-        <button role="tab" aria-selected={tab === 'concerts'} className={tabCls(tab === 'concerts')} onClick={() => setTab('concerts')}>Concerts</button>
-        <button role="tab" aria-selected={tab === 'videos'} className={tabCls(tab === 'videos')} onClick={() => setTab('videos')}>Autres vidéos</button>
-      </div>
-      {tab === 'concerts' ? <PastConcerts /> : <OtherVideos />}
-    </div>
-  )
-}
-
-function PastConcerts() {
+/** Concerts passés : programme, musiciens, vidéos. */
+export function PastConcerts() {
   const [concerts, setConcerts] = useState<Concert[] | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [open, setOpen] = useState<string | null>(null)
@@ -57,7 +43,7 @@ function PastConcerts() {
   }, [load])
 
   if (!concerts) return <Spinner />
-  if (concerts.length === 0) return <EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis la page Concerts." />
+  if (concerts.length === 0) return <EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis l’onglet À venir." />
 
   return (
     <div className="flex flex-col gap-3">
@@ -167,7 +153,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
   )
 }
 
-function OtherVideos() {
+export function OtherVideos() {
   const { isAdmin } = useAuth()
   const [videos, setVideos] = useState<ConcertVideo[] | null>(null)
   const [adding, setAdding] = useState(false)

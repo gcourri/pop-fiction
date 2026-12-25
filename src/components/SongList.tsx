@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
 
@@ -12,7 +12,21 @@ const PLAY = 'M8 5v14l11-7z'
 const PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z'
 
 /** Liste de morceaux : ▶ lance la lecture à partir de ce morceau et enchaîne la suite. */
-export default function SongList({ songs, cueFirst = false, numbered = false }: { songs: ListSong[]; cueFirst?: boolean; numbered?: boolean }) {
+export default function SongList({
+  songs,
+  cueFirst = false,
+  numbered = false,
+  aside,
+  highlight,
+}: {
+  songs: ListSong[]
+  cueFirst?: boolean
+  numbered?: boolean
+  /** Petit texte ou badge à droite du titre (ex. date de répétition). */
+  aside?: (songId: string) => ReactNode
+  /** Morceaux mis en avant quand rien ne joue (ex. ceux du prochain concert). */
+  highlight?: Set<string>
+}) {
   const player = usePlayer()
   const [items, setItems] = useState<QueueItem[] | null>(null)
   const key = songs.map((s) => s.id).join(',')
@@ -50,7 +64,7 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
         return (
           <li
             key={s.id}
-            className={`flex min-h-10 items-center gap-3 rounded-sm border py-1.5 pr-1.5 pl-2.5 transition-colors duration-500 ${isCurrent ? 'active-soft' : 'border-transparent'}`}
+            className={`flex min-h-10 items-center gap-3 rounded-sm border py-1.5 pr-1.5 pl-2.5 transition-colors duration-500 ${isCurrent ? 'active-soft' : highlight?.has(s.id) ? 'border-transparent bg-white/[0.03]' : 'border-transparent'}`}
           >
             {numbered && (
               <span className={`w-[22px] shrink-0 font-display text-xs tabular-nums ${isCurrent ? 'text-outline' : 'text-muted'}`}>
@@ -66,6 +80,7 @@ export default function SongList({ songs, cueFirst = false, numbered = false }: 
               </span>
               {s.artist && <span className="block truncate text-sm text-muted">{s.artist}</span>}
             </Link>
+            {aside?.(s.id)}
             {playable ? (
               <button
                 onClick={() => play(s.id)}

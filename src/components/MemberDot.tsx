@@ -1,24 +1,16 @@
-import type { VoteChoice } from '../lib/types'
 import { inkOn } from '../lib/members'
-
-const RING: Record<VoteChoice, string> = {
-  oui: '0 0 0 2px var(--color-card), 0 0 0 4px #8fcb8a',
-  non: '0 0 0 2px var(--color-card), 0 0 0 4px #f2788a',
-  sans_avis: '0 0 0 2px var(--color-card), 0 0 0 4px #6b7280',
-}
-const VOTE_WORD: Record<VoteChoice, string> = { oui: 'Oui', non: 'Non', sans_avis: 'Sans avis' }
 
 /**
  * Pastille d'un membre (sa couleur et ses initiales). Le nom complet apparaît au survol ou au toucher.
- * Avec `vote`, la pastille est entourée de la couleur du vote : vert Oui, rouge Non, gris Sans avis.
+ * Avec `note`, la note donnée (1 à 5) s'ajoute au nom ; `muted` pâlit la pastille (absent, pas encore répondu).
  */
-export default function MemberDot({ name, label, color, vote, size = 28 }: { name: string; label: string; color?: string; vote?: VoteChoice; size?: number }) {
-  const full = vote ? `${name} · ${VOTE_WORD[vote]}` : name
+export default function MemberDot({ name, label, color, note, muted = false, size = 28 }: { name: string; label: string; color?: string; note?: number; muted?: boolean; size?: number }) {
+  const full = note ? `${name} · ${note}/5` : name
   return (
     <span tabIndex={0} className="group relative inline-block shrink-0 outline-none" aria-label={full}>
       <span
-        className="flex items-center justify-center rounded-full font-bold"
-        style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.4), background: color ?? '#4b5563', color: inkOn(color ?? '#4b5563'), boxShadow: vote ? RING[vote] : undefined }}
+        className={`flex items-center justify-center rounded-full font-bold transition-opacity duration-500 ${muted ? 'opacity-35' : ''}`}
+        style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.4), background: color ?? '#4b5563', color: inkOn(color ?? '#4b5563') }}
         aria-hidden
       >
         {label}
