@@ -106,6 +106,22 @@ export default function SongPage() {
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
               {song.status === 'valide' && <button onClick={() => setStatus('au_travail', 'Choisi depuis le classement')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Passer en cours</button>}
               {song.status === 'archive' && <button onClick={() => setStatus('au_travail', 'Sorti des archives')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Remettre en cours</button>}
+              {(song.status === 'au_travail' || song.status === 'archive') && (
+                <button
+                  onClick={() => confirm(`Remettre « ${song.title} » au classement ?\n\nSes notes sont gardées. Il sort des répétitions à venir.`) && setStatus('valide', 'Remis au classement')}
+                  className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft"
+                >
+                  Remettre au classement
+                </button>
+              )}
+              {song.status !== 'en_vote' && (
+                <button
+                  onClick={() => confirm(`Remettre « ${song.title} » en vote ?\n\nLes notes sont effacées : tout le monde note à nouveau.`) && setStatus('en_vote', 'Remis en vote par l’admin')}
+                  className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft"
+                >
+                  Remettre en vote
+                </button>
+              )}
               <button onClick={remove} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
             </div>
           </details>
