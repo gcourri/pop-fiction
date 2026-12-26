@@ -318,6 +318,19 @@ function Ranking({ data, onChange, onNotice }: { data: Data; onChange: () => voi
 
 function RankRow({ rank, song, data, onChange, onNotice }: { rank: number; song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
   const { isAdmin } = useAuth()
+  const me = useMe()
+  const mine = data.votes.find((v) => v.song_id === song.id && v.member_id === me.id)
+  const [why, setWhy] = useState<string | null>(null)
+
+  async function rate(rating: number, comment?: string) {
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('cast_vote', { p_song: song.id, p_rating: rating, ...(comment !== undefined && { p_comment: comment }) })
+    setBusy(false)
+    if (error) return setError(error.message)
+    setWhy(null)
+    onChange()
+  }
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -372,7 +385,34 @@ function RankRow({ rank, song, data, onChange, onNotice }: { rank: number; song:
       </div>
       {open && (
         <div className="reveal flex flex-col gap-2.5 pb-4 pl-8 text-sm">
-          <ul className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-muted">{mine ? 'Ma note' : 'Noter'}</span>
+            <span className="flex gap-1" role="group" aria-label={`Ma note pour ${song.title}`}>
+              {[1, 2, 3, 4, 5].map((n) => {
+                const on = mine?.rating === n
+                return (
+                  <button key={n} disabled={busy} aria-pressed={on} onClick={() => !on && rate(n)} className={`h-7 w-7 rounded-sm font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.06] hover:bg-white/10'}`}>
+                    {n}
+                  </button>
+                )
+              })}
+            </span>
+            {mine && why === null && (
+              <button onClick={() => setWhy(mine.comment ?? '')} className="flex min-h-7 items-center gap-1 text-accent-dark hl">
+                <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {mine.comment ? 'Modifier mon mot' : 'Ajouter un mot'}
+              </button>
+            )}
+          </div>
+          {mine && why !== null && (
+            <form onSubmit={(e) => { e.preventDefault(); rate(mine.rating, why) }} className="flex flex-col gap-2">
+              <textarea value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} rows={2} autoFocus className="w-full rounded-sm border border-line bg-field px-3 py-2 text-base focus:border-outline" aria-label="Un mot sur ta note" />
+              <div className="flex gap-2">
+                <button type="submit" disabled={busy} className="min-h-8 rounded-sm bg-outline px-3 text-xs font-medium text-paper disabled:opacity-60">Enregistrer</button>
+                <button type="button" onClick={() => setWhy(null)} className="min-h-8 px-2 text-xs text-muted hl">Annuler</button>
+              </div>
+            </form>
+          )}
+          <ul className="flex flex-col gap-2 border-t border-line/60 pt-2.5">
             {votes.map((v) => (
               <li key={v.member_id} className="flex items-start gap-2.5">
                 <Dot data={data} id={v.member_id} note={v.rating} size={22} />
