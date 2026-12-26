@@ -7,7 +7,7 @@ import { useMemberLook } from '../lib/memberLook'
 import type { Rehearsal, SongStatus } from '../lib/types'
 import { Button, EmptyState, Field, Notice, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
-import SongList from '../components/SongList'
+import { Link } from 'react-router-dom'
 
 interface Song { id: string; title: string; artist: string }
 type RehearsalRow = Rehearsal & { rehearsal_songs: { song_id: string; position: number; songs: Song | null }[] }
@@ -57,8 +57,7 @@ export default function RehearsalsPage() {
     const list = ((r.data ?? []) as unknown as RehearsalRow[]).map((x) => ({ ...x, rehearsal_songs: [...x.rehearsal_songs].sort((a, b) => a.position - b.position) }))
     setRehearsals(list)
     setConcerts((c.data ?? []) as unknown as ConcertRow[])
-    const t = today()
-    setSelected((cur) => (select && list.some((x) => x.id === select) ? select : cur && list.some((x) => x.id === cur) ? cur : (list.find((x) => x.date >= t)?.id ?? null)))
+    setSelected((cur) => (select && list.some((x) => x.id === select) ? select : cur && list.some((x) => x.id === cur) ? cur : null))
   }, [])
   useEffect(() => {
     load()
@@ -147,7 +146,6 @@ const dayParts = (d: string) => ({
 /** Une répétition = une case : la date à gauche, l'essentiel au milieu ; un clic la déplie. */
 function RehearsalCard({ r, open, next, onToggle, children }: { r: RehearsalRow; open: boolean; next: boolean; onToggle: () => void; children: ReactNode }) {
   const past = r.date < today()
-  const n = r.rehearsal_songs.length
   const d = dayParts(r.date)
   return (
     <li className={`rounded-[4px] border transition-colors duration-500 ${open ? 'border-outline/45 bg-white/[0.035]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
@@ -159,12 +157,9 @@ function RehearsalCard({ r, open, next, onToggle, children }: { r: RehearsalRow;
         </span>
         <span className="min-w-0 flex-1">
           <span className="sr-only">{longDay(r.date)} · </span>
-          <span className="block truncate text-sm font-medium">{hours(r) ?? longDay(r.date)}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted">
-            {[r.place, n ? `${n} morceau${n > 1 ? 'x' : ''}` : 'Programme à faire'].filter(Boolean).join(' · ')}
-          </span>
+          <span className="block truncate text-base font-medium">{r.place ?? longDay(r.date)}</span>
+          <span className="mt-0.5 block truncate text-sm text-muted">{hours(r) ?? (r.place ? longDay(r.date) : '')}</span>
         </span>
-        {next && <span className="shrink-0 font-display text-[10px] font-medium tracking-[0.12em] text-outline uppercase">Prochaine</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && <div className="reveal border-t border-line px-3 pb-3">{children}</div>}
@@ -214,7 +209,6 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
   // Le prochain concert après cette répétition : ses morceaux sont signalés, et ceux qui ne sont
   // prévus dans aucune répétition d'ici là font l'objet d'une alerte.
   const concert = concerts.find((c) => c.date && c.date >= r.date)
-  const concertSongs = new Set(concert?.concert_songs.map((x) => x.song_id) ?? [])
   const missing = useMemo(() => {
     if (!concert?.date || past) return []
     const planned = new Set(rehearsals.filter((x) => x.date >= today() && x.date <= concert.date!).flatMap((x) => x.rehearsal_songs.map((s) => s.song_id)))
@@ -231,6 +225,27 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
     const m = members.find((x) => x.id === id)
     return <MemberDot name={m?.display_name ?? 'Ancien membre'} label={look.label(id) ?? '?'} color={look.color(id)} size={size} muted={muted} />
   }
+
+  const alert = missing.length > 0 && concert && (
+        <details className="mb-2 border-l-2 border-outline bg-outline/[0.06] px-3 py-1.5 text-sm">
+          <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2">
+            <span className="min-w-0 truncate">{missing.length === 1 ? '1 morceau' : `${missing.length} morceaux`} de <b className="font-medium">{concert.title}</b> pas encore prévu{missing.length > 1 ? 's' : ''}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          </summary>
+          <ul className="mt-1 mb-1 flex flex-col gap-1">
+            {missing.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-ink/90">{s.title}{s.artist && <span className="text-muted"> · {s.artist}</span>}</span>
+                {isAdmin && (
+                  <button disabled={busy} onClick={async () => (await rpc('rehearsal_add_song', { p_rehearsal: r.id, p_song: s.id })) && onChange()} className="shrink-0 text-xs font-medium text-accent-dark hl disabled:opacity-50">
+                    + à cette répétition
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+  )
 
   async function answer(p: 'present' | 'absent') {
     if (await rpc('set_my_presence', { p_rehearsal: r.id, p_presence: mine === p ? null : p })) loadSide()
@@ -269,55 +284,52 @@ function Detail({ r, rehearsals, concerts, onEdit, onChange }: { r: RehearsalRow
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
 
-      {missing.length > 0 && concert && (
-        <details className="mt-3 border-l-2 border-outline bg-outline/[0.06] px-3 py-1.5 text-sm">
-          <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2">
-            <span className="min-w-0 truncate">{missing.length === 1 ? '1 morceau' : `${missing.length} morceaux`} de <b className="font-medium">{concert.title}</b> pas encore prévu{missing.length > 1 ? 's' : ''}</span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-          </summary>
-          <ul className="mt-1 mb-1 flex flex-col gap-1">
-            {missing.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-ink/90">{s.title}{s.artist && <span className="text-muted"> · {s.artist}</span>}</span>
-                {isAdmin && (
-                  <button disabled={busy} onClick={async () => (await rpc('rehearsal_add_song', { p_rehearsal: r.id, p_song: s.id })) && onChange()} className="shrink-0 text-xs font-medium text-accent-dark hl disabled:opacity-50">
-                    + à cette répétition
-                  </button>
-                )}
+
+
+      <Fold title="Programme" count={songs.length}>
+        {alert}
+        {isAdmin && (
+          <div className="flex justify-end">
+            <button onClick={() => setEditing(!editing)} className="min-h-8 text-sm font-medium text-accent-dark hl">{editing ? 'Terminé' : 'Modifier'}</button>
+          </div>
+        )}
+        {editing ? (
+          <ProgramEditor r={r} onChange={onChange} onError={setError} />
+        ) : songs.length === 0 ? (
+          <p className="px-0.5 py-1 text-sm text-muted">{isAdmin ? 'Rien de prévu : ajoute les morceaux avec « Modifier ».' : 'Rien de prévu pour l’instant.'}</p>
+        ) : (
+          <ol className="flex flex-col">
+            {songs.map((x, i) => (
+              <li key={x.id}>
+                <Link to={`/morceau/${x.id}`} className="flex min-h-9 items-baseline gap-3 rounded-sm px-0.5 text-sm transition-colors duration-500 hover:bg-white/[0.04]">
+                  <span className="w-5 shrink-0 font-display text-xs text-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="min-w-0 truncate"><span className="font-medium">{x.title}</span>{x.artist && <span className="text-muted"> · {x.artist}</span>}</span>
+                </Link>
               </li>
             ))}
-          </ul>
-        </details>
-      )}
-
-      <div className="flex items-baseline justify-between px-0.5 pt-5 pb-2">
-        <h2 className="font-display text-base font-semibold">Programme</h2>
-        <span className="flex items-center gap-3 text-sm text-muted">
-          {songs.length > 0 && `${songs.length} morceau${songs.length > 1 ? 'x' : ''}`}
-          {isAdmin && (
-            <button onClick={() => setEditing(!editing)} className="font-medium text-accent-dark hl">{editing ? 'Terminé' : 'Modifier'}</button>
-          )}
-        </span>
-      </div>
-      {editing ? (
-        <ProgramEditor r={r} onChange={onChange} onError={setError} />
-      ) : songs.length === 0 ? (
-        <p className="px-0.5 py-2 text-sm text-muted">{isAdmin ? 'Rien de prévu : ajoute les morceaux à travailler avec « Modifier ».' : 'Rien de prévu pour l’instant.'}</p>
-      ) : (
-        <SongList
-          songs={songs}
-          numbered
-          cueFirst={!past}
-          aside={(id) =>
-            concertSongs.has(id) ? (
-              <span className="shrink-0 rounded-[2px] border border-line px-1.5 py-0.5 font-display text-[9.5px] font-medium tracking-[0.06em] text-muted uppercase" title={`Au programme de ${concert!.title}`}>Concert</span>
-            ) : null
-          }
-        />
-      )}
+          </ol>
+        )}
+      </Fold>
 
       <Discussion r={r} messages={messages} dot={dot} programme={new Set(songs.map((s) => s.id))} onChange={async () => { await loadSide(); onChange() }} />
     </div>
+  )
+}
+
+/** Une partie repliable de la répétition (Programme…) : titre et nombre, un clic la déplie. */
+function Fold({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="mt-3 border-t border-line pt-1">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-10 w-full items-center justify-between gap-2 px-0.5 text-left">
+        <span className="flex items-center gap-2">
+          <h2 className="font-display text-base font-semibold">{title}</h2>
+          {count ? <span className="text-sm text-muted">{count}</span> : null}
+        </span>
+        <ChevronDown className={`h-4 w-4 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && <div className="reveal pb-2">{children}</div>}
+    </section>
   )
 }
 
@@ -453,7 +465,7 @@ function Discussion({ r, messages, dot, programme, onChange }: {
   const pending = messages?.filter((m) => m.suggestion === 'en_attente').length ?? 0
 
   return (
-    <section className="mt-5 border-t border-line pt-1">
+    <section className="border-t border-line pt-1">
       <button onClick={() => setShown(!shown)} aria-expanded={shown} className="flex min-h-10 w-full items-center justify-between gap-2 px-0.5 text-left">
         <span className="flex items-center gap-2">
           <h2 className="font-display text-base font-semibold">Discussion</h2>
