@@ -1,0 +1,56 @@
+truncate results restart identity;
+drop table if exists ctx; create table ctx(k text primary key, v uuid); grant all on ctx to public;
+-- proposer une répète à 2 dates (admin A)
+select ts('membre ne peut pas proposer', '0b', 'pc', $q$select propose_rehearsal('Studio', null, null, '[{"date":"2031-01-08","start":"20:00","end":"23:00"}]')$q$, 'admin');
+select ts('admin propose 2 dates', '0a', 'pc', $q$insert into ctx select 'r', propose_rehearsal('Studio', 'note', '2031-01-03', '[{"date":"2031-01-10","start":"14:00","end":"17:00"},{"date":"2031-01-08","start":"20:00","end":"23:00"}]')$q$);
+select chk('répète à fixer, date = première', (select status = 'a_fixer' and date = '2031-01-08' and start_time = '20:00' from rehearsals where id = (select v from ctx where k='r')));
+insert into ctx select 'o1', id from rehearsal_options where rehearsal_id = (select v from ctx where k='r') and date = '2031-01-08';
+insert into ctx select 'o2', id from rehearsal_options where rehearsal_id = (select v from ctx where k='r') and date = '2031-01-10';
+select ts('B dispo le 8', '0b', 'pc', $q$select answer_option((select v from ctx where k='o1'), 'oui')$q$);
+select ts('C peut-être le 8', '0c', 'pc', $q$select answer_option((select v from ctx where k='o1'), 'peut_etre')$q$);
+select ts('D non le 8', '0d', 'pc', $q$select answer_option((select v from ctx where k='o1'), 'non')$q$);
+select ts('B change d''avis puis revient', '0b', 'pc', $q$select answer_option((select v from ctx where k='o1'), 'non'); select answer_option((select v from ctx where k='o1'), 'oui')$q$);
+select chk('3 réponses le 8', (select count(*) from option_answers where option_id = (select v from ctx where k='o1')) = 3);
+select ts('membre ne confirme pas', '0b', 'pc', $q$select confirm_rehearsal_option((select v from ctx where k='o1'))$q$, 'admin');
+select ts('admin ne supprime pas la dernière date', '0a', 'pc', $q$select remove_rehearsal_option((select v from ctx where k='o2')); select remove_rehearsal_option((select v from ctx where k='o1'))$q$, 'au moins une date');
+select chk('le 10 a quand même été gardé (tout annulé)', (select count(*) from rehearsal_options where rehearsal_id = (select v from ctx where k='r')) = 2);
+select ts('admin confirme le 8', '0a', 'pc', $q$select confirm_rehearsal_option((select v from ctx where k='o1'))$q$);
+select chk('confirmée le 8 à 20h', (select status = 'confirmee' and date = '2031-01-08' and start_time = '20:00' and deadline is null from rehearsals where id = (select v from ctx where k='r')));
+select chk('B présent, C peut-être, D absent', (select string_agg(member_id::text || '=' || presence::text, ',' order by member_id) from rehearsal_attendance where rehearsal_id = (select v from ctx where k='r'))
+  = '00000000-0000-0000-0000-00000000000b=present,00000000-0000-0000-0000-00000000000c=peut_etre,00000000-0000-0000-0000-00000000000d=absent');
+select chk('dates proposées effacées', not exists (select 1 from rehearsal_options where rehearsal_id = (select v from ctx where k='r')));
+select chk('message système de confirmation', exists (select 1 from messages where rehearsal_id = (select v from ctx where k='r') and system and body like 'Date confirmée%'));
+select ts('on ne répond plus à une date confirmée', '0b', 'pc', $q$select answer_option((select v from ctx where k='o2'), 'oui')$q$, 'plus à choisir');
+select ts('E dit peut-être', '0e', 'pc', $q$select set_my_presence((select v from ctx where k='r'), 'peut_etre')$q$);
+-- déplacer la répète confirmée
+select ts('admin déplace la date', '0a', 'pc', $q$update rehearsals set date = '2031-01-09' where id = (select v from ctx where k='r')$q$);
+select chk('ancienne date gardée', (select previous_date = '2031-01-08' and date_changed_at is not null from rehearsals where id = (select v from ctx where k='r')));
+select chk('réponses remises à zéro', not exists (select 1 from rehearsal_attendance where rehearsal_id = (select v from ctx where k='r')));
+select ts('changer le lieu ne remet pas à zéro', '0b', 'pc', $q$select set_my_presence((select v from ctx where k='r'), 'present')$q$);
+select ts('admin change le lieu', '0a', 'pc', $q$update rehearsals set place = 'Ailleurs' where id = (select v from ctx where k='r')$q$);
+select chk('présence de B gardée', exists (select 1 from rehearsal_attendance where rehearsal_id = (select v from ctx where k='r') and member_id = '00000000-0000-0000-0000-00000000000b'));
+-- discussions
+select ts('B écrit dans la répète', '0b', 'pc', $q$insert into ctx select 'm1', post_message('repetition', (select v from ctx where k='r'), 'On commence par Africa ?')$q$);
+select ts('C écrit au général', '0c', 'pc', $q$select post_message('general', null, 'Salut')$q$);
+select ts('message vide refusé', '0c', 'pc', $q$select post_message('general', null, '   ')$q$, 'vide');
+select ts('C ne modifie pas le message de B', '0c', 'pc', $q$select edit_message((select v from ctx where k='m1'), 'pirate')$q$, 'propres messages');
+select ts('B modifie son message', '0b', 'pc', $q$select edit_message((select v from ctx where k='m1'), 'On commence par Valerie ?')$q$);
+select chk('message modifié et marqué', (select body = 'On commence par Valerie ?' and edited_at is not null from messages where id = (select v from ctx where k='m1')));
+select ts('C ne supprime pas le message de B', '0c', 'pc', $q$delete from messages where id = (select v from ctx where k='m1')$q$);
+select chk('toujours là', exists (select 1 from messages where id = (select v from ctx where k='m1')));
+select ts('fils de C : non lus', '0c', 'pc', $q$insert into ctx select 'n', null where (select unread from my_threads() where thread_key = 'r:' || (select v from ctx where k='r')) = 2$q$);
+select chk('C a 2 non lus dans la répète (confirmation et message de B)', exists (select 1 from ctx where k='n'));
+select ts('C lit la répète', '0c', 'pc', $q$select mark_thread_read('r:' || (select v from ctx where k='r'))$q$);
+select ts('plus de non lu', '0c', 'pc', $q$insert into ctx select 'n2', null where (select unread from my_threads() where thread_key = 'r:' || (select v from ctx where k='r')) = 0$q$);
+select chk('C n''a plus de non lu', exists (select 1 from ctx where k='n2'));
+select ts('B supprime son message', '0b', 'pc', $q$delete from messages where id = (select v from ctx where k='m1')$q$);
+select chk('supprimé', not exists (select 1 from messages where id = (select v from ctx where k='m1')));
+select ts('le message système ne se supprime pas', '0a', 'pc', $q$delete from messages where system and rehearsal_id = (select v from ctx where k='r')$q$);
+select chk('système toujours là', exists (select 1 from messages where system and rehearsal_id = (select v from ctx where k='r')));
+update settings set chat_general = false where id = 1;
+select ts('général désactivé', '0c', 'pc', $q$select post_message('general', null, 'Salut')$q$, 'désactivée');
+update settings set chat_general = true where id = 1;
+select ts('anonyme ne lit rien', '0c', 'pc', $q$set local role anon; select count(*) from messages$q$, 'permission');
+select chk('anciens messages recopiés', (select count(*) from rehearsal_messages) <= (select count(*) from messages where kind = 'repetition'));
+select name, ok, detail from results where not ok;
+select count(*) filter (where ok) || '/' || count(*) as bilan from results;

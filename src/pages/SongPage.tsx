@@ -9,7 +9,8 @@ import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Ve
 import Info, { type SongInfo } from '../components/song/Info'
 import Players from '../components/song/Players'
 import Played from '../components/song/Played'
-import Comments from '../components/song/Comments'
+import Thread from '../components/Thread'
+import { threadKey, useChatSettings, useThreads } from '../lib/chat'
 
 interface Song extends SongInfo {
   id: string
@@ -31,6 +32,9 @@ export default function SongPage() {
   const [counts, setCounts] = useState({ comments: 0, concerts: 0 })
   const [tab, setTab] = useState<Tab | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const chat = useChatSettings()
+  const threads = useThreads()
+  const unread = (threads?.find((t) => t.thread_key === threadKey('morceau', id ?? null))?.unread ?? 0) > 0
 
   const loadVersions = useCallback(async () => {
     if (!id) return
@@ -44,7 +48,7 @@ export default function SongPage() {
     Promise.all([
       supabase.from('songs').select('id, title, artist, status, reference_version_id, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active'),
-      supabase.from('comments').select('id', { count: 'exact', head: true }).eq('song_id', id),
+      supabase.from('messages').select('id', { count: 'exact', head: true }).eq('thread_key', `s:${id}`),
       supabase.from('performances').select('song_id', { count: 'exact', head: true }).eq('song_id', id),
       loadVersions(),
     ]).then(([s, p, c, pf]) => {
@@ -85,11 +89,11 @@ export default function SongPage() {
   const nYT = shared.filter(isYouTube).length
   const nAudio = shared.length - nYT
   const nPerso = versions.length - shared.length
-  const tabs: { key: Tab; label: string; n?: number }[] = [
+  const tabs: { key: Tab; label: string; n?: number; dot?: boolean }[] = [
     { key: 'youtube', label: 'YouTube', n: nYT },
     { key: 'audio', label: 'Audio', n: nAudio },
     { key: 'infos', label: 'Infos' },
-    { key: 'commentaires', label: 'Commentaires', n: counts.comments },
+    ...(chat?.chat_songs === false ? [] : [{ key: 'commentaires' as Tab, label: 'Discussion', n: counts.comments, dot: unread }]),
     { key: 'perso', label: 'Perso', n: nPerso },
     ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', n: counts.concerts }] : []),
   ]
@@ -152,6 +156,7 @@ export default function SongPage() {
           >
             {t.label}
             {t.n ? <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-accent-soft text-accent-dark'}`}>{t.n}</span> : null}
+            {t.dot && tab !== t.key && <span className="h-2 w-2 rounded-full bg-outline" aria-label="Nouveaux messages" />}
           </button>
         ))}
       </div>
@@ -162,7 +167,7 @@ export default function SongPage() {
           {tab === 'audio' && <AudioTab {...common} versions={shared} />}
           {tab === 'perso' && <PersoTab {...common} versions={versions} />}
           {tab === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
-          {tab === 'commentaires' && <Comments songId={song.id} names={new Map(members.map((m) => [m.id, m.display_name]))} onCount={(n) => setCounts((c) => ({ ...c, comments: n }))} />}
+          {tab === 'commentaires' && <Thread kind="morceau" target={song.id} />}
           {tab === 'concerts' && <Played songId={song.id} />}
         </div>
       )}

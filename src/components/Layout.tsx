@@ -6,7 +6,8 @@ import { supabase } from '../lib/supabase'
 import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
-import { AudioLines, Music, Ticket, Vote } from 'lucide-react'
+import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
+import { useThreads } from '../lib/chat'
 
 
 const NAV = [
@@ -14,6 +15,7 @@ const NAV = [
   { to: '/votes', label: 'Votes', icon: Vote, end: false },
   { to: '/morceaux', label: 'Morceaux', icon: Music, end: false },
   { to: '/concerts', label: 'Concerts', icon: Ticket, end: false },
+  { to: '/discussions', label: 'Discussions', icon: MessageCircle, end: false },
 ]
 
 
@@ -34,10 +36,10 @@ function useVotesToDo() {
   return count
 }
 
-function Badge({ n }: { n: number }) {
+function Badge({ n, label }: { n: number; label?: string }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={`${n} morceau${n > 1 ? 'x' : ''} à noter`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={label ?? `${n} morceau${n > 1 ? 'x' : ''} à noter`}>
       {n}
     </span>
   )
@@ -101,6 +103,8 @@ export default function Layout() {
 function Shell() {
   const { current } = usePlayer()
   const todo = useVotesToDo()
+  const threads = useThreads()
+  const unread = threads?.filter((t) => t.unread > 0).length ?? 0
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
@@ -109,19 +113,20 @@ function Shell() {
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(19,19,22,0.95)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r lg:bg-[rgba(19,19,22,0.6)] lg:px-3 lg:pt-6">
         <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
-        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-4 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
+        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink relative flex flex-col items-center justify-center gap-1 px-1 text-[11px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
+                `navlink relative flex flex-col items-center justify-center gap-1 px-0.5 text-[10.5px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
               }
             >
               <n.icon className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden />
               <span>{n.label}</span>
               {n.to === '/votes' && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge n={todo} /></span>}
+              {n.to === '/discussions' && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge n={unread} label={`${unread} discussion${unread > 1 ? 's' : ''} avec du nouveau`} /></span>}
             </NavLink>
           ))}
         </nav>

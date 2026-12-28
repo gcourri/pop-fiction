@@ -11,7 +11,8 @@ const listeners = new Set<() => void>()
 export function lookFor(list: M[]) {
   const colors = colorMap(list.filter((m) => m.active))
   const labels = memberLabels(list)
-  return { color: (id: string) => colors.get(id), label: (id: string) => labels.get(id) }
+  const names = new Map(list.map((m) => [m.id, m.display_name]))
+  return { color: (id: string) => colors.get(id), label: (id: string) => labels.get(id), name: (id: string) => names.get(id) }
 }
 
 export function useMemberLook() {

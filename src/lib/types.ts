@@ -53,6 +53,13 @@ export interface Rehearsal {
   end_time: string | null
   place: string | null
   note: string | null
+  /** « a_fixer » : plusieurs dates proposées, chacun dit s'il est dispo. */
+  status: 'a_fixer' | 'confirmee'
+  /** Pour une répétition à fixer : répondre avant cette date. */
+  deadline: string | null
+  /** Ancienne date d'une répétition confirmée qu'on a déplacée. */
+  previous_date: string | null
+  date_changed_at: string | null
 }
 
 export type VersionKind = 'originale' | 'live' | 'reprise' | 'tuto' | 'repetition' | 'autre'
