@@ -90,11 +90,11 @@ function Shell() {
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
         <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
         <span className="flex items-center gap-1 lg:ml-auto">
+          <TodoBubble items={items} />
           <NavLink to="/discussions" className={({ isActive }) => `ov relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-500 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`} aria-label={unread ? `Discussions, ${unread} à lire` : 'Discussions'} title="Discussions">
             <MessageCircle className="h-5 w-5" strokeWidth={1.5} aria-hidden />
             {unread > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-outline ring-2 ring-paper" aria-hidden />}
           </NavLink>
-          <TodoBubble items={items} />
           <ProfileMenu />
         </span>
       </header>
