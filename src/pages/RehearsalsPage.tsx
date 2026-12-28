@@ -211,7 +211,7 @@ export default function RehearsalsPage() {
 }
 
 const dayParts = (d: string) => ({
-  wd: formatDate(d, { weekday: 'long' }),
+  wd: formatDate(d, { weekday: 'short' }),
   n: formatDate(d, { day: 'numeric' }),
   mo: formatDate(d, { month: 'short' }),
 })
@@ -232,7 +232,7 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
           </span>
         ) : (
           <span className={`flex w-12 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${next ? 'bg-white/[0.1]' : 'bg-white/[0.05]'}`} aria-hidden>
-            <span className="text-[8.5px] tracking-[0.06em] uppercase">{d.wd}</span>
+            <span className="text-[10px] tracking-[0.08em] uppercase">{d.wd}</span>
             <span className="my-0.5 font-display text-xl font-semibold">{d.n}</span>
             <span className="text-[9.5px] text-muted">{d.mo}</span>
           </span>
@@ -504,7 +504,7 @@ function DatePoll({ r, options, active, members, busy, rpc, onChange }: {
           <div key={o.id} className={`rounded-[3px] border p-2 transition-opacity duration-500 ${top ? 'border-yes/40 bg-yes/[0.05]' : 'border-line'} ${dead ? 'opacity-45' : ''}`}>
             <div className="flex items-center gap-2.5">
               <span className="flex w-11 shrink-0 flex-col items-center rounded-[3px] bg-white/[0.05] py-1 leading-none" aria-hidden>
-                <span className="text-[8px] tracking-[0.05em] uppercase">{d.wd}</span>
+                <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.wd}</span>
                 <span className="my-0.5 font-display text-base font-semibold">{d.n}</span>
                 <span className="text-[9px] text-muted">{d.mo}</span>
               </span>
