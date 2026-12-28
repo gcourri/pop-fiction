@@ -10,6 +10,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@coderline/alphatab": "^1.10.0",
     "@fontsource/lexend": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",
     "@soundtouchjs/audio-worklet": "^2.1.1",

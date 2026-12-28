@@ -25,6 +25,8 @@ export interface QueueItem {
 export type LoopMode = 'off' | 'all' | 'one'
 export const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const
 export const MAX_SEMITONES = 6
+/** Retard du son quand la tonalité est changée, en secondes (mesuré : 110 à 135 ms). */
+const PITCH_DELAY = 0.125
 
 interface PlayerState {
   queue: QueueItem[]
@@ -57,6 +59,8 @@ interface PlayerState {
   next: () => void
   prev: () => void
   seek: (t: number) => void
+  /** Position entendue à l'instant de l'appel (« time » n'est rafraîchi que quelques fois par seconde). */
+  now: () => number
   setLoop: (l: LoopMode) => void
   setRate: (r: number) => void
   setSemitones: (n: number) => void
@@ -449,6 +453,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.key, index, queue])
 
+  // Boucle : « timeupdate » n'arrive que 4 fois par seconde, la musique débordait après le Out.
+  useEffect(() => {
+    if (!playing || ab.b == null) return
+    const id = window.setInterval(() => {
+      const el = audio.current
+      if (el && ab.b != null && el.currentTime >= ab.b) el.currentTime = ab.a ?? 0
+    }, 15)
+    return () => window.clearInterval(id)
+  }, [playing, ab])
+
   // Écran verrouillé / casque : titre et commandes.
   useEffect(() => {
     if (!('mediaSession' in navigator) || !current) return
@@ -485,6 +499,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!live.current.queue[live.current.index] || !audio.current) return
     audio.current.currentTime = t
     setTime(t)
+  }, [])
+
+  const now = useCallback(() => {
+    const el = audio.current
+    if (!el) return 0
+    // Le changement de tonalité garde un peu de son en réserve : on entend le passage avec ce retard.
+    const shifted = live.current.semitones !== 0 && el !== plain.current
+    return shifted ? Math.max(0, el.currentTime - PITCH_DELAY * live.current.rate) : el.currentTime
   }, [])
 
   const next = useCallback(() => {
@@ -637,6 +659,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         next,
         prev,
         seek,
+        now,
         setLoop: setLoopState,
         setRate,
         setSemitones: (n) => void setSemitones(n),
