@@ -10,8 +10,6 @@ import type { Rehearsal, SongStatus } from '../lib/types'
 import { Button, EmptyState, Field, Notice, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
 import Thread from '../components/Thread'
-import { TodoStrip } from '../components/Todo'
-import { useTodo } from '../lib/todo'
 
 interface Song { id: string; title: string; artist: string }
 interface Candidate extends Song { status: SongStatus }
@@ -92,7 +90,6 @@ export default function RehearsalsPage() {
   const [showPast, setShowPast] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const threads = useThreads()
-  const todo = useTodo()
 
   const load = useCallback(async (select?: string) => {
     const [r, c, o, a, m] = await Promise.all([
@@ -158,7 +155,6 @@ export default function RehearsalsPage() {
           </button>
         )}
       </div>
-      {mode === 'voir' && <TodoStrip items={todo.items} />}
       {notice && <div className="mt-3"><Notice kind="ok">{notice}</Notice></div>}
 
       {mode === 'nouvelle' ? (

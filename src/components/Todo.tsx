@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, MessageCircle, Vote } from 'lucide-react'
+import { CalendarDays, ChevronRight, Maximize2, MessageCircle, Vote } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { TodoItem } from '../lib/todo'
@@ -48,7 +48,10 @@ export function TodoBubble({ items }: { items: TodoItem[] }) {
       </button>
       {open && (
         <div role="menu" className="menu-in absolute right-0 z-30 mt-1 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-[4px] border border-line bg-card py-1 shadow-lg">
-          <p className="px-4 pt-1.5 pb-1 kicker-label">À faire</p>
+          <Link to="/a-faire" className="flex min-h-9 items-center justify-between px-4 pt-0.5 transition-colors duration-500 hover:bg-white/[0.05]" aria-label="Ouvrir la liste À faire en grand">
+            <span className="kicker-label">À faire</span>
+            <Maximize2 className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} aria-hidden />
+          </Link>
           {items.map((t) => <Row key={t.key} t={t} compact />)}
         </div>
       )}
@@ -56,13 +59,25 @@ export function TodoBubble({ items }: { items: TodoItem[] }) {
   )
 }
 
-/** En haut de la page Répétitions : la même liste, en clair. */
-export function TodoStrip({ items }: { items: TodoItem[] }) {
-  if (!items.length) return null
+/** La liste « À faire » en grand, sur sa propre page. */
+export function TodoList({ items }: { items: TodoItem[] }) {
+  if (!items.length) return <p className="mt-6 px-0.5 text-muted">Rien à faire pour l’instant. Tout est à jour.</p>
   return (
-    <section className="reveal mt-3 overflow-hidden rounded-[4px] border border-outline/35 bg-outline/[0.04]" aria-label="À faire">
-      <p className="px-3 pt-2 kicker-label">À faire</p>
-      <div className="flex flex-col py-1">{items.map((t) => <Row key={t.key} t={t} />)}</div>
-    </section>
+    <ul className="stagger mt-3 flex flex-col gap-2">
+      {items.map((t) => {
+        const I = ICON[t.kind]
+        return (
+          <li key={t.key}>
+            <Link to={t.to} className="flex min-h-16 items-center gap-3.5 rounded-[4px] border border-line bg-white/[0.02] px-4 transition-colors duration-500 hover:border-outline/45 hover:bg-white/[0.04]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline/50 text-outline">
+                <I className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1 text-[15px] font-medium">{t.label}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
