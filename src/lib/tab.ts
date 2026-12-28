@@ -11,6 +11,13 @@ export interface TabNote {
   line: number
   text: string
   mark: string
+  fret: number
+  /** Hauteur MIDI entendue. */
+  pitch: number
+  dead: boolean
+  tied: boolean
+  /** Glissée ou martelée vers la suivante : les deux restent sur la même corde. */
+  linked: boolean
 }
 export interface TabBeat {
   /** Position dans la mesure, de 0 à 1. */
@@ -22,6 +29,8 @@ export interface TabTrack {
   name: string
   /** Noms des cordes, de la plus aiguë à la plus grave ; vide si on ne sait pas la dessiner. */
   strings: string[]
+  /** Hauteur MIDI de chaque corde à vide, capo compris. */
+  open: number[]
   capo: number
   /** Une liste de temps par mesure jouée. */
   bars: TabBeat[][]
@@ -57,11 +66,12 @@ function toTab(score: model.Score, settings: Settings): TabFile {
   const played = gen.tickLookup.masterBars
   const tracks = score.tracks.map((t): TabTrack => {
     const staff = t.staves.find((s) => s.isStringed && !s.isPercussion)
-    if (!staff) return { name: t.name, strings: [], capo: 0, bars: [] }
+    if (!staff) return { name: t.name, strings: [], open: [], capo: 0, bars: [] }
     const count = staff.tuning.length
     return {
       name: t.name.trim() || 'Piste',
       strings: staff.tuning.map((v) => NOTE[v % 12]!),
+      open: staff.tuning.map((v) => v + staff.capo),
       capo: staff.capo,
       bars: played.map((p) => {
         const mb = p.masterBar
@@ -73,7 +83,7 @@ function toTab(score: model.Score, settings: Settings): TabFile {
             const at = Math.min(0.999, b.playbackStart / length)
             const notes = b.notes
               .filter((n) => n.isStringed)
-              .map((n) => ({ line: count - n.string, text: n.isDead ? '×' : n.isTieDestination ? `(${n.fret})` : String(n.fret), mark: mark(n) }))
+              .map((n) => ({ line: count - n.string, text: n.isDead ? '×' : n.isTieDestination ? `(${n.fret})` : String(n.fret), mark: mark(n), fret: n.fret, pitch: staff.tuning[count - n.string]! + staff.capo + n.fret, dead: n.isDead, tied: n.isTieDestination, linked: n.isHammerPullOrigin || n.slideOutType === 1 || n.slideOutType === 2 }))
             const cur = beats.get(at) ?? { at, notes: [], chord: null }
             cur.notes.push(...notes)
             cur.chord ??= b.chord?.name ?? null

@@ -5,6 +5,7 @@ import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
 import type { TabFile } from '../lib/tab'
 import { barAt, barTimes, correct, groupTaps, type Tap } from '../lib/tabSync'
 import { runAutoSync, verdict } from '../lib/runAutoSync'
+import { transposeTrack } from '../lib/transposeTab'
 import TabView from '../components/TabView'
 import { Button, Notice } from '../components/ui'
 
@@ -15,8 +16,8 @@ import { Button, Notice } from '../components/ui'
 
 const store = (audio: string, tab: string) => `essai-tab:${audio}|${tab}`
 /** « auto » : calage trouvé par l'ordinateur ; « taps » : repères à la main, qui le corrigent ou le remplacent. */
-interface Sync { auto: number[] | null; tone: number; taps: Tap[]; shift: number }
-const EMPTY: Sync = { auto: null, tone: 0, taps: [], shift: 0 }
+interface Sync { auto: number[] | null; tone: number; taps: Tap[]; shift: number; /** Quand le ton change : réécrire les cases, ou garder les chiffres (capo, accordage). */ keep: boolean }
+const EMPTY: Sync = { auto: null, tone: 0, taps: [], shift: 0, keep: false }
 function read(key: string): Sync {
   try {
     return { ...EMPTY, ...JSON.parse(localStorage.getItem(key) ?? '{}') }
@@ -177,13 +178,19 @@ export default function TabTrialPage() {
     p.seek(Math.max(0, times[i]!))
   }
 
-  const track = file?.tracks[trackIndex]
   const groups = groupTaps(taps)
   /** Écart entre ce qu'on entend et la tablature, en demi-tons. */
-  const gap = p.semitones + sync.tone
+  const gap = (mine ? p.semitones : 0) + sync.tone
+  const original = file?.tracks[trackIndex]
+  const moved = useMemo(() => (original && gap && !sync.keep ? transposeTrack(original, gap) : null), [original, gap, sync.keep])
+  const track = moved?.track ?? original
   const endBar = file ? Math.max(0, file.bars.length - 9) : 0
   const endDone = groups.some((g) => g.length >= 3 && g[0]!.bar >= file!.bars.length * 0.6)
   const startDone = groups.some((g) => g.length >= 3 && g[0]!.bar < file!.bars.length * 0.4)
+  const tuning = track ? `Accordage ${[...track.strings].reverse().join(' ')}${track.capo ? ` · capo ${track.capo}` : ''}` : ''
+  // Garder les chiffres : un capo si le son monte (ou un capo moins haut), sinon s'accorder plus bas.
+  const capo = (original?.capo ?? 0) + gap
+  const trick = capo > 0 ? `Capo en case ${capo}` : capo === 0 ? 'Sans capo' : `Accorder plus bas (−${-capo})`
   const pick = 'flex min-h-12 w-full items-center gap-3 rounded-[4px] border border-line bg-white/[0.02] px-3 text-left text-sm'
   const chip = (on: boolean) => `min-h-9 rounded-[3px] border px-3 text-sm transition-colors duration-500 ${on ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line text-muted hover:text-ink'}`
 
@@ -218,18 +225,22 @@ export default function TabTrialPage() {
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             {file.tracks.map((t, i) => t.strings.length > 0 && <button key={i} onClick={() => setTrackIndex(i)} aria-pressed={i === trackIndex} className={chip(i === trackIndex)}>{t.name}</button>)}
           </div>
-          <p className="mt-2 text-xs text-muted">
-            Accordage {[...track.strings].reverse().join(' ')}{track.capo ? ` · capo ${track.capo}` : ''}
-          </p>
-          {sync.tone !== 0 && p.semitones === 0 && (
-            <p className="mt-2 border-l-2 border-outline px-3 py-1 text-sm">
-              Le MP3 est {Math.abs(sync.tone)} demi-ton{Math.abs(sync.tone) > 1 ? 's' : ''} plus {sync.tone > 0 ? 'haut' : 'bas'} que la tablature. Pour jouer dessus, règle la tonalité du lecteur à {sync.tone > 0 ? '−' : '+'}{Math.abs(sync.tone)}.
-            </p>
-          )}
-          {p.semitones !== 0 && gap !== 0 && (
-            <p className="mt-2 border-l-2 border-outline px-3 py-1 text-sm">
-              {gap > 0 ? `Le son est ${gap} demi-ton${gap > 1 ? 's' : ''} au-dessus de la tablature : mets un capo en case ${track.capo + gap}, ou joue ${gap} case${gap > 1 ? 's' : ''} plus haut.` : `Le son est ${-gap} demi-ton${gap < -1 ? 's' : ''} en dessous de la tablature : accorde-toi ${-gap} demi-ton${gap < -1 ? 's' : ''} plus bas. Les chiffres ne changent pas.`}
-            </p>
+          <p className="mt-2 text-xs text-muted">{tuning}</p>
+          {gap !== 0 && (
+            <div className="mt-3">
+              <p className="text-xs text-muted">
+                Son {Math.abs(gap)} demi-ton{Math.abs(gap) > 1 ? 's' : ''} {gap > 0 ? 'au-dessus' : 'en dessous'} de la tablature d’origine
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Tablature et tonalité">
+                <button onClick={() => save({ keep: false })} aria-pressed={!sync.keep} className={chip(!sync.keep)}>Adapter les cases</button>
+                <button onClick={() => save({ keep: true })} aria-pressed={sync.keep} className={chip(sync.keep)}>{trick}</button>
+              </div>
+              {moved && moved.raised + moved.dropped > 0 && (
+                <p className="mt-1.5 text-xs text-muted">
+                  {[moved.raised && `${moved.raised} note${moved.raised > 1 ? 's' : ''} trop grave${moved.raised > 1 ? 's' : ''}, écrite${moved.raised > 1 ? 's' : ''} une octave plus haut`, moved.dropped && `${moved.dropped} note${moved.dropped > 1 ? 's' : ''} retirée${moved.dropped > 1 ? 's' : ''} pour rester jouable`].filter(Boolean).join(' · ')}
+                </p>
+              )}
+            </div>
           )}
 
           {item && !calibrating && phase !== 'cherche' && (
