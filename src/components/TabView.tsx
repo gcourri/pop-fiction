@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { TabBeat, TabFile, TabTrack } from '../lib/tab'
 import { barAt } from '../lib/tabSync'
 
@@ -108,16 +108,20 @@ const Line = memo(function Line({ row, track, file, width, bar, beat, mark, loop
   )
 })
 
+const STILL = () => 0
+
 /** Tablature en page, qui suit la musique si elle est calée. */
-export default function TabView({ file, track, times, now, mark = null, loop = null, onBar }: {
+export default function TabView({ file, track, times = null, now = STILL, mark = null, loop = null, onBar = STILL, scroller }: {
   file: TabFile
   track: TabTrack
   /** Début de chaque mesure dans le MP3 ; null : pas calée, pas de curseur. */
-  times: number[] | null
-  now: () => number
+  times?: number[] | null
+  now?: () => number
   mark?: number | null
   loop?: [number, number] | null
-  onBar: (i: number) => void
+  onBar?: (i: number) => unknown
+  /** La zone à faire défiler pour garder la ligne jouée en vue. */
+  scroller?: RefObject<HTMLElement | null>
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -140,7 +144,7 @@ export default function TabView({ file, track, times, now, mark = null, loop = n
   const rows = useMemo(() => (width ? layout(track, file.bars.map((b) => b.section), width) : []), [track, file, width])
 
   useEffect(() => {
-    if (!times) return setPos({ bar: -1, beat: -1 })
+    if (!times) return setPos((p) => (p.bar < 0 ? p : { bar: -1, beat: -1 }))
     let raf = 0
     const tick = () => {
       const t = now()
@@ -161,26 +165,27 @@ export default function TabView({ file, track, times, now, mark = null, loop = n
     return () => cancelAnimationFrame(raf)
   }, [times, now, track])
 
-  // La page suit la ligne jouée, sauf si on vient de la faire défiler soi-même.
+  // La zone suit la ligne jouée, sauf si on vient de la faire défiler soi-même.
   useEffect(() => {
     const stop = () => (touched.current = Date.now())
-    window.addEventListener('wheel', stop, { passive: true })
-    window.addEventListener('touchmove', stop, { passive: true })
+    const el = scroller?.current
+    el?.addEventListener('wheel', stop, { passive: true })
+    el?.addEventListener('touchmove', stop, { passive: true })
     return () => {
-      window.removeEventListener('wheel', stop)
-      window.removeEventListener('touchmove', stop)
+      el?.removeEventListener('wheel', stop)
+      el?.removeEventListener('touchmove', stop)
     }
-  }, [])
-  const calibrating = mark != null
+  }, [scroller])
   const target = mark ?? pos.bar
   const active = rows.findIndex((r) => target >= r.from && target < r.from + r.widths.length)
   useEffect(() => {
-    if (active < 0 || Date.now() - touched.current < 4000) return
+    const zone = scroller?.current
+    if (!zone || active < 0 || Date.now() - touched.current < 4000) return
     const el = box.current?.querySelector<HTMLElement>(`[data-row="${active}"]`)
     if (!el) return
-    const y = el.getBoundingClientRect().top + window.scrollY - window.innerHeight * (calibrating ? 0.5 : 0.3)
-    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
-  }, [active, calibrating])
+    const y = el.getBoundingClientRect().top - zone.getBoundingClientRect().top + zone.scrollTop - zone.clientHeight * 0.25
+    zone.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
+  }, [active, scroller])
 
   return (
     <div ref={box} className="w-full" data-bar={pos.bar} data-beat={pos.beat}>

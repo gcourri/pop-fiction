@@ -1,11 +1,15 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type React from 'react'
 import { Logo } from './ui'
 import { formatDuration } from '../lib/format'
 import { MAX_SEMITONES, RATES, usePlayer, type LoopMode } from '../lib/player'
+import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
+import TabIcon from './TabIcon'
 import { DEFAULT_MIX, mixActive, STEM_LABEL, STEMS, stemGain, type Stem } from '../lib/stems'
+
+const PlayerTab = lazy(() => import('./PlayerTab'))
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
 const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
@@ -36,6 +40,9 @@ export default function PlayerBar() {
     window.setTimeout(() => { setClosing(false); setOpenRaw(false) }, 520)
   }
   const box = useRef<HTMLDivElement>(null)
+  const tab = useSongTab(p.current?.songId)
+  const [tabOn, setTabOn] = useState(false)
+  useEffect(() => onOpenPlayerTab(() => { setTabOn(true); setOpenRaw(true) }), [])
 
   // Hauteur du lecteur réduit → marge en bas des pages, pour que rien ne reste caché derrière.
   useEffect(() => {
@@ -87,6 +94,10 @@ export default function PlayerBar() {
             <div className="h-full bg-accent" style={{ width: p.duration ? `${Math.min(100, (p.time / p.duration) * 100)}%` : '0%' }} />
           </div>
         </div>
+      ) : tab && tabOn ? (
+        <Suspense fallback={null}>
+          <PlayerTab key={c.key} item={c} tab={tab} onReduce={() => setOpen(false)} onHide={() => setTabOn(false)} />
+        </Suspense>
       ) : (
         <div className="mx-auto w-full max-w-md px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between gap-2">
@@ -95,7 +106,9 @@ export default function PlayerBar() {
               <p className="text-sm font-medium">En lecture</p>
               {p.queue.length > 1 && <p className="text-xs text-muted">Morceau {p.index + 1} sur {p.queue.length}</p>}
             </div>
-            <span className="h-9 w-9" aria-hidden />
+            {tab ? (
+              <button onClick={() => setTabOn(true)} className="ov reveal flex h-9 w-9 items-center justify-center rounded-full border border-outline/70 text-outline" aria-label="Voir la tablature" title="Tablature"><TabIcon className="h-4 w-4" /></button>
+            ) : <span className="h-9 w-9" aria-hidden />}
           </div>
 
           <div className="relative mt-1 grid h-[120px] place-items-center">
@@ -185,7 +198,7 @@ export default function PlayerBar() {
 }
 
 /** Pistes séparées : volume, coupé (M) et seul (S) pour chaque instrument. */
-function Mixer() {
+export function Mixer() {
   const p = usePlayer()
   const m = p.mix
   const toggle = (list: Stem[], x: Stem) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
@@ -248,8 +261,8 @@ function Knob({ label, on, word, children }: { label: string; on: boolean; word:
   )
 }
 
-/** Barre de temps : toucher ou glisser pour se déplacer ; marqueurs In (couleur d’accent) et Out (blanc) déplaçables. */
-function Timeline() {
+/** Barre de temps : toucher ou glisser pour se déplacer ; marqueurs In (couleur d’accent) et Out (blanc) déplaçables. « slim » : une ligne, sans les marqueurs. */
+export function Timeline({ slim = false }: { slim?: boolean }) {
   const p = usePlayer()
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<'seek' | 'a' | 'b' | null>(null)
@@ -303,8 +316,12 @@ function Timeline() {
 
   const regionStart = p.ab.a ?? (p.ab.b != null ? 0 : null)
   const regionEnd = p.ab.b ?? (p.ab.a != null ? dur : null)
+  const line = slim ? 'top-[15px]' : 'top-8'
+  const knob = slim ? 'top-[9px]' : 'top-[26px]'
+  const clock = (t: number) => formatDuration(Math.floor(t))
   return (
-    <div>
+    <div className={slim ? 'flex items-center gap-1' : ''}>
+      {slim && <span className="min-w-8 text-xs text-muted tabular-nums">{clock(p.time)}</span>}
       <div
         ref={track}
         role="slider"
@@ -319,28 +336,28 @@ function Timeline() {
         onPointerMove={(e) => drag.current && apply(e.clientX)}
         onPointerUp={end}
         onPointerCancel={end}
-        className="relative mx-2 h-[56px] cursor-pointer touch-none select-none"
+        className={`relative mx-2 cursor-pointer touch-none select-none ${slim ? 'h-[34px] flex-1' : 'h-[56px]'}`}
       >
-        <div className="absolute inset-x-0 top-8 h-[3px] rounded-full bg-white/12" />
+        <div className={`absolute inset-x-0 ${line} h-[3px] rounded-full bg-white/12`} />
         {regionStart != null && regionEnd != null && (
-          <div className="absolute top-[26px] h-4 rounded-sm border border-accent/45 bg-accent/15" style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
+          <div className={`absolute ${knob} h-4 rounded-sm border border-accent/45 bg-accent/15`} style={{ left: pct(regionStart), width: `calc(${pct(regionEnd)} - ${pct(regionStart)})` }} />
         )}
-        <div className="absolute top-8 left-0 h-[3px] rounded-full bg-accent" style={{ width: pct(p.time) }} />
-        <div className="absolute top-[26px] h-[15px] w-[15px] -translate-x-1/2 rounded-full bg-ink shadow-[0_0_0_3px_rgba(0,0,0,0.35)]" style={{ left: pct(p.time) }} />
-        {marker('a')}
-        {marker('b')}
+        <div className={`absolute ${line} left-0 h-[3px] rounded-full bg-accent`} style={{ width: pct(p.time) }} />
+        <div className={`absolute ${knob} h-[15px] w-[15px] -translate-x-1/2 rounded-full bg-ink shadow-[0_0_0_3px_rgba(0,0,0,0.35)]`} style={{ left: pct(p.time) }} />
+        {!slim && marker('a')}
+        {!slim && marker('b')}
       </div>
-      <div className="mx-2 -mt-1 flex justify-between text-xs text-muted tabular-nums">
+      {slim ? <span className="min-w-8 text-right text-xs text-muted tabular-nums">{dur ? clock(dur) : '--:--'}</span> : <div className="mx-2 -mt-1 flex justify-between text-xs text-muted tabular-nums">
         <span className="font-medium text-ink">{formatDuration(Math.floor(p.time))}</span>
         {(p.ab.a != null || p.ab.b != null) && <span className="text-ink">Boucle {formatDuration(Math.floor(p.ab.a ?? 0))} → {formatDuration(Math.floor(p.ab.b ?? dur))}</span>}
         <span>{dur ? formatDuration(Math.floor(dur)) : '--:--'}</span>
-      </div>
+      </div>}
     </div>
   )
 }
 
 /** ♭ / ♯ : transposer le morceau par demi-tons, sans changer le tempo. Toucher le nombre revient à l'original. */
-function PitchControl() {
+export function PitchControl() {
   const p = usePlayer()
   const n = p.semitones
   const off = !p.pitchAvailable

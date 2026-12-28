@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import type { SongStatus, SongVersion } from '../lib/types'
 import { EmptyState, Notice, Spinner } from '../components/ui'
 import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Versions'
+import TabPanel from '../components/song/TabPanel'
 import Info, { type SongInfo } from '../components/song/Info'
 import Players from '../components/song/Players'
 import Played from '../components/song/Played'
@@ -20,7 +21,7 @@ interface Song extends SongInfo {
   reference_version_id: string | null
 }
 interface Member { id: string; display_name: string; active: boolean }
-type Tab = 'youtube' | 'audio' | 'perso' | 'infos' | 'commentaires' | 'concerts'
+type Tab = 'youtube' | 'audio' | 'tablature' | 'perso' | 'infos' | 'commentaires' | 'concerts'
 
 export default function SongPage() {
   const { id } = useParams()
@@ -92,6 +93,7 @@ export default function SongPage() {
   const tabs: { key: Tab; label: string; n?: number; dot?: boolean }[] = [
     { key: 'youtube', label: 'YouTube', n: nYT },
     { key: 'audio', label: 'Audio', n: nAudio },
+    { key: 'tablature', label: 'Tablature' },
     { key: 'infos', label: 'Infos' },
     ...(chat?.chat_songs === false ? [] : [{ key: 'commentaires' as Tab, label: 'Discussion', n: counts.comments, dot: unread }]),
     { key: 'perso', label: 'Perso', n: nPerso },
@@ -165,6 +167,7 @@ export default function SongPage() {
         <div key={tab} role="tabpanel" className="reveal">
           {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
           {tab === 'audio' && <AudioTab {...common} versions={shared} />}
+          {tab === 'tablature' && <TabPanel song={song} versions={versions} />}
           {tab === 'perso' && <PersoTab {...common} versions={versions} />}
           {tab === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
           {tab === 'commentaires' && <Thread kind="morceau" target={song.id} />}
