@@ -2,12 +2,12 @@ import type React from 'react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
-import { supabase } from '../lib/supabase'
 import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
-import { useThreads } from '../lib/chat'
+import { useTodo } from '../lib/todo'
+import { TodoBubble } from './Todo'
 
 
 const NAV = [
@@ -18,23 +18,6 @@ const NAV = [
   { to: '/discussions', label: 'Discussions', icon: MessageCircle, end: false },
 ]
 
-
-/** Nombre de morceaux en vote que je n'ai pas encore notés (pastille sur l'onglet Votes). */
-function useVotesToDo() {
-  const me = useMe()
-  const location = useLocation()
-  const [count, setCount] = useState(0)
-  useEffect(() => {
-    Promise.all([
-      supabase.from('songs').select('id').eq('status', 'en_vote'),
-      supabase.from('votes').select('song_id').eq('member_id', me.id),
-    ]).then(([s, v]) => {
-      const done = new Set(((v.data ?? []) as { song_id: string }[]).map((r) => r.song_id))
-      setCount(((s.data ?? []) as { id: string }[]).filter((r) => !done.has(r.id)).length)
-    })
-  }, [me.id, location.pathname, location.key])
-  return count
-}
 
 function Badge({ n, label }: { n: number; label?: string }) {
   if (!n) return null
@@ -102,14 +85,15 @@ export default function Layout() {
 
 function Shell() {
   const { current } = usePlayer()
-  const todo = useVotesToDo()
-  const threads = useThreads()
-  const unread = threads?.filter((t) => t.unread > 0).length ?? 0
+  const { items, votesToDo: todo, unreadThreads: unread } = useTodo()
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
         <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
-        <ProfileMenu />
+        <span className="flex items-center gap-1 lg:ml-auto">
+          <TodoBubble items={items} />
+          <ProfileMenu />
+        </span>
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(19,19,22,0.95)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r lg:bg-[rgba(19,19,22,0.6)] lg:px-3 lg:pt-6">
         <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
