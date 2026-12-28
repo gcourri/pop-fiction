@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
 import type { TabFile } from '../lib/tab'
-import { barAt, barTimes, groupTaps, type Tap } from '../lib/tabSync'
+import { barAt, barTimes, correct, groupTaps, type Tap } from '../lib/tabSync'
+import { runAutoSync, verdict } from '../lib/runAutoSync'
 import TabView from '../components/TabView'
 import { Button, Notice } from '../components/ui'
 
@@ -13,11 +14,14 @@ import { Button, Notice } from '../components/ui'
  */
 
 const store = (audio: string, tab: string) => `essai-tab:${audio}|${tab}`
-function read(key: string): { taps: Tap[]; shift: number } {
+/** « auto » : calage trouvé par l'ordinateur ; « taps » : repères à la main, qui le corrigent ou le remplacent. */
+interface Sync { auto: number[] | null; tone: number; taps: Tap[]; shift: number }
+const EMPTY: Sync = { auto: null, tone: 0, taps: [], shift: 0 }
+function read(key: string): Sync {
   try {
-    return { taps: [], shift: 0, ...JSON.parse(localStorage.getItem(key) ?? '{}') }
+    return { ...EMPTY, ...JSON.parse(localStorage.getItem(key) ?? '{}') }
   } catch {
-    return { taps: [], shift: 0 }
+    return EMPTY
   }
 }
 
@@ -29,8 +33,11 @@ export default function TabTrialPage() {
   const [item, setItem] = useState<QueueItem | null>(null)
   const [songs, setSongs] = useState<QueueItem[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [taps, setTaps] = useState<Tap[]>([])
-  const [shift, setShift] = useState(0)
+  const [sync, setSync] = useState<Sync>(EMPTY)
+  const { auto, taps, shift } = sync
+  const [phase, setPhase] = useState<'cherche' | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const search = useRef<AbortController | null>(null)
   const [calibrating, setCalibrating] = useState(false)
   const [nextBar, setNextBar] = useState(0)
   const [warn, setWarn] = useState<string | null>(null)
@@ -45,22 +52,59 @@ export default function TabTrialPage() {
 
   const key = item && file ? store(item.key, fileName) : null
   useEffect(() => {
+    search.current?.abort()
+    setPhase(null)
+    setMessage(null)
+    setWarn(null)
     if (!key) return
     const s = read(key)
-    setTaps(s.taps)
-    setShift(s.shift)
+    setSync(s)
     setLoop(null)
-    setCalibrating(!s.taps.length)
+    setCalibrating(false)
     setNextBar(0)
+    if (!s.auto && !s.taps.length) void automatic()
+    return () => search.current?.abort()
   }, [key])
-  function save(t: Tap[], s: number) {
-    setTaps(t)
-    setShift(s)
-    if (key) localStorage.setItem(key, JSON.stringify({ taps: t, shift: s }))
+  function save(change: Partial<Sync>) {
+    setSync((old) => {
+      const s = { ...old, ...change }
+      if (key) localStorage.setItem(key, JSON.stringify(s))
+      return s
+    })
+  }
+
+  async function automatic() {
+    if (!item || !file) return
+    search.current?.abort()
+    const ctl = (search.current = new AbortController())
+    setPhase('cherche')
+    setMessage(null)
+    let failed = 'Le calage automatique n’a pas pu lire ce MP3. Cale à la main.'
+    try {
+      const r = await runAutoSync(item, file, ctl.signal)
+      if (ctl.signal.aborted) return
+      const v = r ? verdict(r) : 'rate'
+      if (r && v !== 'rate') {
+        save({ auto: r.times.map((t) => Math.round(t * 1000) / 1000), tone: r.shift, taps: [], shift: 0 })
+        const bad = r.doubtful.filter((b) => b > 0 && b < file.bars.length - 1)
+        setMessage(v === 'ok' ? 'Calé automatiquement.' : bad.length ? `Calé automatiquement, à vérifier vers la mesure ${file.bars[bad[0]!]!.number}.` : 'Calé automatiquement, mais sans certitude : vérifie à l’oreille.')
+        setCalibrating(false)
+        setPhase(null)
+        return
+      }
+      failed = 'La musique ne ressemble pas assez à la tablature. Vérifie que c’est la même version, ou cale à la main.'
+    } catch {
+      if (ctl.signal.aborted) return
+    }
+    setPhase(null)
+    setMessage(failed)
+    setCalibrating(true)
   }
 
   const starts = useMemo(() => file?.bars.map((b) => b.start) ?? [], [file])
-  const times = useMemo(() => (file ? (barTimes(starts, file.end, taps)?.map((t) => t + shift) ?? null) : null), [file, starts, taps, shift])
+  /** Début des mesures, sans le décalage général. */
+  const place = (t: Tap[]) => (!file ? null : auto && auto.length === starts.length + 1 ? correct(auto, t) : barTimes(starts, file.end, t))
+  const times = useMemo(() => place(taps)?.map((t) => t + shift) ?? null, [file, starts, auto, taps, shift])
   const mine = Boolean(item && p.current?.key === item.key)
 
   async function pickTab(f: File | undefined) {
@@ -98,21 +142,21 @@ export default function TabTrialPage() {
     const t = p.now() - shift
     // Repère d'un autre endroit du morceau : s'il tombe loin de ce qui était prévu, la structure diffère.
     const near = taps.some((x) => Math.abs(x.bar - nextBar) <= 1)
-    const base = barTimes(starts, file.end, taps)
-    if (base && !near) {
+    const base = place(taps)
+    if (base && !near && !auto) {
       const bar = starts[1] ? (file.end - starts[0]!) / starts.length : 2
       const gap = t - base[nextBar]!
       setWarn(Math.abs(gap) > bar * 0.6 ? `Il y a ${Math.abs(gap).toFixed(1).replace('.', ',')} s d’écart avec ce qui était prévu. Soit ce n’est pas la bonne mesure, soit le MP3 et la tablature n’ont pas la même structure.` : null)
     }
     const kept = near ? taps : taps.filter((x) => Math.abs(x.bar - nextBar) > 8)
-    save([...kept.filter((x) => x.bar !== nextBar), { bar: nextBar, time: t }], shift)
+    save({ taps: [...kept.filter((x) => x.bar !== nextBar), { bar: nextBar, time: t }] })
     setNextBar(Math.min(nextBar + 1, file.bars.length - 1))
   }
   /** Se préparer à caler à partir d'une mesure : la musique repart un peu avant. */
   function goTo(bar: number) {
     if (!file) return
     setNextBar(bar)
-    const t = barTimes(starts, file.end, taps)
+    const t = place(taps)
     if (t) p.seek(Math.max(0, t[Math.max(0, bar - 2)]! + shift - 0.2))
     if (!p.playing) p.toggle()
   }
@@ -135,6 +179,8 @@ export default function TabTrialPage() {
 
   const track = file?.tracks[trackIndex]
   const groups = groupTaps(taps)
+  /** Écart entre ce qu'on entend et la tablature, en demi-tons. */
+  const gap = p.semitones + sync.tone
   const endBar = file ? Math.max(0, file.bars.length - 9) : 0
   const endDone = groups.some((g) => g.length >= 3 && g[0]!.bar >= file!.bars.length * 0.6)
   const startDone = groups.some((g) => g.length >= 3 && g[0]!.bar < file!.bars.length * 0.4)
@@ -175,25 +221,39 @@ export default function TabTrialPage() {
           <p className="mt-2 text-xs text-muted">
             Accordage {[...track.strings].reverse().join(' ')}{track.capo ? ` · capo ${track.capo}` : ''}
           </p>
-          {p.semitones !== 0 && (
+          {sync.tone !== 0 && p.semitones === 0 && (
             <p className="mt-2 border-l-2 border-outline px-3 py-1 text-sm">
-              {p.semitones > 0 ? `Son à +${p.semitones} : mets un capo en case ${track.capo + p.semitones}, ou joue ${p.semitones} case${p.semitones > 1 ? 's' : ''} plus haut.` : `Son à ${p.semitones} : accorde-toi ${-p.semitones} demi-ton${p.semitones < -1 ? 's' : ''} plus bas. Les chiffres ne changent pas.`}
+              Le MP3 est {Math.abs(sync.tone)} demi-ton{Math.abs(sync.tone) > 1 ? 's' : ''} plus {sync.tone > 0 ? 'haut' : 'bas'} que la tablature. Pour jouer dessus, règle la tonalité du lecteur à {sync.tone > 0 ? '−' : '+'}{Math.abs(sync.tone)}.
+            </p>
+          )}
+          {p.semitones !== 0 && gap !== 0 && (
+            <p className="mt-2 border-l-2 border-outline px-3 py-1 text-sm">
+              {gap > 0 ? `Le son est ${gap} demi-ton${gap > 1 ? 's' : ''} au-dessus de la tablature : mets un capo en case ${track.capo + gap}, ou joue ${gap} case${gap > 1 ? 's' : ''} plus haut.` : `Le son est ${-gap} demi-ton${gap < -1 ? 's' : ''} en dessous de la tablature : accorde-toi ${-gap} demi-ton${gap < -1 ? 's' : ''} plus bas. Les chiffres ne changent pas.`}
             </p>
           )}
 
-          {item && !calibrating && (
+          {item && !calibrating && phase !== 'cherche' && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <button onClick={() => { if (loop) { setLoop(null); p.clearAB() } setLooping(!looping && !loop) }} aria-pressed={looping || Boolean(loop)} className={`${chip(looping || Boolean(loop))} flex items-center gap-2`}><Repeat className="h-3.5 w-3.5" aria-hidden />{loop && !looping ? 'Enlever la boucle' : 'Boucle'}</button>
-              <button onClick={() => setCalibrating(true)} className={`${chip(false)} flex items-center gap-2`}><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />Caler</button>
+              <button onClick={() => { setNextBar(Math.max(0, times ? barAt(times, p.now()) : 0)); setCalibrating(true) }} className={`${chip(false)} flex items-center gap-2`}><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />{auto ? 'Corriger' : 'Caler'}</button>
               {looping && <span className="text-sm text-muted">{loop ? 'Touche la dernière mesure' : 'Touche la première mesure'}</span>}
             </div>
           )}
 
+          {item && phase === 'cherche' && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-muted" role="status">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-line border-t-accent" />
+              Calage automatique en cours, tu peux déjà écouter…
+            </p>
+          )}
+          {item && !calibrating && phase !== 'cherche' && message && <p className="mt-3 text-sm text-muted">{message}</p>}
+
           {item && calibrating && (
             <section className="sticky top-0 z-20 -mx-1 mt-3 rounded-[4px] border border-outline/50 bg-card p-3" aria-label="Calage">
               <p className="text-sm">
-                {!startDone ? '1. Lance la musique, puis tape au début de chaque mesure, au moins 4 fois de suite.' : !endDone ? '2. Fais pareil vers la fin, sinon le curseur se décale peu à peu.' : 'C’est calé. Écoute le résultat, et ajoute un repère au milieu si ça dérive.'}
+                {auto ? 'Touche la mesure où ça ne tombe pas juste : la musique repart un peu avant. Puis tape au début de chaque mesure, jusqu’à ce que ça retombe juste.' : !startDone ? '1. Lance la musique, puis tape au début de chaque mesure, au moins 4 fois de suite.' : !endDone ? '2. Fais pareil vers la fin, sinon le curseur se décale peu à peu.' : 'C’est calé. Écoute le résultat, et ajoute un repère au milieu si ça dérive.'}
               </p>
+              {message && !taps.length && !auto && <p className="mt-1 text-sm text-amber-300">{message}</p>}
               {!p.playing || !mine ? (
                 <button onClick={() => (mine ? p.toggle() : p.playQueue([item]))} className="mt-2 flex h-20 w-full items-center justify-center rounded-[4px] border border-outline/50 font-display text-lg font-semibold text-outline">Lancer la musique</button>
               ) : (
@@ -202,23 +262,35 @@ export default function TabTrialPage() {
                   <span className="text-xs text-muted">tape sur son premier temps</span>
                 </button>
               )}
-              <p className="mt-2 text-xs text-muted">
-                {taps.length ? `${taps.length} repères : ${groups.map((g) => (g.length > 1 ? `mesures ${file.bars[g[0]!.bar]!.number} à ${file.bars[g.at(-1)!.bar]!.number}` : `mesure ${file.bars[g[0]!.bar]!.number}`)).join(', ')}. ` : ''}Pour partir d’une autre mesure, touche-la dans la tablature.
-              </p>
+              {(taps.length > 0 || !auto) && (
+                <p className="mt-2 text-xs text-muted">
+                  {taps.length ? `${taps.length} repère${taps.length > 1 ? 's' : ''} : ${groups.map((g) => (g.length > 1 ? `mesures ${file.bars[g[0]!.bar]!.number} à ${file.bars[g.at(-1)!.bar]!.number}` : `mesure ${file.bars[g[0]!.bar]!.number}`)).join(', ')}. ` : ''}Pour partir d’une autre mesure, touche-la dans la tablature.
+                </p>
+              )}
               {warn && <p className="mt-2 text-sm text-amber-300">{warn}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
-                {startDone && !endDone && <Button type="button" variant="secondary" onClick={() => goTo(endBar)}>Aller vers la fin</Button>}
-                {startDone && <Button type="button" onClick={() => { setCalibrating(false); setWarn(null); p.seek(Math.max(0, times![0]! - 1)) }}>Écouter le résultat</Button>}
-                {taps.length > 0 && <Button type="button" variant="ghost" onClick={() => { save([], 0); setNextBar(0); setWarn(null); p.seek(0) }}>Recommencer</Button>}
+                {!auto && startDone && !endDone && <Button type="button" variant="secondary" onClick={() => goTo(endBar)}>Aller vers la fin</Button>}
+                {(auto || startDone) && <Button type="button" onClick={() => { setCalibrating(false); setWarn(null); setMessage(null); const g = auto && groups.at(-1); p.seek(Math.max(0, times![g ? Math.max(0, g[0]!.bar - 1) : 0]! - (g ? 0 : 1))) }}>Écouter le résultat</Button>}
+                {taps.length > 0 && <Button type="button" variant="ghost" onClick={() => { save({ taps: [], shift: 0 }); setNextBar(0); setWarn(null); if (!auto) p.seek(0) }}>{auto ? 'Annuler mes corrections' : 'Recommencer'}</Button>}
               </div>
               {times && (
-                <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-                  Curseur
-                  <button onClick={() => save(taps, shift + 0.03)} className="min-h-8 rounded-[3px] border border-line px-2.5">plus tard</button>
-                  <button onClick={() => save(taps, shift - 0.03)} className="min-h-8 rounded-[3px] border border-line px-2.5">plus tôt</button>
-                  {shift !== 0 && <span>{shift > 0 ? '+' : ''}{Math.round(shift * 1000)} ms</span>}
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  Tout le curseur
+                  <button onClick={() => save({ shift: shift - 0.03 })} className="min-h-8 rounded-[3px] border border-line px-2.5">plus tôt</button>
+                  <button onClick={() => save({ shift: shift + 0.03 })} className="min-h-8 rounded-[3px] border border-line px-2.5">plus tard</button>
+                  {Math.abs(shift) > 0.001 && <span>{shift > 0 ? '+' : ''}{Math.round(shift * 1000)} ms</span>}
                 </div>
               )}
+              <button
+                onClick={() => {
+                  setWarn(null)
+                  if (auto) { save({ auto: null, taps: [], shift: 0 }); setMessage(null); setNextBar(0); p.seek(0) } else void automatic()
+                }}
+                disabled={phase === 'cherche'}
+                className="ov mt-2 min-h-9 rounded-[3px] px-1 text-sm text-muted disabled:opacity-40"
+              >
+                {auto ? 'Tout caler à la main' : 'Caler automatiquement'}
+              </button>
             </section>
           )}
 

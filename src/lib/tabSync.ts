@@ -62,6 +62,18 @@ export function barTimes(starts: number[], end: number, taps: Tap[]): number[] |
   return out
 }
 
+/** Corrige à la main les mesures tapées d'un calage déjà fait ; les autres ne bougent pas. */
+export function correct(base: number[], taps: Tap[]): number[] {
+  const out = [...base]
+  for (const g of groupTaps(taps)) {
+    const gaps = g.map((t) => t.time - base[t.bar]!)
+    // Un appui raté entre deux bons ne compte pas : on garde la valeur du milieu.
+    g.forEach((t, k) => (out[t.bar] = base[t.bar]! + (k > 0 && k < g.length - 1 ? [gaps[k - 1]!, gaps[k]!, gaps[k + 1]!].sort((x, y) => x - y)[1]! : gaps[k]!)))
+  }
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i]!, out[i - 1]! + 0.02)
+  return out
+}
+
 /** Mesure en cours à l'instant t, ou -1 avant la première. */
 export function barAt(times: number[], t: number): number {
   let lo = 0

@@ -1,4 +1,5 @@
 import { importer, midi, type model, Settings } from '@coderline/alphatab'
+import type { ScoreNote } from './autoSync'
 
 /*
  * Tablatures : alphaTab lit le fichier (Guitar Pro, MusicXML), le dessin est à nous.
@@ -32,6 +33,8 @@ export interface TabFile {
   bars: { number: number; section: string | null; /** Début théorique, en secondes, au tempo du fichier. */ start: number }[]
   /** Fin théorique de la dernière mesure. */
   end: number
+  /** Toutes les notes de tous les instruments sauf la batterie, pour le calage automatique. */
+  notes: ScoreNote[]
 }
 
 const NOTE = ['do', 'do♯', 'ré', 'mi♭', 'mi', 'fa', 'fa♯', 'sol', 'la♭', 'la', 'si♭', 'si']
@@ -81,11 +84,25 @@ function toTab(score: model.Score, settings: Settings): TabFile {
       }),
     }
   })
+  const notes: ScoreNote[] = []
+  for (const p of played) {
+    const mb = p.masterBar
+    const from = p.startTime / 1000
+    const k = (p.endTime / 1000 - from) / (mb.calculateDuration() || 1)
+    for (const t of score.tracks)
+      for (const staff of t.staves) {
+        if (staff.isPercussion) continue
+        for (const voice of staff.bars[mb.index]?.voices ?? [])
+          for (const b of voice.beats)
+            for (const n of b.notes) if (!n.isDead && !n.isTieDestination) notes.push({ t: from + b.playbackStart * k, d: b.playbackDuration * k, p: n.realValue })
+      }
+  }
   return {
     title: score.title,
     artist: score.artist,
     tracks,
     bars: played.map((p) => ({ number: p.masterBar.index + 1, section: p.masterBar.section?.text || p.masterBar.section?.marker || null, start: p.startTime / 1000 })),
     end: (played.at(-1)?.endTime ?? 0) / 1000,
+    notes,
   }
 }
