@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Grip, useSortable } from './sortable'
 import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
 
 export interface ListSong {
@@ -18,17 +19,21 @@ export default function SongList({
   numbered = false,
   aside,
   highlight,
+  onReorder,
 }: {
   songs: ListSong[]
   cueFirst?: boolean
   numbered?: boolean
-  /** Petit texte ou badge à droite du titre (ex. date de répétition). */
+  /** Glisser-déposer : reçoit les morceaux dans leur nouvel ordre. */
+  onReorder?: (ids: string[]) => void
+  /** À droite du titre (ex. qui chante). */
   aside?: (songId: string) => ReactNode
   /** Morceaux mis en avant quand rien ne joue (ex. ceux du prochain concert). */
   highlight?: Set<string>
 }) {
   const player = usePlayer()
   const [items, setItems] = useState<QueueItem[] | null>(null)
+  const sort = useSortable(songs.map((s) => s.id), onReorder ?? (() => {}))
   const key = songs.map((s) => s.id).join(',')
 
   useEffect(() => {
@@ -57,15 +62,17 @@ export default function SongList({
   }
 
   return (
-    <ol className="stagger -mx-1.5 flex flex-col gap-1.5">
+    <ol ref={sort.list} className="stagger -mx-1.5 flex flex-col gap-1.5">
       {songs.map((s, k) => {
         const playable = items?.some((it) => it.songId === s.id)
         const isCurrent = player.current?.songId === s.id
         return (
           <li
             key={s.id}
+            style={onReorder && sort.rowStyle(k)}
             className={`flex min-h-10 items-center gap-3 rounded-sm border py-1.5 pr-1.5 pl-2.5 transition-colors duration-500 ${isCurrent ? 'active-soft' : highlight?.has(s.id) ? 'border-transparent bg-white/[0.03]' : 'border-transparent'}`}
           >
+            {onReorder && <Grip label={s.title} {...sort.handle(k)} />}
             {numbered && (
               <span className={`w-[22px] shrink-0 font-display text-xs tabular-nums ${isCurrent ? 'text-outline' : 'text-muted'}`}>
                 {String(k + 1).padStart(2, '0')}

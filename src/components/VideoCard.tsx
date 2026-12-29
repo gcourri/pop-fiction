@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { youtubeEmbed } from '../lib/format'
 import type { ConcertVideo } from '../lib/types'
+import PublicSwitch from './PublicSwitch'
 
 /** Une vidéo intégrée ; l'admin a l'interrupteur Privé / Public et ✕ pour la retirer. */
 export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVideo; fallbackTitle: string; onChange: () => void }) {
@@ -50,20 +51,7 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
         <span className="min-w-0 flex-1 truncate text-sm">{video.title || 'Vidéo'}</span>
         {isAdmin ? (
           <>
-            <button
-              onClick={togglePublic}
-              disabled={busy}
-              role="switch"
-              aria-checked={video.is_public}
-              aria-label="Visible sur la page publique"
-              title={video.is_public ? 'Visible sur la page publique — toucher pour la rendre privée' : 'Réservée au groupe — toucher pour la partager sur la page publique'}
-              className={`flex min-h-9 shrink-0 items-center gap-2 rounded-md border px-3 text-sm font-semibold disabled:opacity-60 ${video.is_public ? 'border-green-700 bg-green-950/60 text-green-400' : 'border-line text-muted'}`}
-            >
-              <span className={`relative h-4 w-7 rounded-full transition-colors ${video.is_public ? 'bg-green-600' : 'bg-line'}`} aria-hidden>
-                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${video.is_public ? 'left-3.5' : 'left-0.5'}`} />
-              </span>
-              {video.is_public ? 'Public' : 'Privé'}
-            </button>
+            <PublicSwitch on={video.is_public} busy={busy} onToggle={togglePublic} />
             <button onClick={remove} aria-label={`Retirer ${video.title || 'la vidéo'}`} title="Retirer la vidéo" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/10"><X className="h-4 w-4" aria-hidden /></button>
           </>
         ) : (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { removeAudio } from '../../../lib/audio'
 import { formatDuration, parseDuration } from '../../../lib/format'
 import { Button, Card, Field, Notice, Spinner } from '../../../components/ui'
 import ConcertForm from './ConcertForm'
@@ -29,9 +30,11 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
   }, [load])
 
   async function removeConcert() {
-    if (!confirm(`Supprimer définitivement « ${concert.title} » ?\n\nSes vidéos et l’historique des morceaux joués ce jour-là seront effacés. Les morceaux eux-mêmes restent.`)) return
+    if (!confirm(`Supprimer définitivement « ${concert.title} » ?\n\nSes vidéos, ses enregistrements et l’historique des morceaux joués ce jour-là seront effacés. Les morceaux eux-mêmes restent.`)) return
+    const { data: files } = await supabase.from('concert_audio').select('path').eq('concert_id', concert.id)
     const { error } = await supabase.rpc('concert_delete', { p_concert: concert.id })
     if (error) return setMsg({ kind: 'error', text: error.message })
+    await removeAudio(((files ?? []) as { path: string }[]).map((x) => x.path), 'recordings')
     onDeleted(`Concert « ${concert.title} » supprimé.`)
   }
 

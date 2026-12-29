@@ -15,20 +15,22 @@ interface Candidate { id: string; title: string; artist: string; status: SongSta
  * en direct, avec le champ pour écrire. Dans une répétition, on peut aussi proposer
  * un morceau pour le programme.
  */
-export default function Thread({ kind, target, programme, onProgramChange, compact = false }: {
+export default function Thread({ kind, target, programme, onProgramChange, compact = false, draft = '' }: {
   kind: ThreadKind
   target: string | null
   /** Morceaux déjà au programme de la répétition (pour les propositions). */
   programme?: Set<string>
   onProgramChange?: () => void
   compact?: boolean
+  /** Début de message déjà écrit. */
+  draft?: string
 }) {
   const key = threadKey(kind, target)
   const { isAdmin } = useAuth()
   const me = useMe()
   const look = useMemberLook()
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(draft)
   const [suggest, setSuggest] = useState(false)
   const [song, setSong] = useState('')
   const [candidates, setCandidates] = useState<Candidate[]>([])
@@ -201,6 +203,8 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
         <div className="flex items-end gap-2">
           <textarea
             rows={1}
+            autoFocus={Boolean(draft)}
+            onFocus={(e) => draft && e.target.value === draft && e.target.setSelectionRange(draft.length, draft.length)}
             maxLength={2000}
             value={body}
             onChange={(e) => setBody(e.target.value)}

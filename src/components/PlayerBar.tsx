@@ -1,10 +1,12 @@
-import { X } from 'lucide-react'
+import { Keyboard, Repeat, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type React from 'react'
 import { Logo } from './ui'
 import { formatDuration } from '../lib/format'
-import { MAX_SEMITONES, RATES, usePlayer, type LoopMode } from '../lib/player'
+import { rateLabel, ShortcutList, SpeedSlider, ToneControl, useShortcuts } from './PlayerControls'
+import { toneLabel } from '../lib/tone'
+import { usePlayer, type LoopMode } from '../lib/player'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import TabIcon from './TabIcon'
 import { DEFAULT_MIX, mixActive, STEM_LABEL, STEMS, stemGain, type Stem } from '../lib/stems'
@@ -56,12 +58,10 @@ export default function PlayerBar() {
   useEffect(() => {
     if (!p.current) document.documentElement.style.setProperty('--player-h', '0px')
   }, [p.current])
-  useEffect(() => {
-    if (!open) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [open])
+  const [speed, setSpeed] = useState(false)
+  const [help, setHelp] = useState(false)
+  const repeat = () => p.setLoop(LOOP_NEXT[p.loop])
+  useShortcuts({ open, close: () => setOpen(false), repeat, tab: () => tab && setTabOn(!tabOn), help: () => setHelp(!help) })
 
   if (!p.current) return null
   const c = p.current
@@ -82,7 +82,10 @@ export default function PlayerBar() {
       {!open ? (
         <div className="relative flex h-[58px] items-center gap-1 pr-1.5 pl-3.5">
           <button onClick={() => setOpen(true)} className="min-h-10 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
-            <span className="block truncate font-display text-sm font-medium">{c.title}</span>
+            <span className="flex items-center gap-2">
+              <span className="truncate font-display text-sm font-medium">{c.title}</span>
+              {p.semitones !== 0 && <span className="shrink-0 rounded-[3px] border border-accent/50 px-1 font-display text-[10px] leading-4 font-semibold text-accent" title="Tonalité changée">Ton {toneLabel(p.semitones)}</span>}
+            </span>
             <span className="block truncate text-xs text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
           </button>
           <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
@@ -117,7 +120,7 @@ export default function PlayerBar() {
           </div>
 
           <div className="px-4 text-center">
-            <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-xl leading-tight font-medium">{c.title}</Link>
+            {c.songId ? <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-xl leading-tight font-medium">{c.title}</Link> : <p className="font-display text-xl leading-tight font-medium">{c.title}</p>}
             <p className="mt-1 text-sm text-muted">{c.artist}</p>
             {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
           </div>
@@ -128,6 +131,8 @@ export default function PlayerBar() {
                 className={`ov h-7 min-w-10 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
               <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
                 className={`ov h-7 min-w-10 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.b != null ? 'bg-ink text-paper' : 'bg-white/[0.06] text-muted'}`}>OUT</button>
+              <button onClick={() => p.setAbLoop(!p.abLoop)} aria-pressed={p.abLoop} aria-label="Boucler entre In et Out" title={p.abLoop ? 'Le passage In → Out tourne en boucle' : 'Le passage In → Out est joué une seule fois'}
+                className={`ov flex h-7 w-8 items-center justify-center rounded-sm ${p.abLoop ? 'bg-accent/15 text-accent' : 'bg-white/[0.06] text-muted'}`}><Repeat className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
               {(p.ab.a != null || p.ab.b != null) && (
                 <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="ov flex h-7 w-7 items-center justify-center rounded-sm text-muted"><X className="h-3.5 w-3.5" aria-hidden /></button>
               )}
@@ -143,10 +148,10 @@ export default function PlayerBar() {
               <button className={`${ring} h-9 w-9`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[14px] w-[14px]" /></button>
             </div>
 
-            <div className="mt-3 grid grid-cols-[1fr_1fr_1.3fr] gap-1.5">
+            <div className="mt-3 grid grid-cols-2 gap-1.5">
               <Knob label="Répéter" on={p.loop !== 'off'} word={p.loop === 'one' ? 'Morceau' : p.loop === 'all' ? 'Programme' : 'Non'}>
                 <button
-                  onClick={() => p.setLoop(LOOP_NEXT[p.loop])}
+                  onClick={repeat}
                   aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
                   title={LOOP_LABEL[p.loop]}
                   className={`ov relative flex h-7 w-7 items-center justify-center rounded-sm ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
@@ -155,20 +160,12 @@ export default function PlayerBar() {
                   {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
                 </button>
               </Knob>
-              <Knob label="Vitesse" on={p.rate !== 1} word={p.rate === 1 ? 'Normale' : p.rate < 1 ? 'Ralentie' : 'Accélérée'}>
-                <select
-                  value={p.rate}
-                  onChange={(e) => p.setRate(Number(e.target.value))}
-                  aria-label="Vitesse de lecture"
-                  className={`h-7 appearance-none bg-transparent px-1 text-center text-sm font-medium ${p.rate !== 1 ? 'text-accent' : ''}`}
-                >
-                  {RATES.map((r) => <option key={r} value={r} className="bg-paper text-base">{String(r).replace('.', ',')}×</option>)}
-                </select>
-              </Knob>
-              <Knob label="Ton" on={p.semitones !== 0} word={p.semitones === 0 ? 'Original' : `${p.semitones > 0 ? '+' : '−'}${Math.abs(p.semitones)} demi-ton${Math.abs(p.semitones) > 1 ? 's' : ''}`}>
-                <PitchControl />
+              <Knob label="Vitesse" on={p.rate !== 1} word={p.rate === 1 ? 'Normale' : 'Ralentie'}>
+                <button onClick={() => setSpeed(!speed)} aria-expanded={speed} aria-label={`Vitesse ${rateLabel(p.rate)}. Toucher pour régler.`} className={`ov h-7 min-w-14 rounded-sm px-2 text-sm font-medium tabular-nums ${p.rate !== 1 || speed ? 'bg-accent/15 text-accent' : 'bg-white/[0.06]'}`}>{rateLabel(p.rate)}</button>
               </Knob>
             </div>
+            {speed && <div className="reveal mt-1.5 rounded-sm bg-black/15 px-2.5"><SpeedSlider /></div>}
+            <div className="mt-1.5 rounded-sm bg-black/15 px-2.5 py-0.5"><ToneControl /></div>
             {p.stemsAvailable && <Mixer />}
           </div>
 
@@ -191,6 +188,11 @@ export default function PlayerBar() {
               </ol>
             </section>
           )}
+
+          <div className="mt-4 hidden px-1 lg:block">
+            <button onClick={() => setHelp(!help)} aria-expanded={help} className="flex min-h-8 items-center gap-2 text-xs text-muted hl"><Keyboard className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Raccourcis clavier</button>
+            {help && <div className="mt-2"><ShortcutList /></div>}
+          </div>
         </div>
       )}
     </div>
@@ -293,10 +295,6 @@ export function Timeline({ slim = false }: { slim?: boolean }) {
     if (drag.current === 'a' && p.ab.a != null) p.seek(p.ab.a)
     drag.current = null
   }
-  function key(e: React.KeyboardEvent) {
-    if (e.key === 'ArrowRight') p.seek(Math.min(dur, p.time + 5))
-    if (e.key === 'ArrowLeft') p.seek(Math.max(0, p.time - 5))
-  }
 
   const marker = (kind: 'a' | 'b') => {
     const t = kind === 'a' ? p.ab.a : p.ab.b
@@ -331,7 +329,6 @@ export function Timeline({ slim = false }: { slim?: boolean }) {
         aria-valuemax={Math.floor(dur)}
         aria-valuenow={Math.floor(p.time)}
         aria-valuetext={formatDuration(Math.floor(p.time)) ?? ''}
-        onKeyDown={key}
         onPointerDown={start('seek')}
         onPointerMove={(e) => drag.current && apply(e.clientX)}
         onPointerUp={end}
@@ -349,33 +346,9 @@ export function Timeline({ slim = false }: { slim?: boolean }) {
       </div>
       {slim ? <span className="min-w-8 text-right text-xs text-muted tabular-nums">{dur ? clock(dur) : '--:--'}</span> : <div className="mx-2 -mt-1 flex justify-between text-xs text-muted tabular-nums">
         <span className="font-medium text-ink">{formatDuration(Math.floor(p.time))}</span>
-        {(p.ab.a != null || p.ab.b != null) && <span className="text-ink">Boucle {formatDuration(Math.floor(p.ab.a ?? 0))} → {formatDuration(Math.floor(p.ab.b ?? dur))}</span>}
+        {(p.ab.a != null || p.ab.b != null) && <span className="text-ink">{p.abLoop ? 'Boucle' : 'Passage'} {formatDuration(Math.floor(p.ab.a ?? 0))} → {formatDuration(Math.floor(p.ab.b ?? dur))}</span>}
         <span>{dur ? formatDuration(Math.floor(dur)) : '--:--'}</span>
       </div>}
-    </div>
-  )
-}
-
-/** ♭ / ♯ : transposer le morceau par demi-tons, sans changer le tempo. Toucher le nombre revient à l'original. */
-export function PitchControl() {
-  const p = usePlayer()
-  const n = p.semitones
-  const off = !p.pitchAvailable
-  const label = n === 0 ? '0' : n > 0 ? `+${n}` : `−${-n}`
-  const why = off ? 'Tonalité modifiable seulement pour les fichiers déposés sur le site' : undefined
-  const b = 'ov flex h-7 w-7 items-center justify-center rounded-sm bg-white/[0.08] text-sm font-medium disabled:opacity-30'
-  return (
-    <div
-      className={`flex items-center gap-1 ${n !== 0 && !off ? 'text-accent' : ''}`}
-      title={why ?? 'Tonalité (demi-tons)'}
-      role="group"
-      aria-label="Tonalité"
-    >
-      <button className={b} disabled={off || n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton">♭</button>
-      <button className="ov h-7 min-w-5 text-sm font-medium disabled:opacity-60" disabled={off || n === 0} onClick={() => p.setSemitones(0)} aria-label={`Tonalité ${label} demi-ton${Math.abs(n) > 1 ? 's' : ''}${n !== 0 ? ', toucher pour revenir à l’original' : ''}`}>
-        {label}
-      </button>
-      <button className={b} disabled={off || n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton">♯</button>
     </div>
   )
 }

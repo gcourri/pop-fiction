@@ -9,6 +9,10 @@ import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Ve
 import TabPanel from '../components/song/TabPanel'
 import Info, { type SongInfo } from '../components/song/Info'
 import Players from '../components/song/Players'
+import ToneRow from '../components/song/ToneRow'
+import Singers from '../components/Singers'
+import { useSingers } from '../lib/singers'
+import { usePlayer } from '../lib/player'
 import Played from '../components/song/Played'
 import Thread from '../components/Thread'
 import { threadKey, useChatSettings, useThreads } from '../lib/chat'
@@ -19,6 +23,7 @@ interface Song extends SongInfo {
   artist: string
   status: SongStatus
   reference_version_id: string | null
+  play_semitones: number
 }
 interface Member { id: string; display_name: string; active: boolean }
 type Tab = 'youtube' | 'audio' | 'tablature' | 'perso' | 'infos' | 'commentaires' | 'concerts'
@@ -35,6 +40,8 @@ export default function SongPage() {
   const [error, setError] = useState<string | null>(null)
   const chat = useChatSettings()
   const threads = useThreads()
+  const { tones } = usePlayer()
+  const { singers, toggle: toggleSinger } = useSingers(id ? [id] : [])
   const unread = (threads?.find((t) => t.thread_key === threadKey('morceau', id ?? null))?.unread ?? 0) > 0
 
   const loadVersions = useCallback(async () => {
@@ -47,7 +54,7 @@ export default function SongPage() {
     if (!id) return
     setTab(null)
     Promise.all([
-      supabase.from('songs').select('id, title, artist, status, reference_version_id, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
+      supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).eq('thread_key', `s:${id}`),
       supabase.from('performances').select('song_id', { count: 'exact', head: true }).eq('song_id', id),
@@ -86,7 +93,7 @@ export default function SongPage() {
   }
 
   const shared = versions.filter((v) => !v.private)
-  const common = { song, reload: loadVersions, onReferenceChange: (rid: string | null) => setSong({ ...song, reference_version_id: rid }) }
+  const common = { song: { ...song, play_semitones: tones.get(song.id) ?? song.play_semitones }, reload: loadVersions, onReferenceChange: (rid: string | null) => setSong({ ...song, reference_version_id: rid }) }
   const nYT = shared.filter(isYouTube).length
   const nAudio = shared.length - nYT
   const nPerso = versions.length - shared.length
@@ -145,7 +152,14 @@ export default function SongPage() {
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>
 
-      <Players songId={song.id} members={members} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Players songId={song.id} members={members} />
+        <section className="flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold text-muted">Chant</h2>
+          {singers && <Singers title={song.title} ids={singers.get(song.id) ?? []} members={members.filter((m) => m.active)} onToggle={(m) => toggleSinger(song.id, m)} size={28} />}
+        </section>
+        <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} />
+      </div>
 
       <div className="flex flex-wrap gap-2" role="tablist">
         {tabs.map((t) => (
@@ -167,7 +181,7 @@ export default function SongPage() {
         <div key={tab} role="tabpanel" className="reveal">
           {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
           {tab === 'audio' && <AudioTab {...common} versions={shared} />}
-          {tab === 'tablature' && <TabPanel song={song} versions={versions} />}
+          {tab === 'tablature' && <TabPanel song={common.song} versions={versions} />}
           {tab === 'perso' && <PersoTab {...common} versions={versions} />}
           {tab === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
           {tab === 'commentaires' && <Thread kind="morceau" target={song.id} />}

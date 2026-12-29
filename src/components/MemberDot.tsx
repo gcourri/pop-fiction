@@ -15,10 +15,10 @@ export function DotFace({ label, color, size, muted = false, dashed = false }: {
 
 /**
  * Pastille d'un membre (sa couleur et ses initiales). Le nom complet apparaît au survol ou au toucher.
- * Avec `note`, la note donnée (1 à 5) s'ajoute au nom ; `muted` pâlit la pastille (absent, pas encore répondu).
+ * Avec `note`, la note donnée (0 à 5) s'ajoute au nom ; `muted` pâlit la pastille (absent, pas encore répondu).
  */
 export default function MemberDot({ name, label, color, note, muted = false, dashed = false, size = 28 }: { name: string; label: string; color?: string; note?: number; muted?: boolean; dashed?: boolean; size?: number }) {
-  const full = note ? `${name} · ${note}/5` : name
+  const full = note !== undefined ? `${name} · ${note}/5` : name
   return (
     <span tabIndex={0} className="group relative inline-block shrink-0 outline-none" aria-label={full}>
       <DotFace label={label} color={color} size={size} muted={muted} dashed={dashed} />

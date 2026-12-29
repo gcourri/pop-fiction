@@ -34,7 +34,7 @@ export default function TabPanel({ song, versions }: { song: SongLite; versions:
   }, [song.id, song.reference_version_id, versions])
 
   const { sync, busy: searching, error: syncError, retry } = useTabSync(tab, file, item ?? null)
-  const { index, track, set } = useTrack(tab, file, sync?.tone ?? 0)
+  const { index, track, set } = useTrack(tab, file, (sync?.tone ?? 0) + (song.play_semitones ?? 0))
 
   async function add(f: File | undefined) {
     if (!f) return

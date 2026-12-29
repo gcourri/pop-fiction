@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { formatDuration } from '../../../lib/format'
 import { STATUS_LABEL, type SongStatus } from '../../../lib/types'
+import { Grip, useSortable } from '../../../components/sortable'
 import { Button, Notice, Spinner } from '../../../components/ui'
 import type { ConcertRow } from './shared'
 
@@ -41,14 +42,11 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
     return true
   }
 
-  async function move(i: number, dir: -1 | 1) {
-    if (!program) return
-    const order = program.map((p) => p.song_id)
-    const j = i + dir
-    if (j < 0 || j >= order.length) return
-    ;[order[i], order[j]] = [order[j]!, order[i]!]
-    if (await rpc('concert_reorder', { p_concert: concert.id, p_songs: order })) load()
-  }
+  const sort = useSortable((program ?? []).map((p) => p.song_id), async (order) => {
+    setProgram(order.map((id) => program!.find((p) => p.song_id === id)!))
+    await rpc('concert_reorder', { p_concert: concert.id, p_songs: order })
+    load()
+  })
 
   async function add(s: Candidate) {
     if (await rpc('concert_add_song', { p_concert: concert.id, p_song: s.id })) {
@@ -117,16 +115,15 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
       {program.length === 0 ? (
         <p className="text-muted">Le programme est vide.</p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol ref={sort.list} className="flex flex-col gap-2">
           {program.map((p, i) => (
-            <li key={p.song_id} className="flex items-center gap-1 rounded-xl border border-line bg-card px-2 py-1">
+            <li key={p.song_id} style={sort.rowStyle(i)} className="flex items-center gap-1 rounded-sm border border-line bg-card px-2 py-1">
+              <Grip label={p.songs.title} {...sort.handle(i)} />
               <span className="w-6 shrink-0 text-center font-semibold text-muted">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate">
                 <span className="font-semibold">{p.songs.title}</span>
                 {p.songs.artist && <span className="text-muted"> — {p.songs.artist}</span>}
               </span>
-              <button aria-label="Monter" disabled={busy || i === 0} onClick={() => move(i, -1)} className="min-h-9 min-w-11 rounded-lg text-lg hover:bg-accent-soft disabled:opacity-30">↑</button>
-              <button aria-label="Descendre" disabled={busy || i === program.length - 1} onClick={() => move(i, 1)} className="min-h-9 min-w-11 rounded-lg text-lg hover:bg-accent-soft disabled:opacity-30">↓</button>
               <button aria-label={`Retirer ${p.songs.title}`} disabled={busy} onClick={() => remove(p)} className="min-h-9 min-w-11 rounded-lg text-red-400 hover:bg-red-950/50 disabled:opacity-30">✕</button>
             </li>
           ))}

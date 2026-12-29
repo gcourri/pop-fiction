@@ -1,6 +1,9 @@
 import { supabase } from './supabase'
 
-const MAX_AUDIO_BYTES = 20 * 1024 * 1024
+const MO = 1024 * 1024
+/** audio : fichiers des morceaux ; recordings : enregistrements des concerts. */
+const MAX_MB = { audio: 20, recordings: 50 }
+export type AudioBucket = keyof typeof MAX_MB
 
 const BY_EXT: Record<string, string> = {
   mp3: 'audio/mpeg',
@@ -23,16 +26,17 @@ function audioType(file: File): { ext: string; mime: string } | null {
   return { ext: BY_EXT[ext] ? ext : mime.split('/')[1]!.replace('x-', '').replace('mpeg', 'mp3'), mime }
 }
 
-export async function uploadAudio(songId: string, file: File): Promise<{ path?: string; error?: string }> {
-  if (file.size > MAX_AUDIO_BYTES) return { error: 'Fichier trop lourd : 20 Mo maximum.' }
+/** folder : l'identifiant du morceau (audio) ou du concert (recordings). */
+export async function uploadAudio(folder: string, file: File, bucket: AudioBucket = 'audio'): Promise<{ path?: string; error?: string }> {
+  if (file.size > MAX_MB[bucket] * MO) return { error: `Fichier trop lourd : ${MAX_MB[bucket]} Mo maximum.` }
   const t = audioType(file)
   if (!t) return { error: 'Ce fichier n’est pas un enregistrement audio reconnu (mp3, m4a, wav, ogg…).' }
-  const path = `${songId}/${crypto.randomUUID()}.${t.ext}`
-  const { error } = await supabase.storage.from('audio').upload(path, file, { contentType: t.mime, upsert: false })
+  const path = `${folder}/${crypto.randomUUID()}.${t.ext}`
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: t.mime, upsert: false })
   if (error) return { error: 'L’envoi a échoué. Vérifie ta connexion et réessaie.' }
   return { path }
 }
 
-export async function removeAudio(paths: string[]) {
-  if (paths.length) await supabase.storage.from('audio').remove(paths)
+export async function removeAudio(paths: string[], bucket: AudioBucket = 'audio') {
+  if (paths.length) await supabase.storage.from(bucket).remove(paths)
 }

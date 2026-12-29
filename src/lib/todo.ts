@@ -44,7 +44,7 @@ export function useTodo() {
       const answered = new Set(((a.data ?? []) as { rehearsal_id: string }[]).map((x) => x.rehearsal_id))
       setReps(
         ((r.data ?? []) as RRow[])
-          .filter((x) => (x.status === 'a_fixer' ? !x.rehearsal_options.some((o) => o.option_answers.some((y) => y.member_id === me.id)) : !answered.has(x.id)))
+          .filter((x) => (x.status === 'a_fixer' ? !x.rehearsal_options.every((o) => o.option_answers.some((y) => y.member_id === me.id)) : !answered.has(x.id)))
           .map((x) => ({ id: x.id, date: x.date, fix: x.status === 'a_fixer' })),
       )
     })

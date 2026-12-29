@@ -34,6 +34,17 @@ export interface ConcertVideo {
   is_public: boolean
 }
 
+/** Enregistrement audio d'un concert passé. */
+export interface ConcertAudio {
+  id: string
+  concert_id: string
+  title: string
+  path: string
+  is_public: boolean
+  added_by: string | null
+  created_at: string
+}
+
 export const STATUS_LABEL: Record<SongStatus, string> = {
   en_vote: 'En vote',
   refuse: 'Refusé',

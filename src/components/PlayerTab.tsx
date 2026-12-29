@@ -1,15 +1,17 @@
 import { ChevronDown, Pause, Play, Repeat, SlidersVertical } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { RATES, usePlayer, type QueueItem } from '../lib/player'
+import { usePlayer, type QueueItem } from '../lib/player'
 import { isPlaced, place, useTabFile, useTabSync, useTrack, type SongTab } from '../lib/songTab'
 import { barAt } from '../lib/tabSync'
 import { tabChip } from './song/TabPanel'
 import TabCalibration from './TabCalibration'
 import TabIcon from './TabIcon'
 import TabView from './TabView'
-import { Mixer, PitchControl, Timeline } from './PlayerBar'
+import { Mixer, Timeline } from './PlayerBar'
+import { rateLabel, SpeedSlider, ToneControl } from './PlayerControls'
+import { toneLabel } from '../lib/tone'
 
-type Panel = 'reglages' | 'ton' | 'pistes' | 'caler'
+type Panel = 'reglages' | 'vitesse' | 'ton' | 'pistes' | 'caler'
 const EMPTY = { auto: null, tone: 0, taps: [], shift: 0, quality: 'ok' as const }
 
 /** Lecteur agrandi avec la tablature : elle prend la place, les commandes se resserrent en bas. */
@@ -51,6 +53,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
     if (picking != null) {
       const from = Math.min(picking, i)
       setPicking(null)
+      p.setAbLoop(true, false)
       p.setMarkers({ a: times[from]! + 0.005, b: times[Math.max(picking, i) + 1]! })
       return p.seek(times[from]! + 0.005)
     }
@@ -131,7 +134,8 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
                   {sync && <Row label={placed ? 'Le curseur tombe à côté' : 'Pas encore calée'}><button onClick={calibrate} className={tabChip(false)}>{placed ? 'Corriger' : 'Caler'}</button></Row>}
                 </>
               )}
-              {panel === 'ton' && <Row label="Ton"><PitchControl /></Row>}
+              {panel === 'vitesse' && <SpeedSlider />}
+              {panel === 'ton' && <ToneControl />}
               {panel === 'pistes' && <Mixer />}
               {calibrating && <TabCalibration file={file} sync={sync ?? EMPTY} save={save} retry={retry} bar={nextBar} setBar={setNextBar} goTo={goTo} onClose={() => setPanel(null)} />}
             </div>
@@ -140,11 +144,9 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
           {p.error && <p className="pb-1 text-center text-xs text-red-400">{p.error}</p>}
           <div className="flex items-center gap-2">
             <button onClick={toggleLoop} disabled={!placed && !looping} aria-pressed={looping || picking != null} aria-label={looping ? 'Enlever la boucle' : 'Boucle sur des mesures'} className={`${key(looping || picking != null)} disabled:opacity-35`}><Repeat className="h-4 w-4" strokeWidth={1.6} aria-hidden /></button>
-            <select value={p.rate} onChange={(e) => p.setRate(Number(e.target.value))} aria-label="Vitesse de lecture" className={`${key(p.rate !== 1)} appearance-none text-center [text-align-last:center]`}>
-              {RATES.map((r) => <option key={r} value={r} className="bg-paper text-base">{String(r).replace('.', ',')}×</option>)}
-            </select>
+            <button onClick={() => show('vitesse')} aria-expanded={panel === 'vitesse'} aria-label={`Vitesse ${rateLabel(p.rate)}`} className={`${key(p.rate !== 1 || panel === 'vitesse')} tabular-nums`}>{rateLabel(p.rate)}</button>
             <button onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'} className="ov flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-paper">{p.playing ? <Pause className="h-[18px] w-[18px] fill-current" strokeWidth={0} aria-hidden /> : <Play className="ml-0.5 h-[18px] w-[18px] fill-current" strokeWidth={0} aria-hidden />}</button>
-            <button onClick={() => show('ton')} aria-expanded={panel === 'ton'} disabled={!p.pitchAvailable} className={`${key(p.semitones !== 0 || panel === 'ton')} whitespace-nowrap disabled:opacity-35`}>Ton {p.semitones > 0 ? '+' : p.semitones < 0 ? '−' : ''}{Math.abs(p.semitones)}</button>
+            <button onClick={() => show('ton')} aria-expanded={panel === 'ton'} disabled={!p.pitchAvailable} className={`${key(p.semitones !== 0 || panel === 'ton')} whitespace-nowrap disabled:opacity-35`}>Ton {toneLabel(p.semitones)}</button>
             <button onClick={() => show('pistes')} aria-expanded={panel === 'pistes'} disabled={!p.stemsAvailable} aria-label="Pistes séparées" className={`${key(p.stemsAvailable && (p.stemsOn || panel === 'pistes'))} disabled:opacity-35`}><SlidersVertical className="h-4 w-4" strokeWidth={1.6} aria-hidden /></button>
           </div>
         </div>

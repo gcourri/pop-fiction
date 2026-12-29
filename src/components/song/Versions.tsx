@@ -8,7 +8,7 @@ import { usePlayer, versionSource } from '../../lib/player'
 import { KIND_LABEL, type SongVersion } from '../../lib/types'
 import { Button, Notice } from '../ui'
 
-export interface SongLite { id: string; title: string; artist: string; reference_version_id: string | null }
+export interface SongLite { id: string; title: string; artist: string; reference_version_id: string | null; play_semitones?: number }
 
 const versionName = (v: SongVersion) => v.label || KIND_LABEL[v.kind]
 export const isYouTube = (v: SongVersion) => Boolean(v.url && youtubeId(v.url))
@@ -234,7 +234,7 @@ function AudioRows(props: Common) {
   function play(v: SongVersion) {
     const key = `${song.id}:${v.id}`
     if (player.current?.key === key) return player.toggle()
-    const items = playable.map((x) => ({ key: `${song.id}:${x.id}`, songId: song.id, title: song.title, artist: song.artist, label: versionName(x), source: versionSource(x)! }))
+    const items = playable.map((x) => ({ key: `${song.id}:${x.id}`, songId: song.id, title: song.title, artist: song.artist, label: versionName(x), source: versionSource(x)!, tone: x.private ? null : (song.play_semitones ?? 0) }))
     player.playQueue(items, items.findIndex((i) => i.key === key))
   }
   return (

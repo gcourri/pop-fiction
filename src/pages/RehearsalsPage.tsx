@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -10,6 +10,7 @@ import type { Rehearsal, SongStatus } from '../lib/types'
 import { Button, EmptyState, Field, Notice, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
 import Thread from '../components/Thread'
+import { Grip, useSortable } from '../components/sortable'
 
 interface Song { id: string; title: string; artist: string }
 interface Candidate extends Song { status: SongStatus }
@@ -18,7 +19,7 @@ interface ConcertRow { id: string; title: string; date: string | null; concert_s
 interface Member { id: string; display_name: string; active: boolean }
 type Presence = 'present' | 'absent' | 'peut_etre'
 type Avail = 'oui' | 'peut_etre' | 'non'
-interface Option { id: string; rehearsal_id: string; date: string; start_time: string | null; end_time: string | null; option_answers: { member_id: string; answer: Avail }[] }
+interface Option { id: string; rehearsal_id: string; date: string; place: string | null; start_time: string | null; end_time: string | null; option_answers: { member_id: string; answer: Avail }[] }
 
 /** Date du jour au format AAAA-MM-JJ, en heure locale. */
 function today() {
@@ -59,8 +60,8 @@ function MyState({ state }: { state: 'ok' | 'may' | 'no' | 'todo' | null }) {
 function shareText(r: RehearsalRow, options: Option[]) {
   const url = `${window.location.origin}${window.location.pathname}#/?r=${r.id}`
   if (r.status === 'a_fixer') {
-    const dates = options.map((o) => [cap(formatDate(o.date, { weekday: 'long', day: 'numeric', month: 'long' })), hours(o)].filter(Boolean).join(' '))
-    return `Pop Fiction · Date de répète à choisir${r.place ? ` (${r.place})` : ''}\n${dates.join('\n')}\n${r.deadline ? `Réponds avant le ${shortDay(r.deadline)} : ` : 'Réponds ici : '}${url}`
+    const dates = options.map((o) => [longDay(o.date), o.place].filter(Boolean).join(' · '))
+    return `Pop Fiction · Dates de répète à choisir${r.place ? ` (${r.place})` : ''}\n${dates.join('\n')}\n${r.deadline ? `Réponds avant le ${shortDay(r.deadline)} : ` : 'Réponds ici : '}${url}`
   }
   return `Pop Fiction · Répète ${longDay(r.date).toLowerCase()}${hours(r) ? `, ${hours(r)}` : ''}${r.place ? `, ${r.place}` : ''}\nTu viens ? ${url}`
 }
@@ -95,7 +96,7 @@ export default function RehearsalsPage() {
     const [r, c, o, a, m] = await Promise.all([
       supabase.from('rehearsals').select('*, rehearsal_songs(song_id, position, songs(id, title, artist))').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('concerts').select('id, title, date, concert_songs(song_id, songs(id, title, artist))').eq('status', 'en_preparation').order('date', { nullsFirst: false }),
-      supabase.from('rehearsal_options').select('id, rehearsal_id, date, start_time, end_time, option_answers(member_id, answer)').order('date').order('start_time', { nullsFirst: true }),
+      supabase.from('rehearsal_options').select('id, rehearsal_id, date, start_time, end_time, place, option_answers(member_id, answer)').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('rehearsal_attendance').select('rehearsal_id, presence').eq('member_id', me.id),
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
     ])
@@ -126,7 +127,7 @@ export default function RehearsalsPage() {
   function state(r: RehearsalRow): 'ok' | 'may' | 'no' | 'todo' | null {
     if (r.status === 'a_fixer') {
       const opts = optionsOf(r.id)
-      return opts.some((o) => o.option_answers.some((x) => x.member_id === me.id)) ? 'ok' : 'todo'
+      return opts.every((o) => o.option_answers.some((x) => x.member_id === me.id)) ? 'ok' : 'todo'
     }
     const p = mine.get(r.id)
     if (p === 'present') return 'ok'
@@ -240,8 +241,8 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
         <span className="min-w-0 flex-1">
           {fix ? (
             <>
-              <span className="block truncate text-base font-medium">Date à choisir</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">{[`${n} date${n > 1 ? 's' : ''}`, r.deadline && `avant le ${shortDay(r.deadline)}`, !r.deadline && r.place].filter(Boolean).join(' · ')}</span>
+              <span className="block truncate text-base font-medium">{r.place ?? 'Dates à choisir'}</span>
+              <span className="mt-0.5 block truncate text-sm text-muted">{[`${n} date${n > 1 ? 's' : ''} à choisir`, r.deadline && `avant le ${shortDay(r.deadline)}`].filter(Boolean).join(' · ')}</span>
             </>
           ) : (
             <>
@@ -273,6 +274,8 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
   const { isAdmin } = useAuth()
   const [presence, setPresence] = useState<{ member_id: string; presence: Presence }[]>([])
   const [editing, setEditing] = useState(false)
+  /** Discussion ouverte à propos d'une date : le message est déjà commencé. */
+  const [talk, setTalk] = useState<{ text: string; n: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const past = isPast(r)
@@ -332,7 +335,7 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
   return (
     <div>
       <div className="flex items-start justify-between gap-3 pt-3">
-        {r.note ? <p className="min-w-0 whitespace-pre-line text-sm text-ink/90">{r.note}</p> : fix && r.place ? <p className="text-sm text-muted">{r.place}</p> : <span />}
+        {r.note ? <p className="min-w-0 whitespace-pre-line text-sm text-ink/90">{r.note}</p> : <span className="pt-0.5 text-xs text-muted">{fix && options[0] && options.every((o) => hours(o) === hours(options[0]!)) ? hours(options[0]) : ''}</span>}
         <span className="-mt-1.5 -mr-1.5 flex shrink-0">
           {!past && <WhatsAppButton text={shareText(r, options)} />}
           {isAdmin && (
@@ -344,14 +347,14 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
       </div>
 
       {fix ? (
-        <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} onChange={onChange} />
+        <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} onChange={onChange} onTalk={(text) => setTalk({ text, n: (talk?.n ?? 0) + 1 })} />
       ) : (
         <PresenceBlock r={r} past={past} presence={presence} active={active} busy={busy} onAnswer={async (p) => { if (await rpc('set_my_presence', { p_rehearsal: r.id, p_presence: p })) { await loadPresence(); onChange() } }} />
       )}
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
 
-      <Fold title="Programme" count={songs.length}>
+      {!fix && <Fold title="Programme" count={songs.length}>
         {alert}
         {isAdmin && (
           <div className="flex justify-end">
@@ -374,10 +377,10 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
             ))}
           </ol>
         )}
-      </Fold>
+      </Fold>}
 
-      <Fold title="Discussion" dot={unread}>
-        <Thread kind="repetition" target={r.id} programme={new Set(songs.map((s) => s.id))} onProgramChange={onChange} compact />
+      <Fold key={talk?.n ?? 0} title="Discussion" dot={unread} start={Boolean(talk)}>
+        <Thread draft={talk?.text} kind="repetition" target={r.id} programme={new Set(songs.map((s) => s.id))} onProgramChange={onChange} compact />
       </Fold>
     </div>
   )
@@ -448,8 +451,11 @@ function PresenceBlock({ r, past, presence, active, busy, onAnswer }: {
   )
 }
 
-/** Répète à fixer : chacun dit, pour chaque date, s'il est dispo ; l'admin retient une date. */
-function DatePoll({ r, options, active, members, busy, rpc, onChange }: {
+/**
+ * Répète à fixer : un tableau, les dates côte à côte, une ligne par membre. Ma ligne, en haut, sert à répondre.
+ * L'admin coche une ou plusieurs dates et les valide ensemble.
+ */
+function DatePoll({ r, options, active, members, busy, rpc, onChange, onTalk }: {
   r: RehearsalRow
   options: Option[]
   active: Member[]
@@ -457,114 +463,163 @@ function DatePoll({ r, options, active, members, busy, rpc, onChange }: {
   busy: boolean
   rpc: (fn: string, args: Record<string, unknown>) => Promise<boolean>
   onChange: () => void
+  onTalk: (text: string) => void
 }) {
   const { isAdmin } = useAuth()
   const me = useMe()
   const look = useMemberLook()
-  const [adding, setAdding] = useState(false)
-  const [nd, setNd] = useState({ date: '', start: options[0]?.start_time?.slice(0, 5) ?? '20:00', end: options[0]?.end_time?.slice(0, 5) ?? '23:00' })
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [nd, setNd] = useState({ date: '', place: '' })
+  /** Mes réponses, affichées dès le toucher sans attendre le serveur. */
+  const [quick, setQuick] = useState<Map<string, Avail | null>>(new Map())
+  useEffect(() => setQuick(new Map()), [options])
 
-  const activeIds = new Set(active.map((m) => m.id))
-  const score = (o: Option) => {
-    const a = o.option_answers.filter((x) => activeIds.has(x.member_id))
-    return a.filter((x) => x.answer === 'oui').length * 10 + a.filter((x) => x.answer === 'peut_etre').length
+  const answerOf = (o: Option, id: string): Avail | undefined => {
+    if (id === me.id && quick.has(o.id)) return quick.get(o.id) ?? undefined
+    return o.option_answers.find((x) => x.member_id === id)?.answer
   }
-  const best = [...options].sort((a, b) => score(b) - score(a) || a.date.localeCompare(b.date))[0]
-  const answered = active.filter((m) => options.some((o) => o.option_answers.some((x) => x.member_id === m.id)))
-  const missing = active.filter((m) => !answered.includes(m))
+  const count = (o: Option, a: Avail) => active.filter((m) => answerOf(o, m.id) === a).length
+  const score = (o: Option) => count(o, 'oui') * 100 + count(o, 'peut_etre')
+  const top = Math.max(...options.map(score))
+  const others = active.filter((m) => m.id !== me.id)
+  const chosen = options.filter((o) => picked.has(o.id))
+  const samePlace = options.every((o) => (o.place ?? r.place) === (options[0]?.place ?? r.place))
+  const sameHours = options.every((o) => hours(o) === hours(options[0]!))
   const name = (id: string) => members.find((m) => m.id === id)?.display_name ?? 'Ancien membre'
 
   async function answer(o: Option, a: Avail) {
-    const cur = o.option_answers.find((x) => x.member_id === me.id)?.answer
-    if (await rpc('answer_option', { p_option: o.id, p_answer: cur === a ? null : a })) onChange()
+    const next = answerOf(o, me.id) === a ? null : a
+    setQuick(new Map(quick).set(o.id, next))
+    if (await rpc('answer_option', { p_option: o.id, p_answer: next })) onChange()
+    else setQuick(new Map(quick))
   }
   async function add(e: FormEvent) {
     e.preventDefault()
     if (!nd.date) return
-    if (await rpc('add_rehearsal_option', { p_rehearsal: r.id, p_date: nd.date, p_start: nd.start || null, p_end: nd.end || null })) {
-      setNd({ ...nd, date: '' })
-      setAdding(false)
+    if (await rpc('add_rehearsal_option', { p_rehearsal: r.id, p_date: nd.date, p_start: options[0]?.start_time ?? null, p_end: options[0]?.end_time ?? null, p_place: nd.place || null })) {
+      setNd({ date: '', place: '' })
       onChange()
     }
   }
+  async function validate() {
+    const list = chosen.map((o) => `• ${longDay(o.date)}${o.place ?? r.place ? `, ${o.place ?? r.place}` : ''}`).join('\n')
+    if (!confirm(`${chosen.length > 1 ? `Valider ces ${chosen.length} répétitions` : 'Valider cette répétition'} ?\n\n${list}\n\nLes autres dates disparaissent. Les réponses sont reprises.`)) return
+    if (await rpc('confirm_rehearsal_options', { p_options: chosen.map((o) => o.id) })) onChange()
+  }
 
-  const segCls: Record<Avail, string> = { oui: 'bg-yes text-paper', peut_etre: 'bg-amber-300 text-paper', non: 'bg-white/25 text-ink' }
-  const segLabel: Record<Avail, string> = { oui: 'Dispo', peut_etre: 'Peut-être', non: 'Pas dispo' }
+  const TONE: Record<Avail, string> = { oui: 'bg-yes/20 text-yes', peut_etre: 'bg-amber-300/15 text-amber-300', non: 'bg-white/[0.04] text-muted/70' }
+  const ON: Record<Avail, string> = { oui: 'bg-yes text-paper', peut_etre: 'bg-[#e3c069] text-paper', non: 'bg-white/30 text-ink' }
+  const LABEL: Record<Avail, string> = { oui: 'Oui', peut_etre: 'Peut-être', non: 'Non' }
+  const col = (o: Option) => (score(o) === top && top >= 100 ? 'bg-yes/[0.07]' : '')
+  const side = 'sticky left-0 z-10 w-9 min-w-9 bg-card pr-1.5 text-left'
 
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
-      {options.map((o) => {
-        const mine = o.option_answers.find((x) => x.member_id === me.id)?.answer
-        const yes = o.option_answers.filter((x) => x.answer === 'oui' && activeIds.has(x.member_id))
-        const may = o.option_answers.filter((x) => x.answer === 'peut_etre' && activeIds.has(x.member_id))
-        const dead = yes.length + may.length === 0 && o.option_answers.length > 0
-        const top = o.id === best?.id && yes.length > 0
-        const d = dayParts(o.date)
-        return (
-          <div key={o.id} className={`rounded-[3px] border p-2 transition-opacity duration-500 ${top ? 'border-yes/40 bg-yes/[0.05]' : 'border-line'} ${dead ? 'opacity-45' : ''}`}>
-            <div className="flex items-center gap-2.5">
-              <span className="flex w-11 shrink-0 flex-col items-center rounded-[3px] bg-white/[0.05] py-1 leading-none" aria-hidden>
-                <span className="text-[9.5px] tracking-[0.08em] uppercase">{d.wd}</span>
-                <span className="my-0.5 font-display text-base font-semibold">{d.n}</span>
-                <span className="text-[9px] text-muted">{d.mo}</span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="sr-only">{longDay(o.date)} · </span>
-                <span className="block text-sm font-medium">{hours(o) ?? 'Horaire à préciser'}</span>
-                <span className="mt-1 flex min-h-5 flex-wrap gap-1">
-                  {yes.map((x) => <MemberDot key={x.member_id} name={`${name(x.member_id)} · dispo`} label={look.label(x.member_id) ?? '?'} color={look.color(x.member_id)} size={20} />)}
-                  {may.map((x) => <MemberDot key={x.member_id} name={`${name(x.member_id)} · peut-être`} label={look.label(x.member_id) ?? '?'} color={look.color(x.member_id)} size={20} dashed />)}
-                  {yes.length + may.length === 0 && <span className="text-xs text-muted">{o.option_answers.length ? 'Personne de dispo' : 'Pas encore de réponse'}</span>}
-                </span>
-              </span>
-              <span className="flex shrink-0 gap-1" role="group" aria-label={`Ma réponse pour le ${longDay(o.date)}`}>
-                {(['oui', 'peut_etre', 'non'] as Avail[]).map((a) => (
-                  <button key={a} disabled={busy} onClick={() => answer(o, a)} aria-pressed={mine === a} aria-label={segLabel[a]} title={segLabel[a]} className={`flex h-10 w-10 items-center justify-center rounded-[3px] transition-colors duration-500 disabled:opacity-60 ${mine === a ? `pop ${segCls[a]}` : 'bg-white/[0.06] text-muted hover:bg-white/10'}`}>
-                    {ICON[a]}
+    <div>
+      <div className="-mx-3 overflow-x-auto px-3">
+        <table className="w-full table-fixed border-separate border-spacing-x-[3px] border-spacing-y-0" style={{ minWidth: 36 + options.length * 48 }}>
+          <caption className="sr-only">Réponses de chacun pour chaque date proposée</caption>
+          <thead>
+            <tr>
+              <th className={side}><span className="sr-only">Membre</span></th>
+              {options.map((o) => {
+                const d = dayParts(o.date)
+                return (
+                  <th key={o.id} scope="col" className={`rounded-t-[3px] px-0.5 pt-2 pb-1.5 text-center align-top font-normal ${col(o)}`}>
+                    <span className="sr-only">{longDay(o.date)}</span>
+                    <span aria-hidden className="block text-[10px] tracking-[0.06em] uppercase">{d.wd}</span>
+                    <span aria-hidden className="block font-display text-2xl leading-7 font-semibold">{d.n}</span>
+                    <span aria-hidden className="block text-[11px] text-ink/80">{d.mo}</span>
+                    {!samePlace && <span className="mt-1 line-clamp-2 block text-[10.5px] leading-tight break-words text-ink/90" title={o.place ?? r.place ?? ''}>{o.place ?? r.place ?? '—'}</span>}
+                    {!sameHours && <span className="mt-0.5 block text-[9px] text-muted">{o.start_time ? hour(o.start_time) : ''}</span>}
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" className={side}><MemberDot name="Moi" label={look.label(me.id) ?? '?'} color={look.color(me.id)} size={26} /></th>
+              {options.map((o) => {
+                const mine = answerOf(o, me.id)
+                return (
+                  <td key={o.id} className={`p-0.5 pb-2 ${col(o)}`}>
+                    <span className="flex flex-col gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(o.date)}`}>
+                      {(['oui', 'peut_etre', 'non'] as Avail[]).map((a) => (
+                        <button key={a} disabled={busy} onClick={() => answer(o, a)} aria-pressed={mine === a} aria-label={LABEL[a]} title={LABEL[a]}
+                          className={`flex h-8 w-full items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === a ? `pop ${ON[a]}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/50' : 'text-ink/80'}`}`}>
+                          {ICON[a]}
+                        </button>
+                      ))}
+                    </span>
+                  </td>
+                )
+              })}
+            </tr>
+            {others.map((m) => (
+              <tr key={m.id}>
+                <th scope="row" className={`${side} border-t border-line py-1`}><MemberDot name={name(m.id)} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={26} /></th>
+                {options.map((o) => {
+                  const a = answerOf(o, m.id)
+                  return (
+                    <td key={o.id} className={`border-t border-line px-0.5 py-1 ${col(o)}`}>
+                      <span className={`flex h-6 items-center justify-center rounded-[3px] ${a ? TONE[a] : ''}`} title={`${name(m.id)} : ${a ? LABEL[a].toLowerCase() : 'pas répondu'}`}>
+                        <span className="sr-only">{a ? LABEL[a] : 'Pas répondu'}</span>
+                        {a ? ICON[a] : <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden />}
+                      </span>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className={side} />
+              {options.map((o) => (
+                <td key={o.id} className={`rounded-b-[3px] border-t border-line pt-1 text-center ${col(o)}`}>
+                  <span className="block text-xs text-muted" title={`${count(o, 'oui')} oui sur ${active.length}`}><b className={`font-display font-semibold ${score(o) === top && top >= 100 ? 'text-yes' : 'text-ink'}`}>{count(o, 'oui')}</b>/{active.length}</span>
+                  <button onClick={() => onTalk(`${cap(formatDate(o.date, { weekday: 'long', day: 'numeric', month: 'long' }))} : `)} className="ov mx-auto flex h-8 w-8 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`Discuter du ${longDay(o.date)}`} title="En discuter">
+                    <MessageCircle className="h-4 w-4" strokeWidth={1.6} aria-hidden />
                   </button>
-                ))}
-              </span>
-              {isAdmin && options.length > 1 && (
-                <button disabled={busy} onClick={async () => confirm(`Retirer le ${longDay(o.date)} ?`) && (await rpc('remove_rehearsal_option', { p_option: o.id })) && onChange()} className="-mr-1 flex h-8 w-6 shrink-0 items-center justify-center text-muted/60 hover:text-ink" aria-label="Retirer cette date">
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-                </button>
-              )}
-            </div>
-          </div>
-        )
-      })}
-
-      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
-        {answered.length}/{active.length} ont répondu
-        {missing.length > 0 && <> · manque {missing.map((m) => <MemberDot key={m.id} name={`${m.display_name} · pas répondu`} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={20} dashed />)}</>}
-      </p>
+                  {isAdmin && (editing ? (
+                    <button disabled={busy || options.length < 2} onClick={async () => confirm(`Retirer le ${longDay(o.date)} ?`) && (await rpc('remove_rehearsal_option', { p_option: o.id })) && onChange()} className="mx-auto mb-1 flex h-8 w-8 items-center justify-center text-red-300 disabled:opacity-30" aria-label={`Retirer le ${longDay(o.date)}`} title="Retirer cette date">
+                      <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                    </button>
+                  ) : (
+                    <button onClick={() => { const n = new Set(picked); if (!n.delete(o.id)) n.add(o.id); setPicked(n) }} role="checkbox" aria-checked={picked.has(o.id)} aria-label={`Retenir le ${longDay(o.date)}`} title="Retenir cette date" className="mx-auto mb-1 flex h-8 w-8 items-center justify-center">
+                      <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border transition-colors duration-300 ${picked.has(o.id) ? 'border-outline bg-outline text-paper' : 'border-muted/60'}`}>{picked.has(o.id) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}</span>
+                    </button>
+                  ))}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
       {isAdmin && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {best && (
-            <button disabled={busy} onClick={async () => confirm(`Confirmer la répétition le ${longDay(best.date)} ?\n\nCeux qui sont dispo seront notés « Je viens ».`) && (await rpc('confirm_rehearsal_option', { p_option: best.id })) && onChange()} className="min-h-10 rounded-[3px] bg-outline px-3.5 text-sm font-medium text-paper disabled:opacity-60">
-              Confirmer {formatDate(best.date, { weekday: 'long', day: 'numeric', month: 'short' })}
-            </button>
-          )}
-          <button onClick={() => setAdding(!adding)} className="min-h-10 text-sm text-muted hl">{adding ? 'Annuler' : 'Aucune ne va : ajouter une date'}</button>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button disabled={busy || chosen.length === 0} onClick={validate} className="min-h-9 rounded-[3px] bg-outline px-3.5 text-sm font-medium text-paper transition-opacity duration-500 disabled:opacity-35">
+            {chosen.length > 1 ? `Valider ${chosen.length} dates` : chosen.length === 1 ? `Valider ${formatDate(chosen[0]!.date, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Coche les dates à valider'}
+          </button>
+          <button onClick={() => setEditing(!editing)} className="min-h-9 text-sm text-muted hl">{editing ? 'Terminé' : 'Modifier les dates'}</button>
         </div>
       )}
-      {isAdmin && adding && (
-        <form onSubmit={add} className="reveal mt-1 grid grid-cols-[1fr_auto_auto_auto] items-end gap-2">
-          <Field label="Date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
-          <Field label="Début" type="time" value={nd.start} onChange={(e) => setNd({ ...nd, start: e.target.value })} />
-          <Field label="Fin" type="time" value={nd.end} onChange={(e) => setNd({ ...nd, end: e.target.value })} />
-          <button type="submit" disabled={busy} className="mb-0.5 flex h-10 w-10 items-center justify-center rounded-full bg-outline text-paper" aria-label="Ajouter cette date"><Plus className="h-4 w-4" aria-hidden /></button>
+      {isAdmin && editing && options.length < 10 && (
+        <form onSubmit={add} className="reveal mt-1 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+          <Field label="Nouvelle date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
+          <Field label="Autre lieu" maxLength={200} placeholder={r.place ?? ''} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
+          <button type="submit" disabled={busy} className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-outline text-paper" aria-label="Ajouter cette date"><Plus className="h-4 w-4" aria-hidden /></button>
         </form>
       )}
-      <p className="mt-1 text-xs text-muted">Une fois la date confirmée, ceux qui sont dispo sont notés « Je viens ».</p>
     </div>
   )
 }
 
 /** Une partie repliable de la répétition (Programme…) : titre et nombre, un clic la déplie. */
-function Fold({ title, count, dot, children }: { title: string; count?: number; dot?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+function Fold({ title, count, dot, start = false, children }: { title: string; count?: number; dot?: boolean; start?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(start)
   return (
     <section className="mt-3 border-t border-line pt-1">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-10 w-full items-center justify-between gap-2 px-0.5 text-left">
@@ -596,16 +651,21 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
     onError(null)
     const { error } = await supabase.rpc(fn, args)
     setBusy(false)
-    if (error) return onError(error.message)
+    if (error) {
+      setOrder(null)
+      return onError(error.message)
+    }
     onChange()
   }
-  function move(i: number, dir: -1 | 1) {
-    const order = [...ids]
-    const j = i + dir
-    if (j < 0 || j >= order.length) return
-    ;[order[i], order[j]] = [order[j]!, order[i]!]
-    rpc('rehearsal_reorder', { p_rehearsal: r.id, p_songs: order })
-  }
+  // Ordre affiché tout de suite, avant la réponse du serveur.
+  const [order, setOrder] = useState<string[] | null>(null)
+  const key = ids.join(',')
+  useEffect(() => setOrder(null), [key])
+  const rows = order && order.length === ids.length ? order.map((id) => r.rehearsal_songs.find((x) => x.song_id === id)!).filter(Boolean) : r.rehearsal_songs
+  const sort = useSortable(rows.map((x) => x.song_id), (next) => {
+    setOrder(next)
+    rpc('rehearsal_reorder', { p_rehearsal: r.id, p_songs: next })
+  })
 
   const needle = search.trim().toLowerCase()
   const free = candidates.filter((c) => !ids.includes(c.id) && (!needle || `${c.title} ${c.artist}`.toLowerCase().includes(needle)))
@@ -614,13 +674,12 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
   return (
     <div className="reveal flex flex-col gap-3">
       {r.rehearsal_songs.length > 0 && (
-        <ol className="flex flex-col">
-          {r.rehearsal_songs.map((x, i) => (
-            <li key={x.song_id} className="flex items-center gap-1 border-b border-line py-1">
+        <ol ref={sort.list} className="flex flex-col">
+          {rows.map((x, i) => (
+            <li key={x.song_id} style={sort.rowStyle(i)} className="flex items-center gap-1 border-b border-line py-1">
+              <Grip label={x.songs?.title ?? ''} {...sort.handle(i)} />
               <span className="w-6 shrink-0 font-display text-xs text-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
               <span className="min-w-0 flex-1 truncate text-base">{x.songs?.title}<span className="text-sm text-muted">{x.songs?.artist && ` · ${x.songs.artist}`}</span></span>
-              <button className={iconBtn} aria-label="Monter" disabled={busy || i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" aria-hidden /></button>
-              <button className={iconBtn} aria-label="Descendre" disabled={busy || i === ids.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" aria-hidden /></button>
               <button className={iconBtn} aria-label={`Retirer ${x.songs?.title}`} disabled={busy} onClick={() => rpc('rehearsal_remove_song', { p_rehearsal: r.id, p_song: x.song_id })}><X className="h-4 w-4" aria-hidden /></button>
             </li>
           ))}
@@ -664,7 +723,7 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     note: initial?.note ?? '',
     deadline: initial?.deadline ?? '',
   })
-  const [dates, setDates] = useState([{ date: '', start: '20:00', end: '23:00' }, { date: '', start: '20:00', end: '23:00' }])
+  const [dates, setDates] = useState([{ date: '', place: '' }, { date: '', place: '' }, { date: '', place: '' }])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -672,9 +731,9 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     e.preventDefault()
     setError(null)
     if (!initial && many) {
-      const opts = dates.filter((d) => d.date)
+      const opts = dates.filter((d) => d.date).map((d) => ({ ...d, start: f.start, end: f.end }))
       if (opts.length === 0) return setError('Ajoute au moins une date.')
-      if (opts.some((d) => d.start && d.end && d.end <= d.start)) return setError('L’heure de fin doit être après l’heure de début.')
+      if (f.start && f.end && f.end <= f.start) return setError('L’heure de fin doit être après l’heure de début.')
       setBusy(true)
       const { data, error } = await supabase.rpc('propose_rehearsal', { p_place: f.place, p_note: f.note, p_deadline: f.deadline || null, p_options: opts })
       setBusy(false)
@@ -701,6 +760,7 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     if (error) return setError('Suppression impossible.')
     onDeleted?.()
   }
+  const lieu = <Field label="Lieu (facultatif)" maxLength={200} placeholder="ex. Studio du Moulin" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
   const setDate = (i: number, v: Partial<(typeof dates)[number]>) => setDates(dates.map((d, j) => (j === i ? { ...d, ...v } : d)))
   const tab = (on: boolean) => `min-h-9 flex-1 rounded-sm text-sm transition-colors duration-500 ${on ? 'bg-white/[0.1] font-medium text-ink' : 'text-muted hover:text-ink'}`
 
@@ -714,21 +774,25 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
       )}
       {!initial && many ? (
         <div className="flex flex-col gap-2">
+          {lieu}
           {dates.map((d, i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-end gap-2">
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
               <Field label={`Date ${i + 1}`} type="date" value={d.date} onChange={(e) => setDate(i, { date: e.target.value })} />
-              <Field label="Début" type="time" value={d.start} onChange={(e) => setDate(i, { start: e.target.value })} />
-              <Field label="Fin" type="time" value={d.end} onChange={(e) => setDate(i, { end: e.target.value })} />
+              <Field label={i ? 'Lieu' : 'Lieu, si différent'} aria-label={`Lieu de la date ${i + 1}`} maxLength={200} placeholder={f.place} value={d.place} onChange={(e) => setDate(i, { place: e.target.value })} />
               <button type="button" disabled={dates.length <= 1} onClick={() => setDates(dates.filter((_, j) => j !== i))} className="mb-0.5 flex h-10 w-8 items-center justify-center text-muted hover:text-ink disabled:opacity-30" aria-label={`Retirer la date ${i + 1}`}>
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </div>
           ))}
           {dates.length < 10 && (
-            <button type="button" onClick={() => setDates([...dates, { date: '', start: dates.at(-1)?.start ?? '20:00', end: dates.at(-1)?.end ?? '23:00' }])} className="min-h-9 self-start text-sm font-medium text-accent-dark hl">
+            <button type="button" onClick={() => setDates([...dates, { date: '', place: '' }])} className="min-h-9 self-start text-sm font-medium text-accent-dark hl">
               + Ajouter une date
             </button>
           )}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Début" type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
+            <Field label="Fin" type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
+          </div>
           <Field label="Répondre avant le (facultatif)" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
         </div>
       ) : fixing ? (
@@ -746,7 +810,7 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
           {initial && <p className="-mt-2 text-xs text-muted">Changer la date ou l’heure remet les réponses à zéro, et la case le signale au groupe.</p>}
         </>
       )}
-      <Field label="Lieu (facultatif)" maxLength={200} placeholder="ex. Studio du Moulin" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
+      {(initial || !many) && lieu}
       <Field label="Note pour le groupe (facultatif)" maxLength={1000} placeholder="ex. Apportez vos pédales" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-2">

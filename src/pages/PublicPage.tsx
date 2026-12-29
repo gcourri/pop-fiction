@@ -1,15 +1,34 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatDate, youtubeEmbed } from '../lib/format'
-import type { Concert, ConcertVideo } from '../lib/types'
+import type { Concert, ConcertAudio, ConcertVideo } from '../lib/types'
 import { EmptyState, Logo, Spinner } from '../components/ui'
 import { useAuth } from '../lib/auth'
 
-type ConcertWithVideos = Concert & { concert_videos: ConcertVideo[] }
+type ConcertWithVideos = Concert & { concert_videos: ConcertVideo[]; concert_audio: ConcertAudio[] }
+
+/** Enregistrement partagé : le fichier n'est demandé qu'au moment d'afficher la page. */
+function Recording({ audio, target }: { audio: ConcertAudio; target: boolean }) {
+  const [src, setSrc] = useState<string | null>(null)
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    supabase.storage.from('recordings').createSignedUrl(audio.path, 6 * 3600).then(({ data }) => setSrc(data?.signedUrl ?? null))
+  }, [audio.path])
+  useEffect(() => {
+    if (target) box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [target])
+  return (
+    <figure ref={box} className={`rounded-[4px] border p-3 ${target ? 'border-outline/60 bg-outline/[0.05]' : 'border-line'}`}>
+      <figcaption className="mb-2 text-sm font-medium">{audio.title}</figcaption>
+      <audio controls preload="none" src={src ?? undefined} className="block h-10 w-full" />
+    </figure>
+  )
+}
 
 export default function PublicPage() {
   const { session } = useAuth()
+  const [params] = useSearchParams()
   const [concerts, setConcerts] = useState<ConcertWithVideos[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [others, setOthers] = useState<ConcertVideo[]>([])
@@ -27,15 +46,15 @@ export default function PublicPage() {
   useEffect(() => {
     supabase
       .from('concerts')
-      .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public)')
+      .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public), concert_audio(id, concert_id, title, path, is_public, created_at)')
       .eq('status', 'passe')
       .order('date', { ascending: false, nullsFirst: false })
       .then(({ data, error }) => {
         if (error) setFailed(true)
         // Seulement les vidéos partagées (un membre connecté voit aussi les autres dans l'onglet Vidéos).
         const rows = ((data as ConcertWithVideos[] | null) ?? [])
-          .map((c) => ({ ...c, concert_videos: c.concert_videos.filter((v) => v.is_public) }))
-          .filter((c) => c.concert_videos.length > 0)
+          .map((c) => ({ ...c, concert_videos: c.concert_videos.filter((v) => v.is_public), concert_audio: c.concert_audio.filter((a) => a.is_public) }))
+          .filter((c) => c.concert_videos.length + c.concert_audio.length > 0)
         setConcerts(rows)
       })
   }, [])
@@ -112,6 +131,7 @@ export default function PublicPage() {
                         </a>
                       )
                     })}
+                  {[...c.concert_audio].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((a) => <Recording key={a.id} audio={a} target={params.get('son') === a.id} />)}
                 </div>
               </article>
             ))}

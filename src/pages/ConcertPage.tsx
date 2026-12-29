@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Button, EmptyState, Notice, Spinner } from '../components/ui'
+import Singers from '../components/Singers'
+import { useSingers } from '../lib/singers'
 import SongList, { type ListSong } from '../components/SongList'
 import ConcertForm from './admin/concerts/ConcertForm'
 import Program from './admin/concerts/Program'
@@ -13,8 +15,10 @@ export default function ConcertPage() {
   const [concerts, setConcerts] = useState<ConcertRow[] | undefined>(undefined)
   const [selected, setSelected] = useState<string | null>(null)
   const [program, setProgram] = useState<ListSong[] | null>(null)
-  const [planned, setPlanned] = useState<{ date: string; rehearsal_songs: { song_id: string }[] }[]>([])
+  const [members, setMembers] = useState<{ id: string; display_name: string }[]>([])
+  const { singers, toggle } = useSingers((program ?? []).map((s) => s.id))
   const [mode, setMode] = useState<'voir' | 'modifier' | 'nouveau'>('voir')
+  const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const loadConcerts = useCallback(async (select?: string) => {
@@ -25,9 +29,7 @@ export default function ConcertPage() {
   }, [])
   useEffect(() => {
     loadConcerts()
-    const d = new Date()
-    const t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    supabase.from('rehearsals').select('date, rehearsal_songs(song_id)').gte('date', t).order('date').then(({ data }) => setPlanned((data ?? []) as typeof planned))
+    supabase.from('profiles').select('id, display_name').eq('active', true).order('display_name').then(({ data }) => setMembers((data ?? []) as typeof members))
   }, [loadConcerts])
 
   useEffect(() => {
@@ -40,6 +42,16 @@ export default function ConcertPage() {
       .order('position')
       .then(({ data }) => setProgram(((data ?? []) as unknown as { songs: ListSong }[]).map((r) => r.songs)))
   }, [selected, mode])
+
+  async function reorder(ids: string[]) {
+    const before = program!
+    setProgram(ids.map((id) => before.find((s) => s.id === id)!))
+    setProblem(null)
+    const { error } = await supabase.rpc('concert_reorder', { p_concert: selected, p_songs: ids })
+    if (!error) return
+    setProgram(before)
+    setProblem('L’ordre n’a pas été enregistré. Réessaie.')
+  }
 
   if (concerts === undefined) return <Spinner />
   const concert = concerts.find((c) => c.id === selected)
@@ -111,15 +123,14 @@ export default function ConcertPage() {
             <h2 className="font-display text-lg font-semibold">Programme</h2>
             {program && program.length > 0 && <span className="text-base text-muted">{program.length} morceau{program.length > 1 ? 'x' : ''}</span>}
           </div>
-          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList songs={program} cueFirst numbered aside={(id) => {
-            // Première répétition à venir (avant le concert) où le morceau est prévu.
-            const r = planned.find((x) => (!concert.date || x.date <= concert.date) && x.rehearsal_songs.some((s) => s.song_id === id))
-            return r ? (
-              <span className="shrink-0 text-xs text-muted" title="Prochaine répétition où il est prévu">{day(r.date)}</span>
-            ) : (
-              <span className="shrink-0 text-xs text-[#f2788a]" title="Prévu dans aucune répétition avant le concert">Pas en répète</span>
-            )
-          }} />}
+          {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList
+            songs={program}
+            cueFirst
+            numbered
+            onReorder={isAdmin && program.length > 1 ? reorder : undefined}
+            aside={(id) => singers && <Singers title={program.find((s) => s.id === id)!.title} ids={singers.get(id) ?? []} members={members} onToggle={(m) => toggle(id, m)} />}
+          />}
+          {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
           {isAdmin && (
             <div className="mt-4">
               <Button variant="ghost" onClick={() => { setMode('modifier'); setNotice(null) }}>Modifier ce concert</Button>

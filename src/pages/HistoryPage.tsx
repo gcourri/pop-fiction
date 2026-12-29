@@ -1,19 +1,21 @@
-import { ChevronDown, Music, Video, Plus } from 'lucide-react'
+import { AudioLines, ChevronDown, Music, Video, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { useMemberLook } from '../lib/memberLook'
-import type { ConcertVideo } from '../lib/types'
+import type { ConcertAudio, ConcertVideo } from '../lib/types'
 import { EmptyState, Notice, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
 import { VideoCard } from '../components/VideoCard'
+import Recordings from '../components/Recordings'
 import PastConcert, { AddVideo } from './admin/concerts/PastConcert'
 import type { ConcertRow } from './admin/concerts/shared'
 
 type Concert = ConcertRow & {
   concert_videos: ConcertVideo[]
+  concert_audio: ConcertAudio[]
   concert_songs: { position: number; songs: { id: string; title: string; artist: string } | null }[]
   concert_players: { member_id: string }[]
 }
@@ -30,7 +32,7 @@ export function PastConcerts() {
     const [c, m] = await Promise.all([
       supabase
         .from('concerts')
-        .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public), concert_songs(position, songs(id, title, artist)), concert_players(member_id)')
+        .select('id, title, date, place, status, is_public, concert_videos(id, concert_id, url, title, position, is_public), concert_audio(id, concert_id, title, path, is_public, added_by, created_at), concert_songs(position, songs(id, title, artist)), concert_players(member_id)')
         .eq('status', 'passe')
         .order('date', { ascending: false, nullsFirst: false }),
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
@@ -70,6 +72,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
   const [managing, setManaging] = useState(false)
   const songs = [...c.concert_songs].sort((a, b) => a.position - b.position).filter((s) => s.songs)
   const videos = [...c.concert_videos].sort((a, b) => a.position - b.position)
+  const recordings = [...c.concert_audio].sort((a, b) => a.created_at.localeCompare(b.created_at))
   const players = new Set(c.concert_players.map((p) => p.member_id))
   // L'admin voit tous les membres actifs (+ ceux qui ont joué) et touche une pastille pour corriger.
   const shown = members.filter((m) => players.has(m.id) || (isAdmin && m.active))
@@ -88,9 +91,10 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
           <span className="block truncate font-semibold">{c.title}</span>
           <span className="block truncate text-sm text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
         </span>
-        <span className="shrink-0 text-sm text-muted" aria-label={`${songs.length} morceaux, ${videos.length} vidéos`}>
+        <span className="shrink-0 text-sm text-muted" aria-label={`${songs.length} morceaux, ${videos.length} vidéos, ${recordings.length} enregistrements`}>
           <span className="inline-flex items-center gap-1"><Music className="h-3.5 w-3.5" aria-hidden />{songs.length}</span>
           {videos.length > 0 && <span className="ml-2 inline-flex items-center gap-1"><Video className="h-3.5 w-3.5" aria-hidden />{videos.length}</span>}
+          {recordings.length > 0 && <span className="ml-2 inline-flex items-center gap-1"><AudioLines className="h-3.5 w-3.5" aria-hidden />{recordings.length}</span>}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
@@ -128,6 +132,8 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
               ))}
             </ol>
           )}
+
+          <Recordings concert={c} list={recordings} onChange={() => onChange()} />
 
           {videos.length > 0 && (
             <ul className="flex flex-col gap-5">

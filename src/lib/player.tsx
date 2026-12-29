@@ -2,7 +2,9 @@ import { SoundTouchNode } from '@soundtouchjs/audio-worklet'
 import processorUrl from '@soundtouchjs/audio-worklet/processor?url'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
+import { MAX_SEMITONES } from './tone'
 import { DEFAULT_MIX, STEMS, stemGain, type Mix, type Stem } from './stems'
+import type { AudioBucket } from './audio'
 import type { SongVersion } from './types'
 
 /**
@@ -10,21 +12,24 @@ import type { SongVersion } from './types'
  * stems : pistes séparées (voix, batterie…) quand le découpage est terminé.
  */
 export type Source =
-  | { path: string; url?: undefined; stems?: Partial<Record<Stem, string>> }
-  | { url: string; path?: undefined; stems?: undefined }
+  | { path: string; bucket?: AudioBucket; url?: undefined; stems?: Partial<Record<Stem, string>> }
+  | { url: string; path?: undefined; stems?: undefined; bucket?: undefined }
 
 export interface QueueItem {
   key: string
+  /** Vide pour un enregistrement de concert, qui n'est pas un morceau. */
   songId: string
   title: string
   artist: string
   label: string
   source: Source
+  /** Tonalité du groupe, en demi-tons ; null : sans objet (audio perso, enregistrement de concert). */
+  tone: number | null
 }
 
 export type LoopMode = 'off' | 'all' | 'one'
-export const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const
-export const MAX_SEMITONES = 6
+export const MIN_RATE = 0.5
+export const RATE_STEP = 0.05
 /** Retard du son quand la tonalité est changée, en secondes (mesuré : 110 à 135 ms). */
 const PITCH_DELAY = 0.125
 
@@ -39,12 +44,22 @@ interface PlayerState {
   rate: number
   /** Transposition en demi-tons (0 = tonalité d'origine). */
   semitones: number
+  /** Tonalité enregistrée pour tout le groupe sur ce morceau ; null : sans objet. */
+  groupTone: number | null
+  /** Tonalités enregistrées depuis l'ouverture du site (par morceau). */
+  tones: Map<string, number>
+  /** Enregistre la tonalité d'un morceau pour tout le monde. */
+  saveTone: (songId: string, n: number) => Promise<boolean>
   /** La tonalité peut-elle être changée pour le morceau en cours ? */
   pitchAvailable: boolean
   loadingTrack: boolean
   error: string | null
   /** Boucle sur un passage (A → B), en secondes. */
   ab: { a: number | null; b: number | null }
+  /** Le passage In → Out tourne en boucle ; sinon la lecture s'arrête au Out. */
+  abLoop: boolean
+  /** remember : garder ce choix pour les prochaines fois. */
+  setAbLoop: (on: boolean, remember?: boolean) => void
   /** In : pose le marqueur au temps actuel, ou l'enlève s'il est déjà posé. Idem pour Out. */
   setA: () => void
   setB: () => void
@@ -72,6 +87,15 @@ interface PlayerState {
   mix: Mix
   setMix: (m: Mix) => void
   stop: () => void
+}
+
+const AB_LOOP_KEY = 'popfiction:boucle-in-out'
+const storedAbLoop = () => {
+  try {
+    return localStorage.getItem(AB_LOOP_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 const Ctx = createContext<PlayerState | null>(null)
@@ -115,17 +139,17 @@ export async function buildQueue(songs: { id: string; title: string; artist: str
   const ids = songs.map((s) => s.id)
   const [vRes, sRes] = await Promise.all([
     supabase.from('song_versions').select('id, song_id, kind, label, url, audio_path, created_at, stems_status, stems').in('song_id', ids).order('created_at', { ascending: false }),
-    supabase.from('songs').select('id, reference_version_id').in('id', ids),
+    supabase.from('songs').select('id, reference_version_id, play_semitones').in('id', ids),
   ])
   const versions = (vRes.data ?? []) as (Pick<SongVersion, 'id' | 'song_id' | 'kind' | 'label' | 'url' | 'audio_path' | 'stems_status' | 'stems'>)[]
-  const refs = new Map(((sRes.data ?? []) as { id: string; reference_version_id: string | null }[]).map((s) => [s.id, s.reference_version_id]))
+  const infos = new Map(((sRes.data ?? []) as { id: string; reference_version_id: string | null; play_semitones: number | null }[]).map((s) => [s.id, s]))
   const items: QueueItem[] = []
   for (const s of songs) {
     const mine = versions.filter((v) => v.song_id === s.id)
-    const ref = mine.find((v) => v.id === refs.get(s.id))
+    const ref = mine.find((v) => v.id === infos.get(s.id)?.reference_version_id)
     const pick = [ref, ...mine].find((v) => v && versionSource(v))
     if (!pick) continue
-    items.push({ key: `${s.id}:${pick.id}`, songId: s.id, title: s.title, artist: s.artist, label: pick.label || '', source: versionSource(pick)! })
+    items.push({ key: `${s.id}:${pick.id}`, songId: s.id, title: s.title, artist: s.artist, label: pick.label || '', source: versionSource(pick)!, tone: infos.get(s.id)?.play_semitones ?? 0 })
   }
   return { items, skipped: songs.length - items.length }
 }
@@ -151,7 +175,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [loadingTrack, setLoadingTrack] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ab, setAb] = useState<{ a: number | null; b: number | null }>({ a: null, b: null })
+  const [abLoop, setAbLoopState] = useState(storedAbLoop)
   const [semitones, setSemitonesState] = useState(0)
+  // Tonalités enregistrées depuis l'ouverture du site : elles priment sur celles de la liste de lecture.
+  const [tones, setTones] = useState<Map<string, number>>(new Map())
   const [fxBroken, setFxBroken] = useState(false)
   const [stemsOn, setStemsOnState] = useState(false)
   const [mix, setMixState] = useState<Mix>(DEFAULT_MIX)
@@ -163,6 +190,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const plain = useRef<HTMLAudioElement | null>(null)
   const fx = useRef<HTMLAudioElement | null>(null)
   const graph = useRef<{ ctx: AudioContext; node: SoundTouchNode } | null>(null)
+  const graphPending = useRef<Promise<{ ctx: AudioContext; node: SoundTouchNode }> | null>(null)
   // Pistes séparées : un lecteur par piste, mixés dans le navigateur. Le premier (voix) mène,
   // les autres le suivent (lecture, pause, position).
   const stemEls = useRef<Record<Stem, HTMLAudioElement> | null>(null)
@@ -171,8 +199,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const srcRef = useRef<string | null>(null)
   const autoplay = useRef(true)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
-  const live = useRef({ queue, index, loop, rate, ab, semitones, stemsOn, mix, time: 0 })
-  live.current = { ...live.current, queue, index, loop, rate, ab, semitones, stemsOn, mix }
+  const live = useRef({ queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix, time: 0 })
+  live.current = { ...live.current, queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix }
 
   const current = queue[index] ?? null
 
@@ -205,16 +233,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   /** Le son retravaillé (tonalité, pistes) passe par Web Audio, à créer après un geste. */
-  const ensureCtx = useCallback(async () => {
-    if (graph.current) return graph.current
-    const ctx = new AudioContext()
-    await SoundTouchNode.register(ctx, processorUrl)
-    const node = new SoundTouchNode({ context: ctx })
-    node.connect(ctx.destination)
-    ctx.createMediaElementSource(fx.current!).connect(node)
-    graph.current = { ctx, node }
-    return graph.current
+  const ensureCtx = useCallback(() => {
+    if (graph.current) return Promise.resolve(graph.current)
+    graphPending.current ??= (async () => {
+      const ctx = new AudioContext()
+      await SoundTouchNode.register(ctx, processorUrl)
+      const node = new SoundTouchNode({ context: ctx })
+      node.connect(ctx.destination)
+      ctx.createMediaElementSource(fx.current!).connect(node)
+      graph.current = { ctx, node }
+      return graph.current
+    })()
+    graphPending.current.catch(() => (graphPending.current = null))
+    return graphPending.current
   }, [])
+
+  const toneOf = (it: QueueItem | undefined) => (it && it.tone !== null ? (live.current.tones.get(it.songId) ?? it.tone) : null)
+  /** Morceau à lancer dans une autre tonalité : on prépare le son retravaillé pendant le geste. */
+  const prepareTone = useCallback(
+    (it: QueueItem | undefined) => {
+      if (!it || !toneOf(it) || !canProcess(it.source)) return
+      if (graph.current) void graph.current.ctx.resume()
+      else void ensureCtx().then((g) => g.ctx.resume()).catch(() => {})
+    },
+    [ensureCtx],
+  )
 
   const ensureStemGraph = useCallback(async () => {
     if (stemGraph.current) return stemGraph.current
@@ -317,8 +360,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const handleEnded = useCallback(() => {
     const { queue: q, index: i, loop: l, ab: m } = live.current
-    // Marqueur In seul : on repart du In à la fin du morceau.
-    if (m.a != null && audio.current) {
+    // En boucle avec le marqueur In seul : on repart du In à la fin du morceau.
+    if (live.current.abLoop && m.a != null && audio.current) {
       audio.current.currentTime = m.a
       void audio.current.play()
       return
@@ -361,13 +404,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => cleanups.forEach((c) => c())
   }, [handleEnded])
 
+  /** Arrivée au Out : on repart du In si la boucle est active, sinon la lecture s'arrête là. */
+  function atOut(a: HTMLAudioElement) {
+    const { ab: m, abLoop: on, time: before } = live.current
+    if (m.b == null || a.currentTime < m.b) return
+    if (on) {
+      a.currentTime = m.a ?? 0
+    } else if (before < m.b && a.currentTime < m.b + 1 && !a.paused) {
+      a.pause()
+      a.currentTime = m.a ?? 0
+    } else return
+    live.current.time = a.currentTime
+  }
+
   function attach(a: HTMLAudioElement) {
     const mine = (fn: () => void) => () => {
       if (audio.current === a) fn()
     }
     const onTime = () => {
-      const { ab: l } = live.current
-      if (l.b != null && a.currentTime >= l.b) a.currentTime = l.a ?? 0
+      atOut(a)
       live.current.time = a.currentTime
       setTime(a.currentTime)
     }
@@ -411,14 +466,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setTime(0)
     setDuration(0)
     setAb({ a: null, b: null })
+    setAbLoopState(storedAbLoop())
     setFxBroken(false)
     setLoadingTrack(true)
     pauseAll()
+    live.current.time = 0
+    // Chaque morceau démarre dans la tonalité choisie par le groupe.
+    const tone = toneOf(current) ?? 0
+    live.current.semitones = tone
+    setSemitonesState(tone)
 
     ;(async () => {
       let src = current.source.url
       if (current.source.path) {
-        const { data, error } = await supabase.storage.from('audio').createSignedUrl(current.source.path, 3600)
+        const { data, error } = await supabase.storage.from(current.source.bucket ?? 'audio').createSignedUrl(current.source.path, 3600)
         if (cancelled) return
         if (error || !data?.signedUrl) {
           setLoadingTrack(false)
@@ -427,6 +488,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         src = data.signedUrl
       }
       srcRef.current = src!
+      if (tone !== 0 && autoplay.current && canProcess(current.source)) {
+        try {
+          await ensureCtx()
+        } catch {
+          setFxBroken(true)
+        }
+        if (cancelled) return
+      }
+      if (graph.current) {
+        graph.current.node.pitchSemitones.value = live.current.semitones
+        graph.current.node.playbackRate.value = live.current.rate
+      }
       if (wantStems()) {
         const urls = await stemUrls(current)
         if (cancelled) return
@@ -458,7 +531,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!playing || ab.b == null) return
     const id = window.setInterval(() => {
       const el = audio.current
-      if (el && ab.b != null && el.currentTime >= ab.b) el.currentTime = ab.a ?? 0
+      if (!el) return
+      atOut(el)
+      live.current.time = el.currentTime
     }, 15)
     return () => window.clearInterval(id)
   }, [playing, ab])
@@ -484,20 +559,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playQueue = useCallback((items: QueueItem[], start = 0) => {
     if (!items.length) return
     autoplay.current = true
+    prepareTone(items[start])
     setQueue(items)
     setIndex(Math.min(Math.max(start, 0), items.length - 1))
-  }, [])
+  }, [prepareTone])
+
+  const playAt = useCallback((i: number) => {
+    prepareTone(live.current.queue[i])
+    setIndex(i)
+  }, [prepareTone])
 
   const toggle = useCallback(() => {
     if (!live.current.queue[live.current.index]) return
     const a = audio.current!
-    if (a.paused) void a.play()
-    else a.pause()
+    if (!a.paused) return a.pause()
+    // Morceau préparé sans geste : sa tonalité s'applique au premier « Lecture ».
+    const { semitones: n, queue: q, index: i } = live.current
+    if (n !== 0 && !graph.current && srcRef.current && canProcess(q[i]!.source)) {
+      void setSemitonesRef.current(n).then(() => audio.current!.play())
+      return
+    }
+    void a.play()
   }, [])
 
   const seek = useCallback((t: number) => {
     if (!live.current.queue[live.current.index] || !audio.current) return
     audio.current.currentTime = t
+    live.current.time = t
     setTime(t)
   }, [])
 
@@ -511,16 +599,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const next = useCallback(() => {
     const { queue: q, index: i, loop: l } = live.current
-    if (i + 1 < q.length) setIndex(i + 1)
-    else if (l !== 'off' && q.length) setIndex(0)
-  }, [])
+    if (i + 1 < q.length) playAt(i + 1)
+    else if (l !== 'off' && q.length) playAt(0)
+  }, [playAt])
 
   const prev = useCallback(() => {
     const { index: i } = live.current
     // Au-delà de 3 s : revenir au début du morceau, comme sur un lecteur classique.
     if (time > 3 || i === 0) seek(0)
-    else setIndex(i - 1)
-  }, [time, seek])
+    else playAt(i - 1)
+  }, [time, seek, playAt])
 
   const nextRef = useRef(next)
   const prevRef = useRef(prev)
@@ -529,7 +617,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   prevRef.current = prev
   toggleRef.current = toggle
 
-  const setRate = useCallback((r: number) => {
+  const setRate = useCallback((v: number) => {
+    const r = Math.round(Math.min(1, Math.max(MIN_RATE, v)) * 100) / 100
+    live.current.rate = r
     setRateState(r)
     if (plain.current) plain.current.playbackRate = r
     if (fx.current) fx.current.playbackRate = r
@@ -562,6 +652,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     },
     [wantFx, switchTo, ensureCtx, routeStems],
   )
+
+  const setSemitonesRef = useRef(setSemitones)
+  setSemitonesRef.current = setSemitones
+
+  const saveTone = useCallback(async (songId: string, n: number) => {
+    const { error } = await supabase.from('songs').update({ play_semitones: n }).eq('id', songId)
+    if (error) return false
+    const it = live.current.queue[live.current.index]
+    // Celui qui écoute dans l'ancienne tonalité du groupe passe à la nouvelle ; un essai en cours n'est pas touché.
+    const follow = it?.songId === songId && live.current.semitones === toneOf(it)
+    live.current.tones = new Map(live.current.tones).set(songId, n)
+    setTones(live.current.tones)
+    if (follow) await setSemitonesRef.current(n)
+    return true
+  }, [])
 
   // Appelé depuis un bouton (geste) : passer aux pistes séparées ou revenir au fichier d'origine.
   const setStemsOn = useCallback(
@@ -626,11 +731,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const a = cur.a ?? 0
     if (t <= a + 0.5) return
     setAb({ a: cur.a, b: t })
-    // Repartir tout de suite au début du passage.
-    if (audio.current) audio.current.currentTime = a
+    // En boucle : repartir tout de suite au début du passage.
+    if (live.current.abLoop && audio.current) audio.current.currentTime = a
   }, [])
   const setMarkers = useCallback((m: { a: number | null; b: number | null }) => setAb(m), [])
-  const clearAB = useCallback(() => setAb({ a: null, b: null }), [])
+  const clearAB = useCallback(() => {
+    setAb({ a: null, b: null })
+    setAbLoopState(storedAbLoop())
+  }, [])
+  const setAbLoop = useCallback((on: boolean, remember = true) => {
+    live.current.abLoop = on
+    setAbLoopState(on)
+    if (!remember) return
+    try {
+      localStorage.setItem(AB_LOOP_KEY, on ? '1' : '0')
+    } catch {
+      /* navigation privée */
+    }
+  }, [])
 
   return (
     <Ctx.Provider
@@ -644,17 +762,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         loop,
         rate,
         semitones,
+        groupTone: toneOf(current ?? undefined),
+        tones,
+        saveTone,
         pitchAvailable: Boolean(current && canProcess(current.source) && !fxBroken),
         loadingTrack,
         error,
         ab,
+        abLoop,
+        setAbLoop,
         setA,
         setB,
         setMarkers,
         clearAB,
         cue,
         playQueue,
-        playAt: (i) => setIndex(i),
+        playAt,
         toggle,
         next,
         prev,

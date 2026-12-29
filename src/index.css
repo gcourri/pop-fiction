@@ -154,6 +154,9 @@ summary:active {
   }
 }
 
+/* Un petit choix ouvert dans une ligne passe devant les lignes suivantes. */
+main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
+
 /* ------------------------------------------------------- calques au survol */
 
 /* Menu principal : un voile de la couleur des contours apparaît en fondu au survol. */
