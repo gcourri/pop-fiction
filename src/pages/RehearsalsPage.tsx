@@ -15,7 +15,6 @@ import { Grip, useSortable } from '../components/sortable'
 interface Song { id: string; title: string; artist: string }
 interface Candidate extends Song { status: SongStatus }
 type RehearsalRow = Rehearsal & { rehearsal_songs: { song_id: string; position: number; songs: Song | null }[] }
-interface ConcertRow { id: string; title: string; date: string | null; concert_songs: { song_id: string; songs: Song | null }[] }
 interface Member { id: string; display_name: string; active: boolean }
 type Presence = 'present' | 'absent' | 'peut_etre'
 type Avail = 'oui' | 'peut_etre' | 'non'
@@ -86,7 +85,6 @@ export default function RehearsalsPage() {
   /** Réponses de chacun, par répétition. */
   const [answers, setAnswers] = useState<Map<string, Map<string, Presence>>>(new Map())
   const [members, setMembers] = useState<Member[]>([])
-  const [concerts, setConcerts] = useState<ConcertRow[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = useState<'voir' | 'nouvelle' | 'modifier'>('voir')
   /** Répétition où l'on ajoute des dates ; `n` change à chaque demande. */
@@ -96,16 +94,14 @@ export default function RehearsalsPage() {
   const threads = useThreads()
 
   const load = useCallback(async (select?: string) => {
-    const [r, c, o, a, m] = await Promise.all([
+    const [r, o, a, m] = await Promise.all([
       supabase.from('rehearsals').select('*, rehearsal_songs(song_id, position, songs(id, title, artist))').order('date').order('start_time', { nullsFirst: true }),
-      supabase.from('concerts').select('id, title, date, concert_songs(song_id, songs(id, title, artist))').eq('status', 'en_preparation').order('date', { nullsFirst: false }),
       supabase.from('rehearsal_options').select('id, rehearsal_id, date, start_time, end_time, place, option_answers(member_id, answer)').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('rehearsal_attendance').select('rehearsal_id, member_id, presence'),
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
     ])
     const list = ((r.data ?? []) as unknown as RehearsalRow[]).map((x) => ({ ...x, rehearsal_songs: [...x.rehearsal_songs].sort((a, b) => a.position - b.position) }))
     setRehearsals(list)
-    setConcerts((c.data ?? []) as unknown as ConcertRow[])
     setOptions((o.data ?? []) as unknown as Option[])
     const by = new Map<string, Map<string, Presence>>()
     for (const x of (a.data ?? []) as { rehearsal_id: string; member_id: string; presence: Presence }[]) by.set(x.rehearsal_id, (by.get(x.rehearsal_id) ?? new Map()).set(x.member_id, x.presence))
@@ -155,7 +151,7 @@ export default function RehearsalsPage() {
   }
   const card = (r: RehearsalRow) => (
     <RehearsalCard key={r.id} r={r} active={active} answers={answers.get(r.id) ?? NOBODY} options={optionsOf(r.id)} state={state(r)} open={r.id === selected} next={r.id === upcoming[0]?.id} onToggle={() => toggle(r.id)}>
-      <Detail r={r} mine={answers.get(r.id)?.get(me.id)} options={optionsOf(r.id)} active={active} members={members} rehearsals={rehearsals} concerts={concerts} unread={unread(r.id)} adding={addTo?.id === r.id ? addTo.n : 0} onEdit={() => setMode('modifier')} onChange={() => reload(r.id)} />
+      <Detail r={r} mine={answers.get(r.id)?.get(me.id)} options={optionsOf(r.id)} active={active} members={members} unread={unread(r.id)} adding={addTo?.id === r.id ? addTo.n : 0} onEdit={() => setMode('modifier')} onChange={() => reload(r.id)} />
     </RehearsalCard>
   )
 
@@ -280,14 +276,12 @@ function RehearsalCard({ r, active, answers, options, state, open, next, onToggl
   )
 }
 
-function Detail({ r, mine, options, active, members, rehearsals, concerts, unread, adding, onEdit, onChange }: {
+function Detail({ r, mine, options, active, members, unread, adding, onEdit, onChange }: {
   r: RehearsalRow
   mine: Presence | undefined
   options: Option[]
   active: Member[]
   members: Member[]
-  rehearsals: RehearsalRow[]
-  concerts: ConcertRow[]
   unread: boolean
   /** Change à chaque fois qu'on demande à ajouter une date ; 0 sinon. */
   adding: number
@@ -318,35 +312,6 @@ function Detail({ r, mine, options, active, members, rehearsals, concerts, unrea
   }
 
   const songs = r.rehearsal_songs.map((x) => x.songs).filter((s): s is Song => Boolean(s))
-  // Le prochain concert après cette répétition : ceux de ses morceaux qui ne sont prévus
-  // dans aucune répétition d'ici là font l'objet d'une alerte.
-  const concert = concerts.find((c) => c.date && c.date >= r.date)
-  const missing = useMemo(() => {
-    if (!concert?.date || past) return []
-    const planned = new Set(rehearsals.filter((x) => x.date >= today() && x.date <= concert.date!).flatMap((x) => x.rehearsal_songs.map((s) => s.song_id)))
-    return concert.concert_songs.filter((x) => !planned.has(x.song_id) && x.songs).map((x) => x.songs!)
-  }, [concert, rehearsals, past])
-
-  const alert = missing.length > 0 && concert && (
-    <details className="mb-2 border-l-2 border-outline bg-outline/[0.06] px-3 py-1.5 text-sm">
-      <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2">
-        <span className="min-w-0 truncate">{missing.length === 1 ? '1 morceau' : `${missing.length} morceaux`} de <b className="font-medium">{concert.title}</b> pas encore prévu{missing.length > 1 ? 's' : ''}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-      </summary>
-      <ul className="mt-1 mb-1 flex flex-col gap-1">
-        {missing.map((s) => (
-          <li key={s.id} className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-ink/90">{s.title}{s.artist && <span className="text-muted"> · {s.artist}</span>}</span>
-            {isAdmin && (
-              <button disabled={busy} onClick={async () => (await rpc('rehearsal_add_song', { p_rehearsal: r.id, p_song: s.id })) && onChange()} className="shrink-0 text-xs font-medium text-accent-dark hl disabled:opacity-50">
-                + à cette répétition
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
-  )
 
   return (
     <div>
@@ -378,7 +343,6 @@ function Detail({ r, mine, options, active, members, rehearsals, concerts, unrea
 
       {!fix && (
         <section className="mt-1.5" aria-label="Programme">
-          {alert}
           {editing ? (
             <ProgramEditor r={r} onChange={onChange} onError={setError} />
           ) : (
