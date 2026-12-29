@@ -6,8 +6,8 @@ import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
-import { useTodo } from '../lib/todo'
-import { TodoBubble } from './Todo'
+import { useThreads } from '../lib/chat'
+import { usePending } from '../lib/pending'
 
 
 const NAV = [
@@ -18,10 +18,10 @@ const NAV = [
 ]
 
 
-function Badge({ n, label }: { n: number; label?: string }) {
+function Badge({ n, label }: { n: number; label: string }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={label ?? `${n} morceau${n > 1 ? 'x' : ''} à noter`}>
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={label}>
       {n}
     </span>
   )
@@ -84,13 +84,17 @@ export default function Layout() {
 
 function Shell() {
   const { current } = usePlayer()
-  const { items, votesToDo: todo, unreadThreads: unread } = useTodo()
+  const pending = usePending()
+  const unread = (useThreads() ?? []).filter((t) => t.unread > 0).length
+  const badge: Record<string, { n: number; label: string }> = {
+    '/': { n: pending.rehearsals, label: `${pending.rehearsals} répétition${pending.rehearsals > 1 ? 's' : ''} sans ta réponse` },
+    '/votes': { n: pending.votes, label: `${pending.votes} morceau${pending.votes > 1 ? 'x' : ''} à noter` },
+  }
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
         <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
         <span className="flex items-center gap-1 lg:ml-auto">
-          <TodoBubble items={items} />
           <NavLink to="/discussions" className={({ isActive }) => `ov relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-500 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`} aria-label={unread ? `Discussions, ${unread} à lire` : 'Discussions'} title="Discussions">
             <MessageCircle className="h-5 w-5" strokeWidth={1.5} aria-hidden />
             {unread > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-outline ring-2 ring-paper" aria-hidden />}
@@ -112,7 +116,7 @@ function Shell() {
             >
               <n.icon className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden />
               <span>{n.label}</span>
-              {n.to === '/votes' && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge n={todo} /></span>}
+              {badge[n.to] && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge {...badge[n.to]!} /></span>}
             </NavLink>
           ))}
         </nav>

@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, MessageCircle, Plus, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { refreshPending } from '../lib/pending'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
@@ -82,6 +83,10 @@ export default function VotesPage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [data, location.hash])
 
+  const changed = () => {
+    load()
+    refreshPending()
+  }
   const voting = data?.songs.filter((x) => x.status === 'en_vote') ?? []
   const ranked = data?.songs.filter((x) => x.status === 'valide') ?? []
   const iVoted = (x: SongRow) => data!.votes.some((v) => v.song_id === x.id && v.member_id === me.id)
@@ -108,7 +113,7 @@ export default function VotesPage() {
             <section className="mt-4">
               <h2 className="kicker-label px-0.5">À noter</h2>
               <ul className="stagger mt-2 flex flex-col gap-1.5">
-                {todo.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={load} onNotice={setNotice} />)}
+                {todo.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={changed} onNotice={setNotice} />)}
               </ul>
             </section>
           )}
@@ -116,14 +121,14 @@ export default function VotesPage() {
             <section className="mt-5">
               <h2 className="kicker-label px-0.5">En attente des autres</h2>
               <ul className="stagger mt-1 flex flex-col">
-                {waiting.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={load} onNotice={setNotice} />)}
+                {waiting.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={changed} onNotice={setNotice} />)}
               </ul>
             </section>
           )}
           <section className="mt-6">
             <h2 className="kicker-label px-0.5">Classement</h2>
             {ranked.length > 0 ? (
-              <Ranking data={{ ...data, songs: ranked }} onChange={load} onNotice={setNotice} />
+              <Ranking data={{ ...data, songs: ranked }} onChange={changed} onNotice={setNotice} />
             ) : (
               <div className="mt-2"><EmptyState title="Le classement est vide" text="Un morceau y arrive quand tout le monde l’a noté." action={voting.length ? undefined : <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink>} /></div>
             )}

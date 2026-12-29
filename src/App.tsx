@@ -20,7 +20,6 @@ const AdminColors = lazy(() => import('./pages/admin/AdminColors'))
 const AdminDiscussions = lazy(() => import('./pages/admin/AdminDiscussions'))
 const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
 const DiscussionsPage = lazy(() => import('./pages/DiscussionsPage'))
-const TodoPage = lazy(() => import('./pages/TodoPage'))
 const AdminPinSetup = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminPinSetup })))
 const AdminUnlock = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminUnlock })))
 
@@ -68,7 +67,6 @@ export default function App() {
           <Route path="/votes/proposer" element={<ProposePage />} />
           <Route path="/morceaux" element={<LibraryPage />} />
           <Route path="/concerts" element={<ConcertsPage />} />
-          <Route path="/a-faire" element={<TodoPage />} />
           <Route path="/discussions" element={<DiscussionsPage />} />
           <Route path="/discussions/:key" element={<DiscussionsPage />} />
           <Route path="/bibliotheque" element={<Navigate to="/morceaux" replace />} />

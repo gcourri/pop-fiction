@@ -1,4 +1,4 @@
-import { AudioLines, ChevronDown, Music, Video, Plus } from 'lucide-react'
+import { AudioLines, ChevronDown, Music, Undo2, Video, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -45,7 +45,7 @@ export function PastConcerts() {
   }, [load])
 
   if (!concerts) return <Spinner />
-  if (concerts.length === 0) return <EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis l’onglet À venir." />
+  if (concerts.length === 0) return <>{notice && <Notice kind="ok">{notice}</Notice>}<EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis l’onglet À venir." /></>
 
   return (
     <div className="flex flex-col gap-3">
@@ -70,6 +70,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
   const { isAdmin } = useAuth()
   const look = useMemberLook()
   const [managing, setManaging] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const songs = [...c.concert_songs].sort((a, b) => a.position - b.position).filter((s) => s.songs)
   const videos = [...c.concert_videos].sort((a, b) => a.position - b.position)
   const recordings = [...c.concert_audio].sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -82,6 +83,13 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
       ? await supabase.from('concert_players').delete().eq('concert_id', c.id).eq('member_id', id)
       : await supabase.from('concert_players').insert({ concert_id: c.id, member_id: id })
     if (!error) onChange()
+  }
+
+  async function reopen() {
+    if (!confirm(`Remettre « ${c.title} » dans les concerts à venir ?\n\nSon programme revient tel quel, et les morceaux archivés à la clôture reprennent leur place. Vidéos et enregistrements sont gardés.`)) return
+    const { error } = await supabase.rpc('concert_reopen', { p_concert: c.id })
+    if (error) return setError(error.message)
+    onChange(`« ${c.title} » est de retour dans les concerts à venir.`)
   }
 
   return (
@@ -141,6 +149,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
             </ul>
           )}
 
+          {error && <Notice kind="error">{error}</Notice>}
           {isAdmin && (
             managing ? (
               <div className="flex flex-col gap-2">
@@ -148,9 +157,12 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
                 <button onClick={() => setManaging(false)} className="min-h-9 self-start font-semibold text-muted hl">Terminé</button>
               </div>
             ) : (
-              <button onClick={() => setManaging(true)} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
-                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo · Modifier
-              </button>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button onClick={() => setManaging(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
+                  <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo · Modifier
+                </button>
+                <button onClick={reopen} className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hl"><Undo2 className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Remettre à venir</button>
+              </div>
             )
           )}
         </div>

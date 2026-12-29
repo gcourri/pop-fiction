@@ -1,6 +1,7 @@
-import { CalendarDays, Check, ChevronDown, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { refreshPending } from '../lib/pending'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
@@ -88,6 +89,8 @@ export default function RehearsalsPage() {
   const [concerts, setConcerts] = useState<ConcertRow[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = useState<'voir' | 'nouvelle' | 'modifier'>('voir')
+  /** Répétition où l'on ajoute des dates ; `n` change à chaque demande. */
+  const [addTo, setAddTo] = useState<{ id: string; n: number } | null>(null)
   const [showPast, setShowPast] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const threads = useThreads()
@@ -115,6 +118,11 @@ export default function RehearsalsPage() {
     load(linked ?? undefined)
   }, [load, linked])
 
+  const reload = async (id?: string) => {
+    await load(id)
+    refreshPending()
+  }
+
   if (!rehearsals) return <Spinner />
   const active = members.filter((m) => m.active)
   const toFix = rehearsals.filter((r) => r.status === 'a_fixer')
@@ -136,22 +144,32 @@ export default function RehearsalsPage() {
     return isPast(r) ? null : 'todo'
   }
 
+  const openAdd = (id: string) => {
+    setSelected(id)
+    setAddTo((cur) => ({ id, n: (cur?.n ?? 0) + 1 }))
+  }
+  /** Un tableau de dates est déjà ouvert : la date s'y ajoute. Sinon, on en commence un. */
+  const addDate = () => {
+    setNotice(null)
+    if (toFix[0]) openAdd(toFix[0].id)
+    else setMode('nouvelle')
+  }
   const toggle = (id: string) => {
     setSelected((cur) => (cur === id ? null : id))
     if (linked) setParams({}, { replace: true })
   }
   const card = (r: RehearsalRow) => (
     <RehearsalCard key={r.id} r={r} options={optionsOf(r.id)} state={state(r)} open={r.id === selected} next={r.id === upcoming[0]?.id} onToggle={() => toggle(r.id)}>
-      <Detail r={r} options={optionsOf(r.id)} active={active} members={members} rehearsals={rehearsals} concerts={concerts} unread={unread(r.id)} onEdit={() => setMode('modifier')} onChange={() => load(r.id)} />
+      <Detail r={r} options={optionsOf(r.id)} active={active} members={members} rehearsals={rehearsals} concerts={concerts} unread={unread(r.id)} adding={addTo?.id === r.id ? addTo.n : 0} onEdit={() => setMode('modifier')} onChange={() => reload(r.id)} />
     </RehearsalCard>
   )
 
   return (
     <div>
       <div className="flex items-center justify-between pt-1">
-        <div className="kicker-label px-0.5">{mode === 'nouvelle' ? 'Nouvelle répétition' : mode === 'modifier' ? 'Modifier la répétition' : 'Répétitions'}</div>
+        <div className="kicker-label px-0.5">{mode === 'nouvelle' ? 'Proposer une date' : mode === 'modifier' ? 'Modifier la répétition' : 'Répétitions'}</div>
         {isAdmin && mode === 'voir' && (
-          <button onClick={() => { setMode('nouvelle'); setNotice(null) }} className="ov flex h-8 w-8 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Nouvelle répétition" title="Nouvelle répétition">
+          <button onClick={addDate} className="ov flex h-8 w-8 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Proposer une date" title="Proposer une date">
             <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
         )}
@@ -161,10 +179,10 @@ export default function RehearsalsPage() {
       {mode === 'nouvelle' ? (
         <RehearsalForm
           onCancel={() => setMode('voir')}
-          onSaved={async (id, fix) => {
+          onSaved={async (id) => {
             setMode('voir')
-            setNotice(fix ? 'Dates proposées. Partage-les dans WhatsApp pour que chacun réponde.' : 'Répétition créée. Ajoute maintenant les morceaux à travailler.')
-            await load(id)
+            await reload(id)
+            openAdd(id)
           }}
         />
       ) : mode === 'modifier' && current ? (
@@ -173,13 +191,13 @@ export default function RehearsalsPage() {
           onCancel={() => setMode('voir')}
           onSaved={async () => {
             setMode('voir')
-            await load(current.id)
+            await reload(current.id)
           }}
           onDeleted={async () => {
             setMode('voir')
             setNotice('Répétition supprimée.')
             setSelected(null)
-            await load()
+            await reload()
           }}
         />
       ) : (
@@ -187,8 +205,8 @@ export default function RehearsalsPage() {
           {toFix.length + upcoming.length === 0 ? (
             <EmptyState
               title="Pas de répétition prévue"
-              text={isAdmin ? 'Ajoute la prochaine date, ou propose plusieurs dates, avec le bouton +.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'}
-              action={isAdmin ? <Button variant="secondary" onClick={() => setMode('nouvelle')}>Ajouter une répétition</Button> : undefined}
+              text={isAdmin ? 'Propose une première date : tu pourras en ajouter d’autres à côté.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'}
+              action={isAdmin ? <Button variant="secondary" onClick={addDate}>Proposer une date</Button> : undefined}
             />
           ) : (
             <ul className="stagger mt-3 flex flex-col gap-2">
@@ -260,7 +278,7 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
   )
 }
 
-function Detail({ r, options, active, members, rehearsals, concerts, unread, onEdit, onChange }: {
+function Detail({ r, options, active, members, rehearsals, concerts, unread, adding, onEdit, onChange }: {
   r: RehearsalRow
   options: Option[]
   active: Member[]
@@ -268,6 +286,8 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
   rehearsals: RehearsalRow[]
   concerts: ConcertRow[]
   unread: boolean
+  /** Change à chaque fois qu'on demande à ajouter une date ; 0 sinon. */
+  adding: number
   onEdit: () => void
   onChange: () => void
 }) {
@@ -347,7 +367,7 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, onE
       </div>
 
       {fix ? (
-        <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} onChange={onChange} onTalk={(text) => setTalk({ text, n: (talk?.n ?? 0) + 1 })} />
+        <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} adding={adding} onChange={onChange} onTalk={(text) => setTalk({ text, n: (talk?.n ?? 0) + 1 })} />
       ) : (
         <PresenceBlock r={r} past={past} presence={presence} active={active} busy={busy} onAnswer={async (p) => { if (await rpc('set_my_presence', { p_rehearsal: r.id, p_presence: p })) { await loadPresence(); onChange() } }} />
       )}
@@ -451,24 +471,80 @@ function PresenceBlock({ r, past, presence, active, busy, onAnswer }: {
   )
 }
 
+const MAX_DATES = 30
+
+/** Un tableau plus large que l'écran : dit s'il reste des dates à gauche ou à droite, et y fait glisser. */
+function useSlide(count: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState({ left: false, right: false })
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const left = el.scrollLeft > 4
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setEdge((e) => (e.left === left && e.right === right ? e : { left, right }))
+  }, [])
+  useEffect(() => {
+    measure()
+    const seen = new ResizeObserver(measure)
+    if (ref.current) seen.observe(ref.current)
+    return () => seen.disconnect()
+  }, [measure, count])
+  const move = useCallback((dir: 1 | -1) => ref.current?.scrollBy({ left: dir * (ref.current.clientWidth - 110), behavior: 'smooth' }), [])
+  const show = useCallback((id: string) => {
+    const el = ref.current
+    const col = el?.querySelector<HTMLElement>(`[data-date="${id}"]`)
+    if (el && col) el.scrollTo({ left: col.offsetLeft - el.clientWidth / 2, behavior: 'smooth' })
+  }, [])
+  return useMemo(() => ({ ref, measure, move, show, ...edge }), [measure, move, show, edge])
+}
+
+/** Bord estompé avec une flèche : il y a d'autres dates de ce côté. */
+function SlideButton({ side, onClick }: { side: 'left' | 'right'; onClick: () => void }) {
+  const Icon = side === 'left' ? ChevronLeft : ChevronRight
+  return (
+    <span className={`pointer-events-none absolute inset-y-0 z-20 flex w-12 items-start pt-5 ${side === 'left' ? 'left-9 justify-start bg-gradient-to-r' : 'right-0 justify-end bg-gradient-to-l pr-1'} from-card via-card/70 to-transparent`}>
+      <button onClick={onClick} className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-outline/50 bg-card text-outline" aria-label={side === 'left' ? 'Dates précédentes' : 'Dates suivantes'} title={side === 'left' ? 'Dates précédentes' : 'Dates suivantes'}>
+        <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+      </button>
+    </span>
+  )
+}
+
 /**
  * Répète à fixer : un tableau, les dates côte à côte, une ligne par membre. Ma ligne, en haut, sert à répondre.
  * L'admin coche une ou plusieurs dates et les valide ensemble.
  */
-function DatePoll({ r, options, active, members, busy, rpc, onChange, onTalk }: {
+function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, onTalk }: {
   r: RehearsalRow
   options: Option[]
   active: Member[]
   members: Member[]
   busy: boolean
   rpc: (fn: string, args: Record<string, unknown>) => Promise<boolean>
+  adding: number
   onChange: () => void
   onTalk: (text: string) => void
 }) {
   const { isAdmin } = useAuth()
   const me = useMe()
   const look = useMemberLook()
-  const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState<'valider' | 'ajouter' | 'retirer'>(adding ? 'ajouter' : 'valider')
+  useEffect(() => {
+    if (adding) setMode('ajouter')
+  }, [adding])
+  const removing = mode === 'retirer'
+  const slide = useSlide(options.length)
+  /** La date qu'on vient d'ajouter : le tableau glisse jusqu'à elle. */
+  const [fresh, setFresh] = useState<string | null>(null)
+  const seen = useRef(new Set(options.map((o) => o.id)))
+  useEffect(() => {
+    const added = options.find((o) => !seen.current.has(o.id))
+    seen.current = new Set(options.map((o) => o.id))
+    if (!added) return
+    setFresh(added.id)
+    slide.show(added.id)
+  }, [options, slide])
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [nd, setNd] = useState({ date: '', place: '' })
   /** Mes réponses, affichées dès le toucher sans attendre le serveur. */
@@ -516,86 +592,90 @@ function DatePoll({ r, options, active, members, busy, rpc, onChange, onTalk }: 
 
   return (
     <div>
-      <div className="-mx-3 overflow-x-auto px-3">
-        <table className="w-full table-fixed border-separate border-spacing-x-[3px] border-spacing-y-0" style={{ minWidth: 36 + options.length * 48 }}>
-          <caption className="sr-only">Réponses de chacun pour chaque date proposée</caption>
-          <thead>
-            <tr>
-              <th className={side}><span className="sr-only">Membre</span></th>
-              {options.map((o) => {
-                const d = dayParts(o.date)
-                return (
-                  <th key={o.id} scope="col" className={`rounded-t-[3px] px-0.5 pt-2 pb-1.5 text-center align-top font-normal ${col(o)}`}>
-                    <span className="sr-only">{longDay(o.date)}</span>
-                    <span aria-hidden className="block text-[10px] tracking-[0.06em] uppercase">{d.wd}</span>
-                    <span aria-hidden className="block font-display text-2xl leading-7 font-semibold">{d.n}</span>
-                    <span aria-hidden className="block text-[11px] text-ink/80">{d.mo}</span>
-                    {!samePlace && <span className="mt-1 line-clamp-2 block text-[10.5px] leading-tight break-words text-ink/90" title={o.place ?? r.place ?? ''}>{o.place ?? r.place ?? '—'}</span>}
-                    {!sameHours && <span className="mt-0.5 block text-[9px] text-muted">{o.start_time ? hour(o.start_time) : ''}</span>}
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row" className={side}><MemberDot name="Moi" label={look.label(me.id) ?? '?'} color={look.color(me.id)} size={26} /></th>
-              {options.map((o) => {
-                const mine = answerOf(o, me.id)
-                return (
-                  <td key={o.id} className={`p-0.5 pb-2 ${col(o)}`}>
-                    <span className="flex flex-col gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(o.date)}`}>
-                      {(['oui', 'peut_etre', 'non'] as Avail[]).map((a) => (
-                        <button key={a} disabled={busy} onClick={() => answer(o, a)} aria-pressed={mine === a} aria-label={LABEL[a]} title={LABEL[a]}
-                          className={`flex h-8 w-full items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === a ? `pop ${ON[a]}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/50' : 'text-ink/80'}`}`}>
-                          {ICON[a]}
-                        </button>
-                      ))}
-                    </span>
-                  </td>
-                )
-              })}
-            </tr>
-            {others.map((m) => (
-              <tr key={m.id}>
-                <th scope="row" className={`${side} border-t border-line py-1`}><MemberDot name={name(m.id)} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={26} /></th>
+      <div className="relative -mr-3">
+        {slide.left && <SlideButton side="left" onClick={() => slide.move(-1)} />}
+        {slide.right && <SlideButton side="right" onClick={() => slide.move(1)} />}
+        <div ref={slide.ref} onScroll={slide.measure} className="scrollbar-none relative overflow-x-auto overscroll-x-contain">
+          <table className="table-fixed border-separate border-spacing-x-[3px] border-spacing-y-0" style={{ minWidth: 36 + options.length * (options.length > 6 ? 54 : 48), width: `min(100% - 12px, ${36 + options.length * 96}px)` }}>
+            <caption className="sr-only">Réponses de chacun pour chaque date proposée</caption>
+            <thead>
+              <tr>
+                <th className={side}><span className="sr-only">Membre</span></th>
                 {options.map((o) => {
-                  const a = answerOf(o, m.id)
+                  const d = dayParts(o.date)
                   return (
-                    <td key={o.id} className={`border-t border-line px-0.5 py-1 ${col(o)}`}>
-                      <span className={`flex h-6 items-center justify-center rounded-[3px] ${a ? TONE[a] : ''}`} title={`${name(m.id)} : ${a ? LABEL[a].toLowerCase() : 'pas répondu'}`}>
-                        <span className="sr-only">{a ? LABEL[a] : 'Pas répondu'}</span>
-                        {a ? ICON[a] : <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden />}
+                    <th key={o.id} data-date={o.id} scope="col" className={`${fresh === o.id ? 'pop ' : ''}rounded-t-[3px] px-0.5 pt-2 pb-1.5 text-center align-top font-normal ${col(o)}`}>
+                      <span className="sr-only">{longDay(o.date)}</span>
+                      <span aria-hidden className="block text-[10px] tracking-[0.06em] uppercase">{d.wd}</span>
+                      <span aria-hidden className="block font-display text-2xl leading-7 font-semibold">{d.n}</span>
+                      <span aria-hidden className="block text-[11px] text-ink/80">{d.mo}</span>
+                      {!samePlace && <span className="mt-1 line-clamp-2 block text-[10.5px] leading-tight break-words text-ink/90" title={o.place ?? r.place ?? ''}>{o.place ?? r.place ?? '—'}</span>}
+                      {!sameHours && <span className="mt-0.5 block text-[9px] text-muted">{o.start_time ? hour(o.start_time) : ''}</span>}
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" className={side}><MemberDot name="Moi" label={look.label(me.id) ?? '?'} color={look.color(me.id)} size={26} /></th>
+                {options.map((o) => {
+                  const mine = answerOf(o, me.id)
+                  return (
+                    <td key={o.id} className={`p-0.5 pb-2 ${col(o)}`}>
+                      <span className="flex flex-col gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(o.date)}`}>
+                        {(['oui', 'peut_etre', 'non'] as Avail[]).map((a) => (
+                          <button key={a} disabled={busy} onClick={() => answer(o, a)} aria-pressed={mine === a} aria-label={LABEL[a]} title={LABEL[a]}
+                            className={`flex h-8 w-full items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === a ? `pop ${ON[a]}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/50' : 'text-ink/80'}`}`}>
+                            {ICON[a]}
+                          </button>
+                        ))}
                       </span>
                     </td>
                   )
                 })}
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td className={side} />
-              {options.map((o) => (
-                <td key={o.id} className={`rounded-b-[3px] border-t border-line pt-1 text-center ${col(o)}`}>
-                  <span className="block text-xs text-muted" title={`${count(o, 'oui')} oui sur ${active.length}`}><b className={`font-display font-semibold ${score(o) === top && top >= 100 ? 'text-yes' : 'text-ink'}`}>{count(o, 'oui')}</b>/{active.length}</span>
-                  <button onClick={() => onTalk(`${cap(formatDate(o.date, { weekday: 'long', day: 'numeric', month: 'long' }))} : `)} className="ov mx-auto flex h-8 w-8 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`Discuter du ${longDay(o.date)}`} title="En discuter">
-                    <MessageCircle className="h-4 w-4" strokeWidth={1.6} aria-hidden />
-                  </button>
-                  {isAdmin && (editing ? (
-                    <button disabled={busy || options.length < 2} onClick={async () => confirm(`Retirer le ${longDay(o.date)} ?`) && (await rpc('remove_rehearsal_option', { p_option: o.id })) && onChange()} className="mx-auto mb-1 flex h-8 w-8 items-center justify-center text-red-300 disabled:opacity-30" aria-label={`Retirer le ${longDay(o.date)}`} title="Retirer cette date">
-                      <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden />
-                    </button>
-                  ) : (
-                    <button onClick={() => { const n = new Set(picked); if (!n.delete(o.id)) n.add(o.id); setPicked(n) }} role="checkbox" aria-checked={picked.has(o.id)} aria-label={`Retenir le ${longDay(o.date)}`} title="Retenir cette date" className="mx-auto mb-1 flex h-8 w-8 items-center justify-center">
-                      <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border transition-colors duration-300 ${picked.has(o.id) ? 'border-outline bg-outline text-paper' : 'border-muted/60'}`}>{picked.has(o.id) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}</span>
-                    </button>
-                  ))}
-                </td>
+              {others.map((m) => (
+                <tr key={m.id}>
+                  <th scope="row" className={`${side} border-t border-line py-1`}><MemberDot name={name(m.id)} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={26} /></th>
+                  {options.map((o) => {
+                    const a = answerOf(o, m.id)
+                    return (
+                      <td key={o.id} className={`border-t border-line px-0.5 py-1 ${col(o)}`}>
+                        <span className={`flex h-6 items-center justify-center rounded-[3px] ${a ? TONE[a] : ''}`} title={`${name(m.id)} : ${a ? LABEL[a].toLowerCase() : 'pas répondu'}`}>
+                          <span className="sr-only">{a ? LABEL[a] : 'Pas répondu'}</span>
+                          {a ? ICON[a] : <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden />}
+                        </span>
+                      </td>
+                    )
+                  })}
+                </tr>
               ))}
-            </tr>
-          </tfoot>
-        </table>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td className={side} />
+                {options.map((o) => (
+                  <td key={o.id} className={`rounded-b-[3px] border-t border-line pt-1 text-center ${col(o)}`}>
+                    <span className="block text-xs text-muted" title={`${count(o, 'oui')} oui sur ${active.length}`}><b className={`font-display font-semibold ${score(o) === top && top >= 100 ? 'text-yes' : 'text-ink'}`}>{count(o, 'oui')}</b>/{active.length}</span>
+                    <button onClick={() => onTalk(`${cap(formatDate(o.date, { weekday: 'long', day: 'numeric', month: 'long' }))} : `)} className="ov mx-auto flex h-8 w-8 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`Discuter du ${longDay(o.date)}`} title="En discuter">
+                      <MessageCircle className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                    </button>
+                    {isAdmin && (removing ? (
+                      <button disabled={busy || options.length < 2} onClick={async () => confirm(`Retirer le ${longDay(o.date)} ?`) && (await rpc('remove_rehearsal_option', { p_option: o.id })) && onChange()} className="mx-auto mb-1 flex h-8 w-8 items-center justify-center text-red-300 disabled:opacity-30" aria-label={`Retirer le ${longDay(o.date)}`} title="Retirer cette date">
+                        <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                      </button>
+                    ) : (
+                      <button onClick={() => { const n = new Set(picked); if (!n.delete(o.id)) n.add(o.id); setPicked(n) }} role="checkbox" aria-checked={picked.has(o.id)} aria-label={`Retenir le ${longDay(o.date)}`} title="Retenir cette date" className="mx-auto mb-1 flex h-8 w-8 items-center justify-center">
+                        <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border transition-colors duration-300 ${picked.has(o.id) ? 'border-outline bg-outline text-paper' : 'border-muted/60'}`}>{picked.has(o.id) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}</span>
+                      </button>
+                    ))}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
 
       {isAdmin && (
@@ -603,10 +683,13 @@ function DatePoll({ r, options, active, members, busy, rpc, onChange, onTalk }: 
           <button disabled={busy || chosen.length === 0} onClick={validate} className="min-h-9 rounded-[3px] bg-outline px-3.5 text-sm font-medium text-paper transition-opacity duration-500 disabled:opacity-35">
             {chosen.length > 1 ? `Valider ${chosen.length} dates` : chosen.length === 1 ? `Valider ${formatDate(chosen[0]!.date, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Coche les dates à valider'}
           </button>
-          <button onClick={() => setEditing(!editing)} className="min-h-9 text-sm text-muted hl">{editing ? 'Terminé' : 'Modifier les dates'}</button>
+          {options.length < MAX_DATES && (
+            <button onClick={() => setMode(mode === 'ajouter' ? 'valider' : 'ajouter')} aria-expanded={mode === 'ajouter'} className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent-dark hl"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Date</button>
+          )}
+          {options.length > 1 && <button onClick={() => setMode(removing ? 'valider' : 'retirer')} aria-pressed={removing} className="min-h-9 text-sm text-muted hl">{removing ? 'Terminé' : 'Retirer'}</button>}
         </div>
       )}
-      {isAdmin && editing && options.length < 10 && (
+      {isAdmin && mode === 'ajouter' && options.length < MAX_DATES && (
         <form onSubmit={add} className="reveal mt-1 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
           <Field label="Nouvelle date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
           <Field label="Autre lieu" maxLength={200} placeholder={r.place ?? ''} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
@@ -712,9 +795,8 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
 }
 
 /** Créer ou modifier une répétition (admin) : une date, ou plusieurs dates à choisir ensemble. */
-function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Rehearsal; onSaved: (id: string, fix: boolean) => void; onCancel: () => void; onDeleted?: () => void }) {
+function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Rehearsal; onSaved: (id: string) => void; onCancel: () => void; onDeleted?: () => void }) {
   const fixing = initial?.status === 'a_fixer'
-  const [many, setMany] = useState(false)
   const [f, setF] = useState({
     date: initial?.date ?? '',
     start: initial?.start_time?.slice(0, 5) ?? '20:00',
@@ -723,34 +805,28 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     note: initial?.note ?? '',
     deadline: initial?.deadline ?? '',
   })
-  const [dates, setDates] = useState([{ date: '', place: '' }, { date: '', place: '' }, { date: '', place: '' }])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!initial && many) {
-      const opts = dates.filter((d) => d.date).map((d) => ({ ...d, start: f.start, end: f.end }))
-      if (opts.length === 0) return setError('Ajoute au moins une date.')
-      if (f.start && f.end && f.end <= f.start) return setError('L’heure de fin doit être après l’heure de début.')
+    if (!fixing && f.start && f.end && f.end <= f.start) return setError('L’heure de fin doit être après l’heure de début.')
+    if (!initial) {
       setBusy(true)
-      const { data, error } = await supabase.rpc('propose_rehearsal', { p_place: f.place, p_note: f.note, p_deadline: f.deadline || null, p_options: opts })
+      const { data, error } = await supabase.rpc('propose_rehearsal', { p_place: f.place, p_note: f.note, p_deadline: f.deadline || null, p_options: [{ date: f.date, start: f.start, end: f.end }] })
       setBusy(false)
       if (error) return setError(error.message)
-      return onSaved(data as string, true)
+      return onSaved(data as string)
     }
-    if (!fixing && f.start && f.end && f.end <= f.start) return setError('L’heure de fin doit être après l’heure de début.')
     setBusy(true)
     const row: Partial<Rehearsal> = fixing
       ? { place: f.place.trim() || null, note: f.note.trim() || null, deadline: f.deadline || null }
       : { date: f.date, start_time: f.start || null, end_time: f.end || null, place: f.place.trim() || null, note: f.note.trim() || null }
-    const res = initial
-      ? await supabase.from('rehearsals').update(row).eq('id', initial.id).select('id').single()
-      : await supabase.from('rehearsals').insert(row).select('id').single()
+    const res = await supabase.from('rehearsals').update(row).eq('id', initial.id).select('id').single()
     setBusy(false)
     if (res.error) return setError('Enregistrement impossible.')
-    onSaved((res.data as { id: string }).id, false)
+    onSaved(initial.id)
   }
   async function remove() {
     if (!initial || !confirm('Supprimer cette répétition ?\n\nSon programme, les réponses et la discussion sont effacés.')) return
@@ -760,45 +836,14 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     if (error) return setError('Suppression impossible.')
     onDeleted?.()
   }
-  const lieu = <Field label="Lieu (facultatif)" maxLength={200} placeholder="ex. Studio du Moulin" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
-  const setDate = (i: number, v: Partial<(typeof dates)[number]>) => setDates(dates.map((d, j) => (j === i ? { ...d, ...v } : d)))
-  const tab = (on: boolean) => `min-h-9 flex-1 rounded-sm text-sm transition-colors duration-500 ${on ? 'bg-white/[0.1] font-medium text-ink' : 'text-muted hover:text-ink'}`
+  const deadline = <Field label="Répondre avant le (facultatif)" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
 
   return (
     <form onSubmit={submit} className="reveal mt-3 flex flex-col gap-4">
-      {!initial && (
-        <div className="flex gap-1 rounded-[3px] border border-line p-1" role="tablist">
-          <button type="button" role="tab" aria-selected={!many} onClick={() => setMany(false)} className={tab(!many)}>Une date</button>
-          <button type="button" role="tab" aria-selected={many} onClick={() => setMany(true)} className={tab(many)}>Plusieurs dates à choisir</button>
-        </div>
-      )}
-      {!initial && many ? (
-        <div className="flex flex-col gap-2">
-          {lieu}
-          {dates.map((d, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-              <Field label={`Date ${i + 1}`} type="date" value={d.date} onChange={(e) => setDate(i, { date: e.target.value })} />
-              <Field label={i ? 'Lieu' : 'Lieu, si différent'} aria-label={`Lieu de la date ${i + 1}`} maxLength={200} placeholder={f.place} value={d.place} onChange={(e) => setDate(i, { place: e.target.value })} />
-              <button type="button" disabled={dates.length <= 1} onClick={() => setDates(dates.filter((_, j) => j !== i))} className="mb-0.5 flex h-10 w-8 items-center justify-center text-muted hover:text-ink disabled:opacity-30" aria-label={`Retirer la date ${i + 1}`}>
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          ))}
-          {dates.length < 10 && (
-            <button type="button" onClick={() => setDates([...dates, { date: '', place: '' }])} className="min-h-9 self-start text-sm font-medium text-accent-dark hl">
-              + Ajouter une date
-            </button>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Début" type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
-            <Field label="Fin" type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
-          </div>
-          <Field label="Répondre avant le (facultatif)" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
-        </div>
-      ) : fixing ? (
+      {fixing ? (
         <>
           <p className="text-sm text-muted">Les dates proposées se changent directement dans la répétition.</p>
-          <Field label="Répondre avant le (facultatif)" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
+          {deadline}
         </>
       ) : (
         <>
@@ -810,12 +855,14 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
           {initial && <p className="-mt-2 text-xs text-muted">Changer la date ou l’heure remet les réponses à zéro, et la case le signale au groupe.</p>}
         </>
       )}
-      {(initial || !many) && lieu}
+      <Field label="Lieu (facultatif)" maxLength={200} placeholder="ex. Studio du Moulin" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
+      {!initial && deadline}
       <Field label="Note pour le groupe (facultatif)" maxLength={1000} placeholder="ex. Apportez vos pédales" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : initial ? 'Enregistrer' : many ? 'Proposer ces dates' : 'Créer la répétition'}</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : initial ? 'Enregistrer' : 'Proposer cette date'}</Button>
         <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button>
+        {!initial && <span className="self-center text-sm text-muted">Tu ajouteras les autres ensuite.</span>}
         {initial && <Button type="button" variant="danger" disabled={busy} onClick={remove}>Supprimer</Button>}
       </div>
     </form>

@@ -154,6 +154,10 @@ summary:active {
   }
 }
 
+/* Zone qui glisse sur le côté : les flèches suffisent, pas de barre. */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
 /* Un petit choix ouvert dans une ligne passe devant les lignes suivantes. */
 main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 
