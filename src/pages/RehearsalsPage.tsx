@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { refreshPending } from '../lib/pending'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
@@ -9,8 +9,7 @@ import { useMemberLook } from '../lib/memberLook'
 import { threadKey, useThreads } from '../lib/chat'
 import type { Rehearsal, SongStatus } from '../lib/types'
 import { Button, EmptyState, Field, Notice, Spinner } from '../components/ui'
-import MemberDot from '../components/MemberDot'
-import Thread from '../components/Thread'
+import MemberDot, { DotFace } from '../components/MemberDot'
 import { Grip, useSortable } from '../components/sortable'
 
 interface Song { id: string; title: string; artist: string }
@@ -49,32 +48,32 @@ const ICON = {
   peut_etre: <span className="font-display text-sm leading-none font-semibold" aria-hidden>~</span>,
   non: <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />,
 }
-/** Petit rond d'état à droite d'une case : ce que j'ai répondu. */
-function MyState({ state }: { state: 'ok' | 'may' | 'no' | 'todo' | null }) {
+/** Tableau de dates : ai-je répondu partout ? */
+function MyState({ state }: { state: 'ok' | 'todo' | null }) {
   if (!state) return null
   if (state === 'todo') return <span className="mx-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-outline" aria-label="Tu n’as pas encore répondu" title="Tu n’as pas encore répondu" />
-  const cls = { ok: 'bg-yes/15 text-yes', may: 'bg-amber-300/15 text-amber-300', no: 'bg-white/[0.06] text-muted' }[state]
-  const label = { ok: 'Tu viens', may: 'Peut-être', no: 'Absent' }[state]
-  return <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${cls}`} aria-label={label} title={label}>{ICON[state === 'ok' ? 'oui' : state === 'may' ? 'peut_etre' : 'non']}</span>
+  return <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-yes/15 text-yes" aria-label="Tu as répondu" title="Tu as répondu">{ICON.oui}</span>
 }
 
-function shareText(r: RehearsalRow, options: Option[]) {
-  const url = `${window.location.origin}${window.location.pathname}#/?r=${r.id}`
-  if (r.status === 'a_fixer') {
-    const dates = options.map((o) => [longDay(o.date), o.place].filter(Boolean).join(' · '))
-    return `Pop Fiction · Dates de répète à choisir${r.place ? ` (${r.place})` : ''}\n${dates.join('\n')}\n${r.deadline ? `Réponds avant le ${shortDay(r.deadline)} : ` : 'Réponds ici : '}${url}`
-  }
-  return `Pop Fiction · Répète ${longDay(r.date).toLowerCase()}${hours(r) ? `, ${hours(r)}` : ''}${r.place ? `, ${r.place}` : ''}\nTu viens ? ${url}`
-}
-
-function WhatsAppButton({ text }: { text: string }) {
+/**
+ * Qui vient : contour plein = vient, barré = absent, pointillé = pas sûr ou pas répondu.
+ * Toujours dans le même ordre, pour comparer les répétitions d'un coup d'œil.
+ */
+function Attendance({ active, answers }: { active: Member[]; answers: Map<string, Presence> }) {
+  const look = useMemberLook()
   return (
-    <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Partager dans WhatsApp" title="Partager dans WhatsApp">
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z" />
-        <path d="M9 9.5c.3 2 2.5 4.3 4.5 4.8l1.2-1.2 1.8.9" />
-      </svg>
-    </a>
+    <span className="flex shrink-0 gap-[3px]">
+      {active.map((m) => {
+        const p = answers.get(m.id)
+        const word = p === 'present' ? 'vient' : p === 'absent' ? 'absent' : p === 'peut_etre' ? 'peut-être' : 'pas répondu'
+        return (
+          <span key={m.id} title={`${m.display_name} : ${word}`}>
+            <span className="sr-only">{m.display_name} : {word}. </span>
+            <span aria-hidden><DotFace label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={22} muted={p !== 'present'} dashed={p !== 'present' && p !== 'absent'} struck={p === 'absent'} /></span>
+          </span>
+        )
+      })}
+    </span>
   )
 }
 
@@ -84,7 +83,8 @@ export default function RehearsalsPage() {
   const [params, setParams] = useSearchParams()
   const [rehearsals, setRehearsals] = useState<RehearsalRow[] | null>(null)
   const [options, setOptions] = useState<Option[]>([])
-  const [mine, setMine] = useState<Map<string, Presence>>(new Map())
+  /** Réponses de chacun, par répétition. */
+  const [answers, setAnswers] = useState<Map<string, Map<string, Presence>>>(new Map())
   const [members, setMembers] = useState<Member[]>([])
   const [concerts, setConcerts] = useState<ConcertRow[]>([])
   const [selected, setSelected] = useState<string | null>(null)
@@ -100,17 +100,19 @@ export default function RehearsalsPage() {
       supabase.from('rehearsals').select('*, rehearsal_songs(song_id, position, songs(id, title, artist))').order('date').order('start_time', { nullsFirst: true }),
       supabase.from('concerts').select('id, title, date, concert_songs(song_id, songs(id, title, artist))').eq('status', 'en_preparation').order('date', { nullsFirst: false }),
       supabase.from('rehearsal_options').select('id, rehearsal_id, date, start_time, end_time, place, option_answers(member_id, answer)').order('date').order('start_time', { nullsFirst: true }),
-      supabase.from('rehearsal_attendance').select('rehearsal_id, presence').eq('member_id', me.id),
+      supabase.from('rehearsal_attendance').select('rehearsal_id, member_id, presence'),
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
     ])
     const list = ((r.data ?? []) as unknown as RehearsalRow[]).map((x) => ({ ...x, rehearsal_songs: [...x.rehearsal_songs].sort((a, b) => a.position - b.position) }))
     setRehearsals(list)
     setConcerts((c.data ?? []) as unknown as ConcertRow[])
     setOptions((o.data ?? []) as unknown as Option[])
-    setMine(new Map(((a.data ?? []) as { rehearsal_id: string; presence: Presence }[]).map((x) => [x.rehearsal_id, x.presence])))
+    const by = new Map<string, Map<string, Presence>>()
+    for (const x of (a.data ?? []) as { rehearsal_id: string; member_id: string; presence: Presence }[]) by.set(x.rehearsal_id, (by.get(x.rehearsal_id) ?? new Map()).set(x.member_id, x.presence))
+    setAnswers(by)
     setMembers((m.data ?? []) as Member[])
     setSelected((cur) => (select && list.some((x) => x.id === select) ? select : cur && list.some((x) => x.id === cur) ? cur : null))
-  }, [me.id])
+  }, [])
 
   // Un lien partagé (« #/?r=… ») ouvre directement la répétition.
   const linked = params.get('r')
@@ -132,16 +134,9 @@ export default function RehearsalsPage() {
   const optionsOf = (id: string) => options.filter((o) => o.rehearsal_id === id)
   const unread = (id: string) => (threads?.find((t) => t.thread_key === threadKey('repetition', id))?.unread ?? 0) > 0
 
-  function state(r: RehearsalRow): 'ok' | 'may' | 'no' | 'todo' | null {
-    if (r.status === 'a_fixer') {
-      const opts = optionsOf(r.id)
-      return opts.every((o) => o.option_answers.some((x) => x.member_id === me.id)) ? 'ok' : 'todo'
-    }
-    const p = mine.get(r.id)
-    if (p === 'present') return 'ok'
-    if (p === 'peut_etre') return 'may'
-    if (p === 'absent') return 'no'
-    return isPast(r) ? null : 'todo'
+  function state(r: RehearsalRow): 'ok' | 'todo' | null {
+    if (r.status === 'a_fixer') return optionsOf(r.id).every((o) => o.option_answers.some((x) => x.member_id === me.id)) ? 'ok' : 'todo'
+    return isPast(r) || answers.get(r.id)?.has(me.id) ? null : 'todo'
   }
 
   const openAdd = (id: string) => {
@@ -159,8 +154,8 @@ export default function RehearsalsPage() {
     if (linked) setParams({}, { replace: true })
   }
   const card = (r: RehearsalRow) => (
-    <RehearsalCard key={r.id} r={r} options={optionsOf(r.id)} state={state(r)} open={r.id === selected} next={r.id === upcoming[0]?.id} onToggle={() => toggle(r.id)}>
-      <Detail r={r} options={optionsOf(r.id)} active={active} members={members} rehearsals={rehearsals} concerts={concerts} unread={unread(r.id)} adding={addTo?.id === r.id ? addTo.n : 0} onEdit={() => setMode('modifier')} onChange={() => reload(r.id)} />
+    <RehearsalCard key={r.id} r={r} active={active} answers={answers.get(r.id) ?? NOBODY} options={optionsOf(r.id)} state={state(r)} open={r.id === selected} next={r.id === upcoming[0]?.id} onToggle={() => toggle(r.id)}>
+      <Detail r={r} mine={answers.get(r.id)?.get(me.id)} options={optionsOf(r.id)} active={active} members={members} rehearsals={rehearsals} concerts={concerts} unread={unread(r.id)} adding={addTo?.id === r.id ? addTo.n : 0} onEdit={() => setMode('modifier')} onChange={() => reload(r.id)} />
     </RehearsalCard>
   )
 
@@ -235,8 +230,10 @@ const dayParts = (d: string) => ({
   mo: formatDate(d, { month: 'short' }),
 })
 
-/** Une répétition = une case : la date à gauche, l'essentiel au milieu ; un clic la déplie. */
-function RehearsalCard({ r, options, state, open, next, onToggle, children }: { r: RehearsalRow; options: Option[]; state: 'ok' | 'may' | 'no' | 'todo' | null; open: boolean; next: boolean; onToggle: () => void; children: ReactNode }) {
+const NOBODY = new Map<string, Presence>()
+
+/** Une répétition = une case : la date à gauche, qui vient à droite ; un clic la déplie. */
+function RehearsalCard({ r, active, answers, options, state, open, next, onToggle, children }: { r: RehearsalRow; active: Member[]; answers: Map<string, Presence>; options: Option[]; state: 'ok' | 'todo' | null; open: boolean; next: boolean; onToggle: () => void; children: ReactNode }) {
   const past = isPast(r)
   const fix = r.status === 'a_fixer'
   const d = dayParts(r.date)
@@ -250,10 +247,11 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
             <CalendarDays className="h-5 w-5" strokeWidth={1.5} />
           </span>
         ) : (
-          <span className={`flex w-12 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${next ? 'bg-white/[0.1]' : 'bg-white/[0.05]'}`} aria-hidden>
+          <span className={`relative flex w-12 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${next ? 'bg-white/[0.1]' : 'bg-white/[0.05]'}`} aria-hidden>
             <span className="text-[10px] tracking-[0.08em] uppercase">{d.wd}</span>
             <span className="my-0.5 font-display text-xl font-semibold">{d.n}</span>
             <span className="text-[9.5px] text-muted">{d.mo}</span>
+            {state === 'todo' && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-outline ring-2 ring-card" />}
           </span>
         )}
         <span className="min-w-0 flex-1">
@@ -264,13 +262,17 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
             </>
           ) : (
             <>
-              <span className="sr-only">{longDay(r.date)} · </span>
+              <span className="sr-only">{longDay(r.date)} · {state === 'todo' && 'tu n’as pas encore répondu · '}</span>
               <span className="block truncate text-base font-medium">{r.place ?? longDay(r.date)}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">{hours(r) ?? (r.place ? longDay(r.date) : '')}</span>
+              <span className="mt-0.5 flex min-h-[22px] items-center justify-between gap-2 text-sm text-muted">
+                <span className="truncate">{hours(r) ?? (r.place ? longDay(r.date) : '')}</span>
+                <span className="sm:hidden"><Attendance active={active} answers={answers} /></span>
+              </span>
             </>
           )}
         </span>
-        <MyState state={state} />
+        {!fix && <span className="hidden sm:block"><Attendance active={active} answers={answers} /></span>}
+        {fix && <MyState state={state} />}
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && <div className="reveal border-t border-line px-3 pb-3">{children}</div>}
@@ -278,8 +280,9 @@ function RehearsalCard({ r, options, state, open, next, onToggle, children }: { 
   )
 }
 
-function Detail({ r, options, active, members, rehearsals, concerts, unread, adding, onEdit, onChange }: {
+function Detail({ r, mine, options, active, members, rehearsals, concerts, unread, adding, onEdit, onChange }: {
   r: RehearsalRow
+  mine: Presence | undefined
   options: Option[]
   active: Member[]
   members: Member[]
@@ -292,22 +295,15 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, add
   onChange: () => void
 }) {
   const { isAdmin } = useAuth()
-  const [presence, setPresence] = useState<{ member_id: string; presence: Presence }[]>([])
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
-  /** Discussion ouverte à propos d'une date : le message est déjà commencé. */
-  const [talk, setTalk] = useState<{ text: string; n: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const past = isPast(r)
   const fix = r.status === 'a_fixer'
 
-  const loadPresence = useCallback(async () => {
-    const { data } = await supabase.from('rehearsal_attendance').select('member_id, presence').eq('rehearsal_id', r.id)
-    setPresence((data ?? []) as { member_id: string; presence: Presence }[])
-  }, [r.id])
-  useEffect(() => {
-    loadPresence()
-  }, [loadPresence])
+  /** La discussion de cette répétition ; `draft` : début de message déjà écrit. */
+  const chat = `/discussions/${threadKey('repetition', r.id)}`
 
   async function rpc(fn: string, args: Record<string, unknown>) {
     setBusy(true)
@@ -354,10 +350,19 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, add
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3 pt-3">
-        {r.note ? <p className="min-w-0 whitespace-pre-line text-sm text-ink/90">{r.note}</p> : <span className="pt-0.5 text-xs text-muted">{fix && options[0] && options.every((o) => hours(o) === hours(options[0]!)) ? hours(options[0]) : ''}</span>}
-        <span className="-mt-1.5 -mr-1.5 flex shrink-0">
-          {!past && <WhatsAppButton text={shareText(r, options)} />}
+      <div className="flex min-h-9 items-center justify-between gap-3 pt-2">
+        {fix ? (
+          <span className="text-xs text-muted">{options[0] && options.every((o) => hours(o) === hours(options[0]!)) ? hours(options[0]) : ''}</span>
+        ) : past ? (
+          <span />
+        ) : (
+          <MyPresence r={r} mine={mine} busy={busy} onAnswer={async (p) => { if (await rpc('set_my_presence', { p_rehearsal: r.id, p_presence: p })) onChange() }} />
+        )}
+        <span className="-mr-1.5 flex shrink-0">
+          <Link to={chat} className="ov relative flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={unread ? 'Discussion, nouveaux messages' : 'Discussion'} title="Discussion">
+            <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            {unread && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-outline ring-2 ring-card" aria-hidden />}
+          </Link>
           {isAdmin && (
             <button onClick={onEdit} className="ov flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier le lieu, la note, la date">
               <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -365,109 +370,58 @@ function Detail({ r, options, active, members, rehearsals, concerts, unread, add
           )}
         </span>
       </div>
+      {r.note && <p className="mt-1 mb-2 text-sm whitespace-pre-line text-ink/90">{r.note}</p>}
 
-      {fix ? (
-        <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} adding={adding} onChange={onChange} onTalk={(text) => setTalk({ text, n: (talk?.n ?? 0) + 1 })} />
-      ) : (
-        <PresenceBlock r={r} past={past} presence={presence} active={active} busy={busy} onAnswer={async (p) => { if (await rpc('set_my_presence', { p_rehearsal: r.id, p_presence: p })) { await loadPresence(); onChange() } }} />
+      {fix && <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} adding={adding} onChange={onChange} onTalk={(draft) => navigate(chat, { state: { draft } })} />}
+
+      {error && <div className="my-2"><Notice kind="error">{error}</Notice></div>}
+
+      {!fix && (
+        <section className="mt-1.5" aria-label="Programme">
+          {alert}
+          {editing ? (
+            <ProgramEditor r={r} onChange={onChange} onError={setError} />
+          ) : (
+            songs.length > 0 && (
+              <ol className="gap-x-6 sm:columns-2">
+                {songs.map((x, i) => (
+                  <li key={x.id} className="break-inside-avoid">
+                    <Link to={`/morceau/${x.id}`} className="flex min-h-8 items-baseline gap-2 rounded-sm px-0.5 py-1 text-sm transition-colors duration-500 hover:bg-white/[0.04]">
+                      <span className="w-5 shrink-0 font-display text-xs text-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="min-w-0 truncate"><span className="font-medium">{x.title}</span>{x.artist && <span className="text-muted"> · {x.artist}</span>}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )
+          )}
+          {isAdmin ? (
+            <button onClick={() => setEditing(!editing)} className="mt-0.5 min-h-8 px-0.5 text-xs font-medium text-accent-dark hl">{editing ? 'Terminé' : songs.length ? 'Modifier le programme' : '+ Morceaux'}</button>
+          ) : (
+            songs.length === 0 && <p className="px-0.5 py-1 text-sm text-muted">Pas encore de programme.</p>
+          )}
+        </section>
       )}
-
-      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
-
-      {!fix && <Fold title="Programme" count={songs.length}>
-        {alert}
-        {isAdmin && (
-          <div className="flex justify-end">
-            <button onClick={() => setEditing(!editing)} className="min-h-8 text-sm font-medium text-accent-dark hl">{editing ? 'Terminé' : 'Modifier'}</button>
-          </div>
-        )}
-        {editing ? (
-          <ProgramEditor r={r} onChange={onChange} onError={setError} />
-        ) : songs.length === 0 ? (
-          <p className="px-0.5 py-1 text-sm text-muted">{isAdmin ? 'Rien de prévu : ajoute les morceaux avec « Modifier ».' : 'Rien de prévu pour l’instant.'}</p>
-        ) : (
-          <ol className="flex flex-col">
-            {songs.map((x, i) => (
-              <li key={x.id}>
-                <Link to={`/morceau/${x.id}`} className="flex min-h-9 items-baseline gap-3 rounded-sm px-0.5 text-sm transition-colors duration-500 hover:bg-white/[0.04]">
-                  <span className="w-5 shrink-0 font-display text-xs text-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="min-w-0 truncate"><span className="font-medium">{x.title}</span>{x.artist && <span className="text-muted"> · {x.artist}</span>}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Fold>}
-
-      <Fold key={talk?.n ?? 0} title="Discussion" dot={unread} start={Boolean(talk)}>
-        <Thread draft={talk?.text} kind="repetition" target={r.id} programme={new Set(songs.map((s) => s.id))} onProgramChange={onChange} compact />
-      </Fold>
     </div>
   )
 }
 
-/** Répète confirmée : trois grands boutons, puis une seule ligne une fois qu'on a répondu. */
-function PresenceBlock({ r, past, presence, active, busy, onAnswer }: {
-  r: RehearsalRow
-  past: boolean
-  presence: { member_id: string; presence: Presence }[]
-  active: Member[]
-  busy: boolean
-  onAnswer: (p: Presence | null) => void
-}) {
-  const me = useMe()
-  const look = useMemberLook()
-  const [changing, setChanging] = useState(false)
-  const mine = presence.find((p) => p.member_id === me.id)?.presence
-  const of = (id: string) => presence.find((p) => p.member_id === id)?.presence
-  const LABEL: Record<Presence, string> = { present: 'Je viens', peut_etre: 'Peut-être / en retard', absent: 'Absent' }
-  const LINE: Record<Presence, { cls: string; icon: ReactNode }> = {
-    present: { cls: 'border-yes/35 bg-yes/[0.08] text-yes-light', icon: <span className="text-yes">{ICON.oui}</span> },
-    peut_etre: { cls: 'border-amber-300/35 bg-amber-300/[0.07] text-amber-100', icon: <span className="text-amber-300">{ICON.peut_etre}</span> },
-    absent: { cls: 'border-line bg-white/[0.04] text-ink/80', icon: <span className="text-muted">{ICON.non}</span> },
-  }
-  const order = [...active].sort((a, b) => {
-    const rank = (p: Presence | undefined) => (p === 'present' ? 0 : p === 'peut_etre' ? 1 : p === undefined ? 2 : 3)
-    return rank(of(a.id)) - rank(of(b.id))
-  })
-  const dots = (
-    <div className="mt-2.5 flex flex-wrap gap-1">
-      {order.map((m) => {
-        const p = of(m.id)
-        const status = p ? LABEL[p].toLowerCase() : 'pas répondu'
-        return <MemberDot key={m.id} name={`${m.display_name} · ${status}`} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={24} dashed={!p || p === 'peut_etre'} muted={!p || p === 'absent'} />
-      })}
-    </div>
-  )
-  if (past) return dots
-
-  async function pick(p: Presence) {
-    setChanging(false)
-    onAnswer(p)
-  }
-
+/** Ma réponse : trois petites icônes, comme dans le tableau des dates. Toucher la même l'enlève. */
+function MyPresence({ r, mine, busy, onAnswer }: { r: RehearsalRow; mine: Presence | undefined; busy: boolean; onAnswer: (p: Presence | null) => void }) {
+  const all: { p: Presence; label: string; icon: ReactNode; on: string }[] = [
+    { p: 'present', label: 'Je viens', icon: ICON.oui, on: 'bg-yes text-paper' },
+    { p: 'peut_etre', label: 'Peut-être', icon: ICON.peut_etre, on: 'bg-[#e3c069] text-paper' },
+    { p: 'absent', label: 'Absent', icon: ICON.non, on: 'bg-white/30 text-ink' },
+  ]
   return (
-    <div className="mt-2">
-      {mine && !changing ? (
-        <button onClick={() => setChanging(true)} className={`reveal flex min-h-12 w-full items-center gap-2.5 rounded-[3px] border px-3 text-left transition-colors duration-500 ${LINE[mine].cls}`} aria-label={`${LABEL[mine]} — modifier ma réponse`}>
-          {LINE[mine].icon}
-          <b className="flex-1 text-[15px] font-medium">{LABEL[mine]}</b>
-          <span className="flex items-center gap-0.5 text-sm text-muted">Modifier <ChevronDown className="h-4 w-4" aria-hidden /></span>
+    <span className="flex gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(r.date)}`}>
+      {all.map(({ p, label, icon, on }) => (
+        <button key={p} disabled={busy} onClick={() => onAnswer(mine === p ? null : p)} aria-pressed={mine === p} aria-label={label} title={label}
+          className={`flex h-8 w-10 items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === p ? `pop ${on}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/60' : 'text-ink/80'}`}`}>
+          {icon}
         </button>
-      ) : (
-        <div className="reveal flex flex-col gap-1.5" role="group" aria-label={`Tu viens à la répétition du ${longDay(r.date)} ?`}>
-          {!mine && <p className="font-display text-[15px] font-semibold">Tu viens ?</p>}
-          {(['present', 'peut_etre', 'absent'] as Presence[]).map((p) => (
-            <button key={p} disabled={busy} onClick={() => pick(p)} aria-pressed={mine === p} className={`flex min-h-12 items-center gap-2.5 rounded-[3px] border px-3 text-left text-[15px] transition-colors duration-500 disabled:opacity-60 ${mine === p ? LINE[p].cls : 'border-line bg-white/[0.03] hover:bg-white/[0.06]'}`}>
-              {LINE[p].icon}
-              {LABEL[p]}
-            </button>
-          ))}
-          {mine && <button onClick={() => setChanging(false)} className="min-h-9 self-start text-sm text-muted hl">Annuler</button>}
-        </div>
-      )}
-      {dots}
-    </div>
+      ))}
+    </span>
   )
 }
 
@@ -697,24 +651,6 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
         </form>
       )}
     </div>
-  )
-}
-
-/** Une partie repliable de la répétition (Programme…) : titre et nombre, un clic la déplie. */
-function Fold({ title, count, dot, start = false, children }: { title: string; count?: number; dot?: boolean; start?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(start)
-  return (
-    <section className="mt-3 border-t border-line pt-1">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-10 w-full items-center justify-between gap-2 px-0.5 text-left">
-        <span className="flex items-center gap-2">
-          <h2 className="font-display text-base font-semibold">{title}</h2>
-          {count ? <span className="text-sm text-muted">{count}</span> : null}
-          {dot && <span className="h-2 w-2 rounded-full bg-outline" aria-label="Nouveaux messages" />}
-        </span>
-        <ChevronDown className={`h-4 w-4 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
-      </button>
-      {open && <div className="reveal pb-2">{children}</div>}
-    </section>
   )
 }
 

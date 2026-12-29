@@ -1,6 +1,6 @@
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatDate } from '../lib/format'
 import { useMemberLook } from '../lib/memberLook'
@@ -9,7 +9,7 @@ import MemberDot from '../components/MemberDot'
 import Thread from '../components/Thread'
 import { Spinner } from '../components/ui'
 
-interface RehearsalLite { id: string; date: string; place: string | null; status: 'a_fixer' | 'confirmee' }
+interface RehearsalLite { id: string; date: string; place: string | null; status: 'a_fixer' | 'confirmee'; rehearsal_songs: { song_id: string }[] }
 interface SongLite { id: string; title: string; artist: string }
 
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
@@ -27,7 +27,7 @@ function useTargets(threads: ThreadSummary[] | null, extra?: { kind: string; tar
   const sIds = [...new Set([...(threads ?? []).map((t) => t.song_id), extra?.kind === 'morceau' ? extra.target : null].filter((x): x is string => Boolean(x)))].sort().join(',')
   useEffect(() => {
     if (!rIds) return
-    supabase.from('rehearsals').select('id, date, place, status').in('id', rIds.split(',')).then(({ data }) => setRehearsals(new Map(((data ?? []) as RehearsalLite[]).map((r) => [r.id, r]))))
+    supabase.from('rehearsals').select('id, date, place, status, rehearsal_songs(song_id)').in('id', rIds.split(',')).then(({ data }) => setRehearsals(new Map(((data ?? []) as RehearsalLite[]).map((r) => [r.id, r]))))
   }, [rIds])
   useEffect(() => {
     if (!sIds) return
@@ -93,10 +93,13 @@ function ThreadList() {
 
 function ThreadPage({ threadKey }: { threadKey: string }) {
   const navigate = useNavigate()
+  /** Début de message, quand on vient d'une date à choisir. */
+  const draft = (useLocation().state as { draft?: string } | null)?.draft
   const parsed = parseKey(threadKey)
   const { rehearsals, songs } = useTargets(null, parsed ?? undefined)
   if (!parsed) return <p className="text-muted">Discussion introuvable.</p>
 
+  const programme = parsed.kind === 'repetition' ? new Set(rehearsals.get(parsed.target!)?.rehearsal_songs?.map((x) => x.song_id)) : undefined
   let title = 'Général'
   let link: { to: string; label: string } | null = null
   if (parsed.kind === 'repetition') {
@@ -120,7 +123,7 @@ function ThreadPage({ threadKey }: { threadKey: string }) {
         </div>
       </div>
       <div className="mt-3">
-        <Thread kind={parsed.kind} target={parsed.target} />
+        <Thread key={threadKey} kind={parsed.kind} target={parsed.target} draft={draft} programme={programme} />
       </div>
     </div>
   )

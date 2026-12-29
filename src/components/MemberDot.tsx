@@ -1,11 +1,11 @@
 
-/** Le rond d'un membre : ses initiales et un contour à sa couleur (le même style partout). */
-export function DotFace({ label, color, size, muted = false, dashed = false }: { label: string; color?: string; size: number; muted?: boolean; dashed?: boolean }) {
+/** Le rond d'un membre : ses initiales et un contour à sa couleur (le même style partout). `struck` : barré. */
+export function DotFace({ label, color, size, muted = false, dashed = false, struck = false }: { label: string; color?: string; size: number; muted?: boolean; dashed?: boolean; struck?: boolean }) {
   const c = color ?? '#8b8f98'
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold transition-opacity duration-500 ${muted ? 'opacity-35' : ''}`}
-      style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.3 : 0.38), border: `${Math.max(1.5, size / 16)}px ${dashed ? 'dashed' : 'solid'} ${c}`, color: c, background: `${c}14` }}
+      className={`flex shrink-0 items-center justify-center rounded-full font-semibold transition-opacity duration-500 ${struck ? 'opacity-60' : muted ? 'opacity-35' : ''}`}
+      style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.3 : 0.38), border: `${Math.max(1.5, size / 16)}px ${dashed ? 'dashed' : 'solid'} ${c}`, color: c, background: struck ? `linear-gradient(to top right, transparent 48%, ${c} 48%, ${c} 52%, transparent 52%), ${c}14` : `${c}14` }}
       aria-hidden
     >
       {label}

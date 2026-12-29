@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, MessageCircle, Plus, RotateCcw } from 'lucide-react'
+import { ArrowRight, ChevronDown, MessageCircle, PenLine, Plus, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { refreshPending } from '../lib/pending'
@@ -150,6 +150,8 @@ function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data
   const votes = data.votes.filter((v) => v.song_id === song.id && data.members.get(v.member_id)?.active)
   const mine = votes.find((v) => v.member_id === meId)
   const [why, setWhy] = useState(mine?.comment ?? '')
+  /** Champ « un mot » ouvert avant de noter ; il part avec la note. */
+  const [writing, setWriting] = useState(false)
   const voted = new Set(votes.map((v) => v.member_id))
   const people = [...active].sort((a, b) => Number(voted.has(b.id)) - Number(voted.has(a.id)))
   const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
@@ -182,7 +184,7 @@ function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data
       {NOTES.map((n) => {
         const on = mine?.rating === n
         return (
-          <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => rate(n)}
+          <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => rate(n, !mine && why.trim() ? why : undefined)}
             className={`h-8 w-[27px] rounded-[3px] font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 sm:w-8 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.07] hover:bg-outline/30'}`}>
             {n}
           </button>
@@ -211,10 +213,21 @@ function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
           </a>
         )}
+        {!mine && (
+          <button onClick={() => setWriting(!writing)} aria-expanded={writing} aria-label={`Ajouter un mot sur ${song.title}`} title="Ajouter un mot" className={`ov flex h-8 w-8 items-center justify-center rounded-full ${writing || why.trim() ? 'text-outline' : 'text-muted'}`}>
+            <PenLine className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          </button>
+        )}
         <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Détails de ${song.title}`} className="ov -mr-1.5 flex h-8 w-8 items-center justify-center rounded-full text-muted">
           <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
+      {!mine && writing && (
+        <div className="reveal pb-2.5">
+          <input autoFocus value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot, envoyé avec ta note" aria-label={`Un mot sur ${song.title}`} className="min-h-9 w-full rounded-sm border border-line bg-field px-3 text-base focus:border-outline" />
+          {why.trim() && <p className="reveal mt-1 text-xs text-muted">Choisis maintenant ta note, de 0 à 5.</p>}
+        </div>
+      )}
       {error && <div className="pb-2"><Notice kind="error">{error}</Notice></div>}
 
       {open && (
