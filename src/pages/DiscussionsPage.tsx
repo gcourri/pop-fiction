@@ -1,16 +1,22 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatDate } from '../lib/format'
+import { today } from '../lib/pending'
+import type { SongStatus } from '../lib/types'
 import { useMemberLook } from '../lib/memberLook'
 import { parseKey, useChatSettings, useThreads, when, type ThreadSummary } from '../lib/chat'
 import MemberDot from '../components/MemberDot'
 import Thread from '../components/Thread'
 import { Spinner } from '../components/ui'
 
-interface RehearsalLite { id: string; date: string; place: string | null; status: 'a_fixer' | 'confirmee'; rehearsal_songs: { song_id: string }[] }
-interface SongLite { id: string; title: string; artist: string }
+interface RehearsalLite { id: string; date: string; place: string | null; status: 'a_fixer' | 'confirmee'; rehearsal_songs: { song_id: string }[]; rehearsal_options: { date: string }[] }
+interface SongLite { id: string; title: string; artist: string; status: SongStatus }
+
+/** Une répétition passée reste une semaine, le temps de réagir ; un morceau sans message, un mois. */
+const AFTER_REHEARSAL = 7
+const QUIET_SONG = 30
 
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 function rehearsalTitle(r: RehearsalLite | undefined) {
@@ -19,21 +25,24 @@ function rehearsalTitle(r: RehearsalLite | undefined) {
   return [cap(formatDate(r.date, { weekday: 'long', day: 'numeric', month: 'short' })), r.place].filter(Boolean).join(' · ')
 }
 
+const NONE_R = new Map<string, RehearsalLite>()
+const NONE_S = new Map<string, SongLite>()
+
 /** Ce que chaque fil désigne : titre des répétitions et des morceaux. */
 function useTargets(threads: ThreadSummary[] | null, extra?: { kind: string; target: string | null }) {
-  const [rehearsals, setRehearsals] = useState<Map<string, RehearsalLite>>(new Map())
-  const [songs, setSongs] = useState<Map<string, SongLite>>(new Map())
+  const [rehearsals, setRehearsals] = useState<Map<string, RehearsalLite> | null>(null)
+  const [songs, setSongs] = useState<Map<string, SongLite> | null>(null)
   const rIds = [...new Set([...(threads ?? []).map((t) => t.rehearsal_id), extra?.kind === 'repetition' ? extra.target : null].filter((x): x is string => Boolean(x)))].sort().join(',')
   const sIds = [...new Set([...(threads ?? []).map((t) => t.song_id), extra?.kind === 'morceau' ? extra.target : null].filter((x): x is string => Boolean(x)))].sort().join(',')
   useEffect(() => {
     if (!rIds) return
-    supabase.from('rehearsals').select('id, date, place, status, rehearsal_songs(song_id)').in('id', rIds.split(',')).then(({ data }) => setRehearsals(new Map(((data ?? []) as RehearsalLite[]).map((r) => [r.id, r]))))
+    supabase.from('rehearsals').select('id, date, place, status, rehearsal_songs(song_id), rehearsal_options(date)').in('id', rIds.split(',')).then(({ data }) => setRehearsals(new Map(((data ?? []) as RehearsalLite[]).map((r) => [r.id, r]))))
   }, [rIds])
   useEffect(() => {
     if (!sIds) return
-    supabase.from('songs').select('id, title, artist').in('id', sIds.split(',')).then(({ data }) => setSongs(new Map(((data ?? []) as SongLite[]).map((s) => [s.id, s]))))
+    supabase.from('songs').select('id, title, artist, status').in('id', sIds.split(',')).then(({ data }) => setSongs(new Map(((data ?? []) as SongLite[]).map((s) => [s.id, s]))))
   }, [sIds])
-  return { rehearsals, songs }
+  return { rehearsals: rehearsals ?? NONE_R, songs: songs ?? NONE_S, ready: Boolean((!rIds || rehearsals) && (!sIds || songs)) }
 }
 
 export default function DiscussionsPage() {
@@ -45,12 +54,33 @@ function ThreadList() {
   const threads = useThreads()
   const settings = useChatSettings()
   const look = useMemberLook()
-  const { rehearsals, songs } = useTargets(threads)
-  if (!threads || !settings) return <Spinner />
+  const { rehearsals, songs, ready } = useTargets(threads)
+  const [showDone, setShowDone] = useState(false)
+  if (!threads || !settings || !ready) return <Spinner />
+
+  /** Rangé tout seul : répétition passée, morceau archivé ou sans message depuis longtemps. Un non-lu reste visible. */
+  function done(t: ThreadSummary) {
+    if (t.unread || t.kind === 'general') return false
+    if (t.kind === 'repetition') {
+      const r = rehearsals.get(t.rehearsal_id!)
+      if (!r) return false
+      const last = r.status === 'confirmee' ? r.date : r.rehearsal_options.map((o) => o.date).sort().at(-1)
+      return Boolean(last && last < today(AFTER_REHEARSAL))
+    }
+    const s = songs.get(t.song_id!)
+    return s?.status === 'archive' || s?.status === 'refuse' || s?.status === 'veto' || Date.now() - new Date(t.last_at).getTime() > QUIET_SONG * 86400000
+  }
 
   const general = threads.find((t) => t.kind === 'general')
-  const reps = threads.filter((t) => t.kind === 'repetition')
-  const mus = settings.chat_songs ? threads.filter((t) => t.kind === 'morceau') : []
+  const shown = threads.filter((t) => t.kind === 'repetition' || (t.kind === 'morceau' && settings.chat_songs))
+  const over = shown.filter(done)
+  const reps = shown.filter((t) => t.kind === 'repetition' && !done(t))
+  const mus = shown.filter((t) => t.kind === 'morceau' && !done(t))
+  const titleOf = (t: ThreadSummary) => {
+    if (t.kind === 'repetition') return rehearsalTitle(rehearsals.get(t.rehearsal_id!))
+    const s = songs.get(t.song_id!)
+    return s ? [s.title, s.artist].filter(Boolean).join(' · ') : 'Morceau'
+  }
 
   const row = (t: ThreadSummary | undefined, key: string, title: string) => (
     <li key={key}>
@@ -69,11 +99,11 @@ function ThreadList() {
       </Link>
     </li>
   )
-  const group = (label: string, items: ThreadSummary[], title: (t: ThreadSummary) => string) =>
+  const group = (label: string, items: ThreadSummary[]) =>
     items.length > 0 && (
       <section className="mt-5">
         <h2 className="kicker-label px-0.5 pb-1">{label}</h2>
-        <ul className="stagger">{items.map((t) => row(t, t.thread_key, title(t)))}</ul>
+        <ul className="stagger">{items.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>
       </section>
     )
 
@@ -81,12 +111,17 @@ function ThreadList() {
     <div>
       <div className="kicker-label px-0.5 pt-1">Discussions</div>
       {settings.chat_general && <ul className="mt-3">{row(general, 'general', 'Général')}</ul>}
-      {group('Répétitions', reps, (t) => rehearsalTitle(rehearsals.get(t.rehearsal_id!)))}
-      {group('Morceaux', mus, (t) => {
-        const s = songs.get(t.song_id!)
-        return s ? [s.title, s.artist].filter(Boolean).join(' · ') : 'Morceau'
-      })}
-      {reps.length + mus.length === 0 && <p className="mt-6 px-0.5 text-sm text-muted">Les discussions des répétitions et des morceaux apparaîtront ici dès que quelqu’un y écrira.</p>}
+      {group('Répétitions', reps)}
+      {group('Morceaux', mus)}
+      {shown.length === 0 && <p className="mt-6 px-0.5 text-sm text-muted">Les discussions des répétitions et des morceaux apparaîtront ici dès que quelqu’un y écrira.</p>}
+      {over.length > 0 && (
+        <section className="mt-7">
+          <button onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex min-h-9 items-center gap-1.5 px-0.5 text-sm font-medium text-muted hover:text-ink">
+            Terminées ({over.length}) <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${showDone ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {showDone && <ul className="stagger mt-1">{over.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>}
+        </section>
+      )}
     </div>
   )
 }

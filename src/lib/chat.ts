@@ -79,6 +79,14 @@ export function useChatSettings() {
   return s
 }
 
+/** Nombre de discussions avec des messages non lus, pour la pastille du menu. */
+export function useUnreadThreads() {
+  const threads = useThreads()
+  const s = useChatSettings()
+  if (!threads || !s) return 0
+  return threads.filter((t) => t.unread > 0 && (t.kind === 'general' ? s.chat_general : t.kind === 'morceau' ? s.chat_songs : true)).length
+}
+
 /** Heure si c'est aujourd'hui, « hier », sinon la date courte. */
 export function when(iso: string) {
   const d = new Date(iso)

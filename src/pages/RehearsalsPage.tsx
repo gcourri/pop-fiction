@@ -1,7 +1,7 @@
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { refreshPending } from '../lib/pending'
+import { neverFixed, refreshPending, today } from '../lib/pending'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
@@ -20,11 +20,6 @@ type Presence = 'present' | 'absent' | 'peut_etre'
 type Avail = 'oui' | 'peut_etre' | 'non'
 interface Option { id: string; rehearsal_id: string; date: string; place: string | null; start_time: string | null; end_time: string | null; option_answers: { member_id: string; answer: Avail }[] }
 
-/** Date du jour au format AAAA-MM-JJ, en heure locale. */
-function today() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const longDay = (d: string) => cap(formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))
 const shortDay = (d: string) => formatDate(d, { day: 'numeric', month: 'short' })
@@ -123,14 +118,16 @@ export default function RehearsalsPage() {
 
   if (!rehearsals) return <Spinner />
   const active = members.filter((m) => m.active)
-  const toFix = rehearsals.filter((r) => r.status === 'a_fixer')
-  const upcoming = rehearsals.filter((r) => r.status === 'confirmee' && r.date >= today())
-  const past = rehearsals.filter(isPast).reverse()
-  const current = rehearsals.find((r) => r.id === selected)
   const optionsOf = (id: string) => options.filter((o) => o.rehearsal_id === id)
+  const expired = (r: RehearsalRow) => r.status === 'a_fixer' && neverFixed(optionsOf(r.id))
+  const toFix = rehearsals.filter((r) => r.status === 'a_fixer' && !expired(r))
+  const upcoming = rehearsals.filter((r) => r.status === 'confirmee' && r.date >= today())
+  const past = rehearsals.filter((r) => isPast(r) || expired(r)).reverse()
+  const current = rehearsals.find((r) => r.id === selected)
   const unread = (id: string) => (threads?.find((t) => t.thread_key === threadKey('repetition', id))?.unread ?? 0) > 0
 
   function state(r: RehearsalRow): 'ok' | 'todo' | null {
+    if (expired(r)) return null
     if (r.status === 'a_fixer') return optionsOf(r.id).every((o) => o.option_answers.some((x) => x.member_id === me.id)) ? 'ok' : 'todo'
     return isPast(r) || answers.get(r.id)?.has(me.id) ? null : 'todo'
   }
@@ -235,7 +232,7 @@ function RehearsalCard({ r, active, answers, options, state, open, next, onToggl
   const d = dayParts(r.date)
   const n = options.length
   return (
-    <li className={`rounded-[4px] border transition-colors duration-500 ${fix ? 'border-outline/60 bg-outline/[0.04]' : open ? 'border-outline/45 bg-white/[0.035]' : next ? 'border-white/20 bg-white/[0.03] hover:bg-white/[0.05]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
+    <li className={`rounded-[4px] border transition-colors duration-500 ${fix && !neverFixed(options) ? 'border-outline/60 bg-outline/[0.04]' : open ? 'border-outline/45 bg-white/[0.035]' : next ? 'border-white/20 bg-white/[0.03] hover:bg-white/[0.05]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
       {!fix && !past && recentlyMoved(r) && <p className="px-3 pt-2 text-xs text-amber-300">Date changée · c’était le {formatDate(r.previous_date!, { weekday: 'long', day: 'numeric', month: 'short' })}</p>}
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
         {fix ? (
@@ -254,7 +251,7 @@ function RehearsalCard({ r, active, answers, options, state, open, next, onToggl
           {fix ? (
             <>
               <span className="block truncate text-base font-medium">{r.place ?? 'Dates à choisir'}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">{[`${n} date${n > 1 ? 's' : ''} à choisir`, r.deadline && `avant le ${shortDay(r.deadline)}`].filter(Boolean).join(' · ')}</span>
+              <span className="mt-0.5 block truncate text-sm text-muted">{[neverFixed(options) ? 'Aucune date validée' : `${n} date${n > 1 ? 's' : ''} à choisir`, !neverFixed(options) && r.deadline && `avant le ${shortDay(r.deadline)}`].filter(Boolean).join(' · ')}</span>
             </>
           ) : (
             <>

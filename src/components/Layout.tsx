@@ -6,7 +6,7 @@ import { Avatar, Logo, Spinner } from './ui'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
-import { useThreads } from '../lib/chat'
+import { useUnreadThreads } from '../lib/chat'
 import { usePending } from '../lib/pending'
 
 
@@ -15,6 +15,7 @@ const NAV = [
   { to: '/votes', label: 'Votes', icon: Vote, end: false },
   { to: '/morceaux', label: 'Morceaux', icon: Music, end: false },
   { to: '/concerts', label: 'Concerts', icon: Ticket, end: false },
+  { to: '/discussions', label: 'Discussions', icon: MessageCircle, end: false },
 ]
 
 
@@ -85,33 +86,28 @@ export default function Layout() {
 function Shell() {
   const { current } = usePlayer()
   const pending = usePending()
-  const unread = (useThreads() ?? []).filter((t) => t.unread > 0).length
+  const unread = useUnreadThreads()
   const badge: Record<string, { n: number; label: string }> = {
     '/': { n: pending.rehearsals, label: `${pending.rehearsals} répétition${pending.rehearsals > 1 ? 's' : ''} sans ta réponse` },
     '/votes': { n: pending.votes, label: `${pending.votes} morceau${pending.votes > 1 ? 'x' : ''} à noter` },
+    '/discussions': { n: unread, label: `${unread} discussion${unread > 1 ? 's' : ''} à lire` },
   }
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
         <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
-        <span className="flex items-center gap-1 lg:ml-auto">
-          <NavLink to="/discussions" className={({ isActive }) => `ov relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-500 ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`} aria-label={unread ? `Discussions, ${unread} à lire` : 'Discussions'} title="Discussions">
-            <MessageCircle className="h-5 w-5" strokeWidth={1.5} aria-hidden />
-            {unread > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-outline ring-2 ring-paper" aria-hidden />}
-          </NavLink>
-          <ProfileMenu />
-        </span>
+        <ProfileMenu />
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(19,19,22,0.95)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r lg:bg-[rgba(19,19,22,0.6)] lg:px-3 lg:pt-6">
         <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
-        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-4 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
+        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink relative flex flex-col items-center justify-center gap-1 px-1 text-[11px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
+                `navlink relative flex flex-col items-center justify-center gap-1 text-[10px] min-[360px]:text-[11px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
               }
             >
               <n.icon className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden />
