@@ -159,11 +159,11 @@ export default function PlayerBar() {
                   {tab || !text ? <TabIcon className="h-4 w-4" /> : <Text className="h-4 w-4" strokeWidth={1.6} aria-hidden />}
                 </button>
               ) : <span className="w-9" />}
-              <div className="flex gap-1.5">
+              <div className="flex">
                 <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début du passage (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} : toucher pour enlever` : 'Début du passage'}
-                  className={`ov h-8 min-w-12 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
+                  className="ov flex h-8 items-center px-0.5"><span className={`${MARK} ${p.ab.a != null ? 'border-accent/60 text-accent' : 'border-line text-muted'}`}>IN</span></button>
                 <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin du passage (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} : toucher pour enlever` : 'Fin du passage'}
-                  className={`ov h-8 min-w-12 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.b != null ? 'bg-ink text-paper' : 'bg-white/[0.06] text-muted'}`}>OUT</button>
+                  className="ov flex h-8 items-center px-0.5"><span className={`${MARK} ${p.ab.b != null ? 'border-accent/60 text-accent' : 'border-line text-muted'}`}>OUT</span></button>
               </div>
               <button onClick={repeat} aria-pressed={repeating} aria-label={`Répéter. ${repeatLabel}`} title={repeatLabel} className={`${small(repeating)} relative w-9`}>
                 <Repeat className="h-4 w-4" strokeWidth={1.6} aria-hidden />
@@ -236,6 +236,8 @@ export default function PlayerBar() {
   )
 }
 
+/** In / Out : petit dessin, mais toute la hauteur de la rangée se touche. */
+const MARK = 'flex h-5 min-w-8 items-center justify-center rounded-[2px] border px-1 font-display text-[9px] font-medium tracking-wider transition-colors duration-500'
 const READ = 'flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 hover:bg-white/[0.06]'
 
 /** Petite fenêtre sous une rangée de boutons ; se ferme en touchant ailleurs ou avec Échap. */
@@ -367,7 +369,7 @@ export function Timeline({ slim = false }: { slim?: boolean }) {
         style={{ left: pct(t) }}
         aria-label={`Marqueur ${kind === 'a' ? 'In' : 'Out'} à ${formatDuration(Math.floor(t))}`}
       >
-        <span className={`grid h-5 min-w-9 place-items-center rounded-sm px-1 font-display text-[9px] font-semibold ${kind === 'a' ? 'bg-accent text-paper' : 'bg-ink text-paper'}`}>{kind === 'a' ? 'IN' : 'OUT'}</span>
+        <span className={`grid h-4 min-w-7 place-items-center rounded-[2px] px-1 font-display text-[8px] font-semibold ${kind === 'a' ? 'bg-accent text-paper' : 'bg-ink text-paper'}`}>{kind === 'a' ? 'IN' : 'OUT'}</span>
         <span className={`w-[2px] flex-1 rounded-full ${kind === 'a' ? 'bg-accent' : 'bg-ink'}`} />
       </div>
     )
