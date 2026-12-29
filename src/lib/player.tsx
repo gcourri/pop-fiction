@@ -46,6 +46,10 @@ interface PlayerState {
   semitones: number
   /** Tonalité enregistrée pour tout le groupe sur ce morceau ; null : sans objet. */
   groupTone: number | null
+  /** Ma tonalité pour ce morceau : elle passe avant celle du groupe ; null : aucune. */
+  myTone: number | null
+  /** Enregistre ma tonalité pour un morceau ; null : revenir à celle du groupe. */
+  saveMyTone: (songId: string, n: number | null) => Promise<boolean>
   /** Tonalités enregistrées depuis l'ouverture du site (par morceau). */
   tones: Map<string, number>
   /** Enregistre la tonalité d'un morceau pour tout le monde. */
@@ -213,6 +217,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [semitones, setSemitonesState] = useState(0)
   // Tonalités enregistrées depuis l'ouverture du site : elles priment sur celles de la liste de lecture.
   const [tones, setTones] = useState<Map<string, number>>(new Map())
+  const [mine, setMine] = useState<Map<string, number>>(new Map())
   const [fxBroken, setFxBroken] = useState(false)
   const [stemsOn, setStemsOnState] = useState(false)
   const [stemsLoading, setStemsLoading] = useState(false)
@@ -241,8 +246,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const moving = useRef(false)
   const broken = useRef(false)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
-  const live = useRef({ queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix, time: 0 })
-  live.current = { ...live.current, queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix }
+  const live = useRef({ queue, index, loop, rate, ab, abLoop, semitones, tones, mine, stemsOn, mix, time: 0 })
+  live.current = { ...live.current, queue, index, loop, rate, ab, abLoop, semitones, tones, mine, stemsOn, mix }
 
   const current = queue[index] ?? null
 
@@ -293,7 +298,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return graphPending.current
   }, [])
 
-  const toneOf = (it: QueueItem | undefined) => (it && it.tone !== null ? (live.current.tones.get(it.songId) ?? it.tone) : null)
+  const groupOf = (it: QueueItem | undefined) => (it && it.tone !== null ? (live.current.tones.get(it.songId) ?? it.tone) : null)
+  const mineOf = (it: QueueItem | undefined) => (it && it.tone !== null ? (live.current.mine.get(it.songId) ?? null) : null)
+  /** Tonalité au lancement : la mienne si j'en ai gardé une, sinon celle du groupe. */
+  const toneOf = (it: QueueItem | undefined) => mineOf(it) ?? groupOf(it)
   /** Morceau à lancer dans une autre tonalité : on prépare le son retravaillé pendant le geste. */
   const prepareTone = useCallback(
     (it: QueueItem | undefined) => {
@@ -629,7 +637,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     wantPlay.current = autoplay.current
     if (!wantPlay.current) setPlaying(false)
     live.current.time = 0
-    // Chaque morceau démarre dans la tonalité choisie par le groupe.
+    // Chaque morceau démarre dans la tonalité gardée (la mienne, sinon celle du groupe).
     const tone = toneOf(current) ?? 0
     live.current.semitones = tone
     setSemitonesState(tone)
@@ -816,11 +824,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (error) return false
     const it = live.current.queue[live.current.index]
     // Celui qui écoute dans l'ancienne tonalité du groupe passe à la nouvelle ; un essai en cours n'est pas touché.
-    const follow = it?.songId === songId && live.current.semitones === toneOf(it)
+    const follow = it?.songId === songId && mineOf(it) === null && live.current.semitones === toneOf(it)
     live.current.tones = new Map(live.current.tones).set(songId, n)
     setTones(live.current.tones)
     if (follow) await setSemitonesRef.current(n)
     return true
+  }, [])
+
+  const saveMyTone = useCallback(async (songId: string, n: number | null) => {
+    const { error } = n === null
+      ? await supabase.from('member_tones').delete().eq('song_id', songId)
+      : await supabase.from('member_tones').upsert({ song_id: songId, semitones: n }, { onConflict: 'member_id,song_id' })
+    if (error) return false
+    const next = new Map(live.current.mine)
+    if (n === null) next.delete(songId)
+    else next.set(songId, n)
+    live.current.mine = next
+    setMine(next)
+    return true
+  }, [])
+  useEffect(() => {
+    let on = true
+    supabase.from('member_tones').select('song_id, semitones').then(({ data }) => {
+      if (!on || !data) return
+      const it = live.current.queue[live.current.index]
+      const follow = it && live.current.semitones === toneOf(it)
+      live.current.mine = new Map([...(data as { song_id: string; semitones: number }[]).map((x) => [x.song_id, x.semitones] as const), ...live.current.mine])
+      setMine(live.current.mine)
+      const n = toneOf(it)
+      if (follow && n !== null && n !== live.current.semitones) void setSemitonesRef.current(n)
+    })
+    return () => { on = false }
   }, [])
 
   // Appelé depuis un bouton (geste) : passer aux pistes séparées ou revenir au fichier d'origine.
@@ -916,7 +950,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         loop,
         rate,
         semitones,
-        groupTone: toneOf(current ?? undefined),
+        groupTone: groupOf(current ?? undefined),
+        myTone: mineOf(current ?? undefined),
+        saveMyTone,
         tones,
         saveTone,
         pitchAvailable: Boolean(current && canProcess(current.source) && !fxBroken),

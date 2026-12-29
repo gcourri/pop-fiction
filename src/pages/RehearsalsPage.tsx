@@ -329,13 +329,12 @@ function Detail({ r, mine, options, active, members, unread, adding, onEdit, onC
             {unread && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-outline ring-2 ring-card" aria-hidden />}
           </Link>
           {isAdmin && (
-            <button onClick={onEdit} className="ov flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier le lieu, la note, la date">
+            <button onClick={onEdit} className="ov flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-ink" aria-label="Modifier la répétition" title="Modifier le lieu, la date">
               <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </button>
           )}
         </span>
       </div>
-      {r.note && <p className="mt-1 mb-2 text-sm whitespace-pre-line text-ink/90">{r.note}</p>}
 
       {fix && <DatePoll r={r} options={options} active={active} members={members} busy={busy} rpc={rpc} adding={adding} onChange={onChange} onTalk={(draft) => navigate(chat, { state: { draft } })} />}
 
@@ -702,7 +701,6 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     start: initial?.start_time?.slice(0, 5) ?? '20:00',
     end: initial?.end_time?.slice(0, 5) ?? '23:00',
     place: initial?.place ?? '',
-    note: initial?.note ?? '',
     deadline: initial?.deadline ?? '',
   })
   const [busy, setBusy] = useState(false)
@@ -714,15 +712,15 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
     if (!fixing && f.start && f.end && f.end <= f.start) return setError('L’heure de fin doit être après l’heure de début.')
     if (!initial) {
       setBusy(true)
-      const { data, error } = await supabase.rpc('propose_rehearsal', { p_place: f.place, p_note: f.note, p_deadline: f.deadline || null, p_options: [{ date: f.date, start: f.start, end: f.end }] })
+      const { data, error } = await supabase.rpc('propose_rehearsal', { p_place: f.place, p_note: '', p_deadline: f.deadline || null, p_options: [{ date: f.date, start: f.start, end: f.end }] })
       setBusy(false)
       if (error) return setError(error.message)
       return onSaved(data as string)
     }
     setBusy(true)
     const row: Partial<Rehearsal> = fixing
-      ? { place: f.place.trim() || null, note: f.note.trim() || null, deadline: f.deadline || null }
-      : { date: f.date, start_time: f.start || null, end_time: f.end || null, place: f.place.trim() || null, note: f.note.trim() || null }
+      ? { place: f.place.trim() || null, deadline: f.deadline || null }
+      : { date: f.date, start_time: f.start || null, end_time: f.end || null, place: f.place.trim() || null }
     const res = await supabase.from('rehearsals').update(row).eq('id', initial.id).select('id').single()
     setBusy(false)
     if (res.error) return setError('Enregistrement impossible.')
@@ -757,7 +755,6 @@ function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Re
       )}
       <Field label="Lieu (facultatif)" maxLength={200} placeholder="ex. Studio du Moulin" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
       {!initial && deadline}
-      <Field label="Note pour le groupe (facultatif)" maxLength={1000} placeholder="ex. Apportez vos pédales" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : initial ? 'Enregistrer' : 'Proposer cette date'}</Button>

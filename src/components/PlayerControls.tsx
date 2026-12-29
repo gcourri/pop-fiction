@@ -1,4 +1,4 @@
-import { Lock, LockOpen, Minus, Plus, RotateCcw } from 'lucide-react'
+import { Check, Lock, LockOpen, Minus, Plus, RotateCcw, UserLock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MIN_RATE, RATE_STEP, usePlayer } from '../lib/player'
 import { MAX_SEMITONES, toneLabel } from '../lib/tone'
@@ -22,52 +22,85 @@ export function SpeedSlider() {
   )
 }
 
-/**
- * Ton : toujours visible. Cadenas fermé, on entend la tonalité du groupe ; dès qu'on la change,
- * il s'ouvre : c'est un essai pour soi, à enregistrer pour tous ou à annuler.
- */
-export function ToneControl() {
+/** Ton : une glissière de −6 à +6 demi-tons, le miroir de la vitesse. */
+export function ToneSlider() {
   const p = usePlayer()
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
   const n = p.semitones
-  const off = !p.pitchAvailable
-  const group = p.groupTone
-  const trying = group !== null && n !== group
-  const songId = p.current?.songId
-  useEffect(() => setNote(null), [songId, n])
-
-  async function save() {
-    if (!songId) return
-    setBusy(true)
-    const ok = await p.saveTone(songId, n)
-    setBusy(false)
-    setNote(ok ? 'Enregistré pour tout le groupe' : 'Enregistrement impossible. Réessaie.')
-  }
-  const b = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-white/[0.08] disabled:opacity-30'
-  const text = off
-    ? 'Ton fixe : seuls les fichiers déposés sur le site se transposent'
-    : (note ?? (trying ? 'Essai perso' : group === null ? (n ? 'Essai perso' : 'Ton d’origine') : group === 0 ? 'Ton d’origine' : 'Ton du groupe'))
+  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-white/[0.08] disabled:opacity-30'
+  if (!p.pitchAvailable) return <p className="py-1.5 text-xs text-muted">Ton fixe : seuls les fichiers déposés sur le site se transposent.</p>
   return (
-    <div className="flex min-h-11 items-center gap-2" role="group" aria-label="Tonalité">
-      <span className={`flex h-6 w-6 shrink-0 items-center justify-center ${trying ? 'text-accent' : 'text-muted'}`} aria-hidden>
-        {trying ? <LockOpen className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />}
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-sm">Ton</span>
-        <span className="block text-[11px] text-muted" role="status">{text}</span>
-      </span>
-      {trying && !off && (
-        <span className="reveal flex items-center gap-1">
-          <button onClick={() => p.setSemitones(group)} className="ov flex h-8 w-7 items-center justify-center rounded-sm text-muted" aria-label="Revenir au ton du groupe" title="Revenir au ton du groupe"><RotateCcw className="h-3.5 w-3.5" aria-hidden /></button>
-          <button disabled={busy} onClick={save} className="ov h-8 rounded-sm border border-outline/60 px-2.5 text-xs font-medium whitespace-nowrap text-accent disabled:opacity-50" title="Tout le groupe jouera ce morceau dans ce ton">Pour tous</button>
-        </span>
+    <div className="flex items-center gap-2.5 py-1" role="group" aria-label="Tonalité">
+      <button className={step} disabled={n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
+      <div className="min-w-0 flex-1">
+        <input type="range" min={-MAX_SEMITONES} max={MAX_SEMITONES} step={1} value={n} onChange={(e) => p.setSemitones(Number(e.target.value))} aria-label="Tonalité en demi-tons" aria-valuetext={toneLabel(n)} className="block h-6 w-full accent-[var(--color-accent)]" />
+        <div className="flex justify-between text-[10px] text-muted tabular-nums" aria-hidden><span>−{MAX_SEMITONES}</span><span>0</span><span>+{MAX_SEMITONES}</span></div>
+      </div>
+      <button className={step} disabled={n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
+      <span className="w-7 text-right font-display text-sm font-semibold tabular-nums">{toneLabel(n)}</span>
+    </div>
+  )
+}
+
+export type ToneFor = 'groupe' | 'moi' | 'essai'
+/** Pour qui vaut la tonalité qu'on entend ; null : sans objet (audio perso, enregistrement de concert). */
+export function useToneFor(): ToneFor | null {
+  const p = usePlayer()
+  if (p.groupTone === null || !p.pitchAvailable) return null
+  if (p.semitones !== (p.myTone ?? p.groupTone)) return 'essai'
+  return p.myTone === null ? 'groupe' : 'moi'
+}
+export const TONE_FOR = {
+  essai: { icon: LockOpen, label: 'Juste cette fois' },
+  moi: { icon: UserLock, label: 'Pour moi' },
+  groupe: { icon: Lock, label: 'Pour tout le groupe' },
+}
+
+/** Le cadenas : garder la tonalité juste cette fois, pour moi ou pour tout le groupe. */
+export function ToneScope({ onDone }: { onDone?: () => void }) {
+  const p = usePlayer()
+  const now = useToneFor()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const songId = p.current?.songId
+  if (!now || !songId) return <p className="py-1.5 text-xs text-muted">Le ton de cet audio ne s’enregistre pas.</p>
+  const n = p.semitones
+
+  async function run(work: () => Promise<boolean>) {
+    setBusy(true)
+    setError(false)
+    const ok = await work()
+    setBusy(false)
+    if (ok) onDone?.()
+    else setError(true)
+  }
+  const dropMine = async () => p.myTone === null || p.saveMyTone(songId, null)
+  const pick: Record<ToneFor, () => Promise<boolean>> = {
+    essai: dropMine,
+    moi: () => p.saveMyTone(songId, n),
+    groupe: async () => (await p.saveTone(songId, n)) && dropMine(),
+  }
+  return (
+    <div role="group" aria-label={`Garder le ton ${toneLabel(n)}`}>
+      {(['essai', 'moi', 'groupe'] as const).map((x) => {
+        const { icon: Icon, label } = TONE_FOR[x]
+        const on = now === x
+        return (
+          <button key={x} disabled={busy || on || (x === 'essai' && now === 'groupe')} onClick={() => run(pick[x])} aria-pressed={on}
+            className={`flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 ${on ? 'bg-accent/15 text-accent' : 'hover:bg-white/[0.06] disabled:opacity-35'}`}>
+            <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="flex-1">{label}</span>
+            {on && <Check className="h-3.5 w-3.5" aria-hidden />}
+          </button>
+        )
+      })}
+      {p.groupTone !== null && n !== p.groupTone && (
+        <button disabled={busy} onClick={() => run(async () => { const g = p.groupTone!; if (!(await dropMine())) return false; p.setSemitones(g); return true })}
+          className="mt-1 flex min-h-9 w-full items-center gap-2.5 border-t border-line px-2 pt-1 text-left text-xs text-muted hover:text-ink disabled:opacity-50">
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+          Revenir au ton du groupe ({toneLabel(p.groupTone)})
+        </button>
       )}
-      <span className="flex items-center gap-1">
-        <button className={b} disabled={off || n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
-        <span className={`w-7 text-center font-display text-base font-semibold tabular-nums ${n ? 'text-accent' : ''} ${off ? 'opacity-50' : ''}`} aria-label={`${toneLabel(n)} demi-ton${Math.abs(n) > 1 ? 's' : ''}`}>{toneLabel(n)}</span>
-        <button className={b} disabled={off || n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
-      </span>
+      {error && <p className="px-2 py-1 text-xs text-red-400" role="alert">Enregistrement impossible. Réessaie.</p>}
     </div>
   )
 }
@@ -79,9 +112,8 @@ const SHORTCUTS: [string, string][] = [
   ['< >', 'Moins vite / plus vite'],
   ['− +', 'Baisser / monter le ton'],
   ['I  O', 'Poser In / Out'],
-  ['B', 'Boucler le passage'],
-  ['R', 'Répéter'],
-  ['T', 'Tablature'],
+  ['R', 'Répéter (le passage s’il y a In ou Out)'],
+  ['T', 'Tablature ou paroles'],
   ['Échap', 'Réduire le lecteur'],
 ]
 export function ShortcutList() {
@@ -144,7 +176,6 @@ export function useShortcuts(actions: ShortcutActions) {
         '=': () => p.pitchAvailable && p.setSemitones(p.semitones + 1),
         i: p.setA,
         o: p.setB,
-        b: () => p.setAbLoop(!p.abLoop),
         r: repeat,
         t: tab,
         '?': help,

@@ -1,12 +1,13 @@
-import { Keyboard, Repeat, X } from 'lucide-react'
+import { ExternalLink, Keyboard, Repeat, Text } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type React from 'react'
 import { Logo } from './ui'
 import { formatDuration } from '../lib/format'
-import { rateLabel, ShortcutList, SpeedSlider, ToneControl, useShortcuts } from './PlayerControls'
+import { rateLabel, ShortcutList, SpeedSlider, TONE_FOR, ToneScope, ToneSlider, useShortcuts, useToneFor } from './PlayerControls'
 import { toneLabel } from '../lib/tone'
 import { usePlayer, type LoopMode } from '../lib/player'
+import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import TabIcon from './TabIcon'
 import { DEFAULT_MIX, mixActive, STEM_LABEL, STEMS, stemGain, type Stem } from '../lib/stems'
@@ -14,6 +15,7 @@ import { DEFAULT_MIX, mixActive, STEM_LABEL, STEMS, stemGain, type Stem } from '
 const PlayerTab = lazy(() => import('./PlayerTab'))
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
+type Panel = 'ton' | 'garder' | 'vitesse' | 'lire'
 const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
 
 function I({ d, className = 'h-6 w-6' }: { d: string; className?: string }) {
@@ -29,7 +31,6 @@ const NEXT = 'M6 18l8.5-6L6 6v12zm10-12v12h2V6h-2z'
 const PREV = 'M6 6h2v12H6zm3.5 6 8.5 6V6z'
 const CHEVRON_UP = 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z'
 const CHEVRON_DOWN = 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'
-const LOOP = 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z'
 
 export default function PlayerBar() {
   const p = usePlayer()
@@ -44,6 +45,13 @@ export default function PlayerBar() {
   const box = useRef<HTMLDivElement>(null)
   const tab = useSongTab(p.current?.songId)
   const [tabOn, setTabOn] = useState(false)
+  const lyrics = useLyrics(open ? p.current?.songId : undefined)
+  const [lyricsOn, setLyricsOn] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const show = (x: Panel) => setPanel(panel === x ? null : x)
+  const toneFor = useToneFor()
+  const songKey = p.current?.key
+  useEffect(() => setPanel(null), [songKey, open])
   useEffect(() => onOpenPlayerTab(() => { setTabOn(true); setOpenRaw(true) }), [])
 
   // Hauteur du lecteur réduit → marge en bas des pages, pour que rien ne reste caché derrière.
@@ -58,14 +66,27 @@ export default function PlayerBar() {
   useEffect(() => {
     if (!p.current) document.documentElement.style.setProperty('--player-h', '0px')
   }, [p.current])
-  const [speed, setSpeed] = useState(false)
   const [help, setHelp] = useState(false)
-  const repeat = () => p.setLoop(LOOP_NEXT[p.loop])
-  useShortcuts({ open, close: () => setOpen(false), repeat, tab: () => tab && setTabOn(!tabOn), help: () => setHelp(!help) })
+  // Un seul bouton Répéter : le passage quand In ou Out est posé, sinon le morceau ou la liste.
+  const passage = p.ab.a != null || p.ab.b != null
+  const repeat = () => (passage ? p.setAbLoop(!p.abLoop) : p.setLoop(p.queue.length > 1 ? LOOP_NEXT[p.loop] : p.loop === 'off' ? 'one' : 'off'))
+  const repeating = passage ? p.abLoop : p.loop !== 'off'
+  const repeatLabel = passage ? (p.abLoop ? 'Le passage tourne en boucle' : 'Le passage est joué une seule fois') : LOOP_LABEL[p.loop]
+  /** Icône tablature / paroles : ouvre directement s'il n'y a qu'une chose à lire, sinon propose. */
+  const text = lyrics?.text
+  const read = () => {
+    if (lyricsOn && text) return setLyricsOn(false)
+    if (tab && !text && !lyrics?.url) return setTabOn(true)
+    if (!tab && text && !lyrics?.url) return setLyricsOn(true)
+    show('lire')
+  }
+  useShortcuts({ open, close: () => setOpen(false), repeat, tab: () => (tab && tabOn ? setTabOn(false) : read()), help: () => setHelp(!help) })
 
   if (!p.current) return null
   const c = p.current
   const canNext = !(p.index + 1 >= p.queue.length && p.loop === 'off')
+  const small = (on: boolean) => `ov flex h-8 items-center justify-center rounded-sm text-sm ${on ? 'bg-accent/15 text-accent' : 'bg-white/[0.06]'}`
+  const ToneIcon = TONE_FOR[toneFor ?? 'groupe'].icon
   const ring = 'ov flex items-center justify-center rounded-full border border-line bg-white/5 disabled:opacity-35'
 
   return (
@@ -109,63 +130,79 @@ export default function PlayerBar() {
               <p className="text-sm font-medium">En lecture</p>
               {p.queue.length > 1 && <p className="text-xs text-muted">Morceau {p.index + 1} sur {p.queue.length}</p>}
             </div>
-            {tab ? (
-              <button onClick={() => setTabOn(true)} className="ov reveal flex h-9 w-9 items-center justify-center rounded-full border border-outline/70 text-outline" aria-label="Voir la tablature" title="Tablature"><TabIcon className="h-4 w-4" /></button>
-            ) : <span className="h-9 w-9" aria-hidden />}
+            <span className="h-9 w-9" aria-hidden />
           </div>
 
-          <div className="relative mt-1 grid h-[120px] place-items-center">
-            <div className="absolute h-[140px] w-[200px] rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
-            <Logo className="relative h-[48px]" />
-          </div>
+          {!(lyricsOn && text) && (
+            <div className="relative mt-1 grid h-[120px] place-items-center">
+              <div className="absolute h-[140px] w-[200px] rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
+              <Logo className="relative h-[48px]" />
+            </div>
+          )}
 
-          <div className="px-4 text-center">
+          <div className={`px-4 text-center ${lyricsOn && text ? 'mt-4' : ''}`}>
             {c.songId ? <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className="font-display text-xl leading-tight font-medium">{c.title}</Link> : <p className="font-display text-xl leading-tight font-medium">{c.title}</p>}
             <p className="mt-1 text-sm text-muted">{c.artist}</p>
             {p.error && <p className="mt-1 text-red-400">{p.error}</p>}
           </div>
 
-          <div className="mt-4 rounded-sm border-t border-line px-1 pt-3 pb-2">
-            <div className="flex items-center justify-end gap-1.5">
-              <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début de la boucle (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} — toucher pour enlever` : 'Début de la boucle'}
-                className={`ov h-7 min-w-10 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
-              <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin de la boucle (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} — toucher pour enlever` : 'Fin de la boucle'}
-                className={`ov h-7 min-w-10 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.b != null ? 'bg-ink text-paper' : 'bg-white/[0.06] text-muted'}`}>OUT</button>
-              <button onClick={() => p.setAbLoop(!p.abLoop)} aria-pressed={p.abLoop} aria-label="Boucler entre In et Out" title={p.abLoop ? 'Le passage In → Out tourne en boucle' : 'Le passage In → Out est joué une seule fois'}
-                className={`ov flex h-7 w-8 items-center justify-center rounded-sm ${p.abLoop ? 'bg-accent/15 text-accent' : 'bg-white/[0.06] text-muted'}`}><Repeat className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
-              {(p.ab.a != null || p.ab.b != null) && (
-                <button onClick={p.clearAB} aria-label="Effacer la boucle In/Out" title="Effacer In et Out" className="ov flex h-7 w-7 items-center justify-center rounded-sm text-muted"><X className="h-3.5 w-3.5" aria-hidden /></button>
+          {lyricsOn && text && (
+            <div className="reveal mt-4 max-h-[42vh] overflow-y-auto overscroll-contain border-t border-line px-2 py-3" tabIndex={0} aria-label="Paroles" role="region">
+              <pre className="font-mono text-sm leading-relaxed whitespace-pre-wrap">{text}</pre>
+            </div>
+          )}
+
+          <div className="mt-4 border-t border-line px-1 pt-3 pb-2">
+            <div className="relative mb-1.5 flex h-8 items-center justify-between">
+              {c.songId ? (
+                <button data-panel onClick={read} aria-expanded={panel === 'lire'} aria-pressed={lyricsOn && Boolean(text)} aria-label="Tablature et paroles" title="Tablature et paroles" className={`${small((lyricsOn && Boolean(text)) || panel === 'lire')} w-9`}>
+                  {tab || !text ? <TabIcon className="h-4 w-4" /> : <Text className="h-4 w-4" strokeWidth={1.6} aria-hidden />}
+                </button>
+              ) : <span className="w-9" />}
+              <div className="flex gap-1.5">
+                <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début du passage (In)" title={p.ab.a != null ? `In ${formatDuration(Math.floor(p.ab.a))} : toucher pour enlever` : 'Début du passage'}
+                  className={`ov h-8 min-w-12 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.a != null ? 'bg-accent text-paper' : 'bg-white/[0.06] text-muted'}`}>IN</button>
+                <button onClick={p.setB} aria-pressed={p.ab.b != null} aria-label="Fin du passage (Out)" title={p.ab.b != null ? `Out ${formatDuration(Math.floor(p.ab.b))} : toucher pour enlever` : 'Fin du passage'}
+                  className={`ov h-8 min-w-12 rounded-sm px-2 font-display text-[10px] font-semibold tracking-wider ${p.ab.b != null ? 'bg-ink text-paper' : 'bg-white/[0.06] text-muted'}`}>OUT</button>
+              </div>
+              <button onClick={repeat} aria-pressed={repeating} aria-label={`Répéter. ${repeatLabel}`} title={repeatLabel} className={`${small(repeating)} relative w-9`}>
+                <Repeat className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+                {!passage && p.loop === 'one' && p.queue.length > 1 && <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
+              </button>
+              {panel === 'lire' && (
+                <Popover side="left" onClose={() => setPanel(null)}>
+                  {tab && <button onClick={() => { setPanel(null); setTabOn(true) }} className={READ}><TabIcon className="h-4 w-4 shrink-0" /> Tablature</button>}
+                  {text && <button onClick={() => { setPanel(null); setLyricsOn(true) }} className={READ}><Text className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /> Paroles</button>}
+                  {lyrics?.url && <a href={lyrics.url} target="_blank" rel="noopener noreferrer" onClick={() => setPanel(null)} className={READ}><ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /> {text ? 'Lien des paroles' : 'Paroles (lien)'}</a>}
+                  {!tab && !text && !lyrics?.url && <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className={`${READ} text-muted`}>Rien pour l’instant. Ajouter sur la fiche</Link>}
+                </Popover>
               )}
             </div>
 
             <Timeline />
 
-            <div className="mt-1 flex items-center justify-center gap-4">
-              <button className={`${ring} h-9 w-9`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-[14px] w-[14px]" /></button>
-              <button className={`ov flex h-11 w-11 items-center justify-center rounded-full bg-accent text-paper`} onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
-                <I d={p.playing ? PAUSE : PLAY} className="h-[18px] w-[18px]" />
-              </button>
-              <button className={`${ring} h-9 w-9`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[14px] w-[14px]" /></button>
+            <div className="relative mt-2 grid grid-cols-[1fr_auto_1fr] items-center">
+              <div className="flex gap-1">
+                <button data-panel onClick={() => show('ton')} aria-expanded={panel === 'ton'} aria-label={`Ton ${toneLabel(p.semitones)}. Toucher pour régler.`} title="Ton" className={`${small(p.semitones !== 0 || panel === 'ton')} w-10 font-medium tabular-nums ${p.pitchAvailable ? '' : 'opacity-40'}`}>{toneLabel(p.semitones)}</button>
+                {toneFor && (
+                  <button data-panel onClick={() => show('garder')} aria-expanded={panel === 'garder'} aria-label={`Ton : ${TONE_FOR[toneFor].label}. Toucher pour changer.`} title={TONE_FOR[toneFor].label} className={`ov flex h-8 w-8 items-center justify-center rounded-sm ${toneFor === 'essai' || panel === 'garder' ? 'text-accent' : 'text-muted'}`}>
+                    <ToneIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center justify-center gap-3">
+                <button className={`${ring} h-9 w-9`} onClick={p.prev} aria-label="Précédent ou début du morceau"><I d={PREV} className="h-[14px] w-[14px]" /></button>
+                <button className="ov flex h-11 w-11 items-center justify-center rounded-full bg-accent text-paper" onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'}>
+                  <I d={p.playing ? PAUSE : PLAY} className="h-[18px] w-[18px]" />
+                </button>
+                <button className={`${ring} h-9 w-9`} onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-[14px] w-[14px]" /></button>
+              </div>
+              <button data-panel onClick={() => show('vitesse')} aria-expanded={panel === 'vitesse'} aria-label={`Vitesse ${rateLabel(p.rate)}. Toucher pour régler.`} title="Vitesse" className={`${small(p.rate !== 1 || panel === 'vitesse')} min-w-10 justify-self-end px-2 font-medium tabular-nums`}>{rateLabel(p.rate)}</button>
+              {panel === 'ton' && <Popover side="left" onClose={() => setPanel(null)}><ToneSlider /></Popover>}
+              {panel === 'garder' && <Popover side="left" onClose={() => setPanel(null)}><ToneScope onDone={() => setPanel(null)} /></Popover>}
+              {panel === 'vitesse' && <Popover side="right" onClose={() => setPanel(null)}><SpeedSlider /></Popover>}
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-1.5">
-              <Knob label="Répéter" on={p.loop !== 'off'} word={p.loop === 'one' ? 'Morceau' : p.loop === 'all' ? 'Programme' : 'Non'}>
-                <button
-                  onClick={repeat}
-                  aria-label={`${LOOP_LABEL[p.loop]}. Toucher pour changer.`}
-                  title={LOOP_LABEL[p.loop]}
-                  className={`ov relative flex h-7 w-7 items-center justify-center rounded-sm ${p.loop === 'off' ? 'bg-white/[0.06] text-muted' : 'bg-accent/15 text-accent'}`}
-                >
-                  <I d={LOOP} className="h-[15px] w-[15px]" />
-                  {p.loop === 'one' && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-semibold text-paper">1</span>}
-                </button>
-              </Knob>
-              <Knob label="Vitesse" on={p.rate !== 1} word={p.rate === 1 ? 'Normale' : 'Ralentie'}>
-                <button onClick={() => setSpeed(!speed)} aria-expanded={speed} aria-label={`Vitesse ${rateLabel(p.rate)}. Toucher pour régler.`} className={`ov h-7 min-w-14 rounded-sm px-2 text-sm font-medium tabular-nums ${p.rate !== 1 || speed ? 'bg-accent/15 text-accent' : 'bg-white/[0.06]'}`}>{rateLabel(p.rate)}</button>
-              </Knob>
-            </div>
-            {speed && <div className="reveal mt-1.5 rounded-sm bg-black/15 px-2.5"><SpeedSlider /></div>}
-            <div className="mt-1.5 rounded-sm bg-black/15 px-2.5 py-0.5"><ToneControl /></div>
             {p.stemsAvailable && <Mixer />}
           </div>
 
@@ -199,6 +236,48 @@ export default function PlayerBar() {
   )
 }
 
+const READ = 'flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 hover:bg-white/[0.06]'
+
+/** Petite fenêtre sous une rangée de boutons ; se ferme en touchant ailleurs ou avec Échap. */
+function Popover({ side, onClose, children }: { side: 'left' | 'right'; onClose: () => void; children: React.ReactNode }) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    // Les boutons qui ouvrent une fenêtre (data-panel) la referment eux-mêmes.
+    const out = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-panel]')) close.current() }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      close.current()
+    }
+    document.addEventListener('pointerdown', out)
+    document.addEventListener('keydown', esc, true)
+    return () => {
+      document.removeEventListener('pointerdown', out)
+      document.removeEventListener('keydown', esc, true)
+    }
+  }, [])
+  return (
+    <div data-panel className={`reveal absolute top-full z-20 mt-2 w-[17.5rem] rounded-[4px] border border-line bg-card p-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.85)] ${side === 'left' ? 'left-0' : 'right-0'}`}>
+      {children}
+    </div>
+  )
+}
+
+/** Paroles enregistrées sur la fiche du morceau. */
+function useLyrics(songId: string | undefined) {
+  const [got, setGot] = useState<{ songId: string; text: string | null; url: string | null } | null>(null)
+  useEffect(() => {
+    if (!songId) return
+    let on = true
+    supabase.from('songs').select('lyrics_text, lyrics_url').eq('id', songId).maybeSingle().then(({ data }) => {
+      if (on) setGot({ songId, text: data?.lyrics_text ?? null, url: data?.lyrics_url ?? null })
+    })
+    return () => { on = false }
+  }, [songId])
+  return got && got.songId === songId ? got : null
+}
+
 /** Pistes séparées : volume, coupé (M) et seul (S) pour chaque instrument. */
 export function Mixer() {
   const p = usePlayer()
@@ -207,22 +286,16 @@ export function Mixer() {
   const chip = (on: boolean, tone: string) =>
     `ov h-6 w-6 shrink-0 rounded-sm font-display text-[10px] font-semibold ${on ? tone : 'bg-white/[0.06] text-muted'}`
   return (
-    <section className="mt-3 rounded-sm bg-black/15 px-2.5 pt-2 pb-2.5" aria-label="Pistes séparées">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[9px] tracking-[0.1em] text-muted uppercase">
-          <span className={`mr-1 inline-block h-[5px] w-[5px] rounded-full align-[2px] ${p.stemsOn ? 'bg-accent' : 'bg-white/30'}`} />
-          Pistes
-        </span>
-        <div className="flex rounded-sm bg-white/[0.05] p-0.5 text-[11px]" role="group" aria-label="Mode d'écoute">
-          {([false, true] as const).map((on) => (
-            <button key={String(on)} onClick={() => p.setStemsOn(on)} aria-pressed={p.stemsOn === on}
-              className={`ov h-6 rounded-[2px] px-2.5 ${p.stemsOn === on ? 'bg-white/10 text-ink' : 'text-muted'}`}>
-              {on ? 'Séparées' : 'Original'}
-            </button>
-          ))}
-        </div>
+    <section className="mt-3" aria-label="Pistes séparées">
+      <div className="mx-auto flex w-fit rounded-sm bg-white/[0.05] p-0.5 text-[11px]" role="group" aria-label="Mode d'écoute">
+        {([false, true] as const).map((on) => (
+          <button key={String(on)} onClick={() => p.setStemsOn(on)} aria-pressed={p.stemsOn === on}
+            className={`ov h-7 rounded-[2px] px-3 ${p.stemsOn === on ? 'bg-white/10 text-ink' : 'text-muted'}`}>
+            {on ? 'Séparées' : 'Original'}
+          </button>
+        ))}
       </div>
-      {p.stemsLoading && <p className="mt-1.5 animate-pulse text-[11px] text-muted" role="status">Préparation des pistes…</p>}
+      {p.stemsLoading && <p className="mt-1.5 animate-pulse text-center text-[11px] text-muted" role="status">Préparation des pistes…</p>}
       {p.stemsOn && (
         <ul className={`reveal mt-2 flex flex-col gap-1 transition-opacity duration-500 ${p.stemsLoading ? 'opacity-50' : ''}`}>
           {STEMS.map((x) => {
@@ -248,19 +321,6 @@ export function Mixer() {
         </ul>
       )}
     </section>
-  )
-}
-
-function Knob({ label, on, word, children }: { label: string; on: boolean; word: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-sm bg-black/15 px-1 py-1.5 text-center">
-      <span className="text-[9px] tracking-[0.1em] whitespace-nowrap text-muted uppercase">
-        <span className={`mr-1 inline-block h-[5px] w-[5px] rounded-full align-[2px] ${on ? 'bg-accent' : 'bg-white/30'}`} />
-        {label}
-      </span>
-      <div className="mt-1 flex h-7 items-center justify-center">{children}</div>
-      <span className="mt-0.5 text-[11px] text-muted">{word}</span>
-    </div>
   )
 }
 

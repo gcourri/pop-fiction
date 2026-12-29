@@ -8,7 +8,7 @@ import TabCalibration from './TabCalibration'
 import TabIcon from './TabIcon'
 import TabView from './TabView'
 import { Mixer, Timeline } from './PlayerBar'
-import { rateLabel, SpeedSlider, ToneControl } from './PlayerControls'
+import { rateLabel, SpeedSlider, ToneScope, ToneSlider } from './PlayerControls'
 import { toneLabel } from '../lib/tone'
 
 type Panel = 'reglages' | 'vitesse' | 'ton' | 'pistes' | 'caler'
@@ -135,7 +135,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
                 </>
               )}
               {panel === 'vitesse' && <SpeedSlider />}
-              {panel === 'ton' && <ToneControl />}
+              {panel === 'ton' && <><ToneSlider /><ToneScope /></>}
               {panel === 'pistes' && <Mixer />}
               {calibrating && <TabCalibration file={file} sync={sync ?? EMPTY} save={save} retry={retry} bar={nextBar} setBar={setNextBar} goTo={goTo} onClose={() => setPanel(null)} />}
             </div>

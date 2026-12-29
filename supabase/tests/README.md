@@ -34,6 +34,7 @@ psql -d popfiction_test -f supabase/migrations/20261228000024_tablatures.sql
 psql -d popfiction_test -f supabase/tests/phase18_tablatures.sql
 psql -d popfiction_test -f supabase/tests/phase19_retours.sql
 psql -d popfiction_test -f supabase/tests/phase20_rouvrir.sql
+psql -d popfiction_test -f supabase/tests/phase21_ton_perso.sql
 ```
 
 Les phases 2 à 13 décrivent l'ancien fonctionnement (Oui / Non, veto) : elles se lancent avant la migration 19.
