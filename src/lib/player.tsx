@@ -84,6 +84,8 @@ interface PlayerState {
   /** Lecture par pistes séparées (réglage gardé d'un morceau à l'autre). */
   stemsOn: boolean
   setStemsOn: (on: boolean) => void
+  /** Les pistes se préparent ; la version d'origine joue en attendant. */
+  stemsLoading: boolean
   mix: Mix
   setMix: (m: Mix) => void
   stop: () => void
@@ -164,6 +166,38 @@ function canProcess(source: Source) {
   }
 }
 
+/** D'où sort le son : lecteur simple, son retravaillé (tonalité), ou pistes séparées. */
+type Engine = 'plain' | 'fx' | 'stems'
+
+/** Attend qu'un lecteur connaisse son fichier (durée, position réglable). */
+function ready(el: HTMLAudioElement) {
+  if (el.readyState >= 1) return Promise.resolve()
+  return new Promise<void>((ok, ko) => {
+    const done = () => {
+      el.removeEventListener('loadedmetadata', done)
+      el.removeEventListener('error', done)
+      if (el.error) ko(new Error('Fichier illisible'))
+      else ok()
+    }
+    el.addEventListener('loadedmetadata', done)
+    el.addEventListener('error', done)
+  })
+}
+
+/** Place un lecteur au temps t ; attend qu'il y soit vraiment (une seconde et demie au plus). */
+function placeAt(el: HTMLAudioElement, t: number) {
+  return new Promise<void>((ok) => {
+    const done = () => {
+      window.clearTimeout(limit)
+      el.removeEventListener('seeked', done)
+      ok()
+    }
+    const limit = window.setTimeout(done, 1500)
+    el.addEventListener('seeked', done)
+    el.currentTime = t
+  })
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [index, setIndex] = useState(0)
@@ -181,6 +215,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [tones, setTones] = useState<Map<string, number>>(new Map())
   const [fxBroken, setFxBroken] = useState(false)
   const [stemsOn, setStemsOnState] = useState(false)
+  const [stemsLoading, setStemsLoading] = useState(false)
   const [mix, setMixState] = useState<Mix>(DEFAULT_MIX)
 
   // Deux lecteurs : « plain » pour l'écoute normale, « fx » branché sur le changement de tonalité.
@@ -191,13 +226,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const fx = useRef<HTMLAudioElement | null>(null)
   const graph = useRef<{ ctx: AudioContext; node: SoundTouchNode } | null>(null)
   const graphPending = useRef<Promise<{ ctx: AudioContext; node: SoundTouchNode }> | null>(null)
-  // Pistes séparées : un lecteur par piste, mixés dans le navigateur. Le premier (voix) mène,
-  // les autres le suivent (lecture, pause, position).
+  // Pistes séparées : un lecteur par piste, mixés dans le navigateur. Les six fichiers sont
+  // téléchargés en entier d'abord, et toujours placés puis lancés ensemble. La voix donne le temps.
   const stemEls = useRef<Record<Stem, HTMLAudioElement> | null>(null)
   const stemGraph = useRef<{ gains: Record<Stem, GainNode>; bus: GainNode } | null>(null)
-  const stemSrcs = useRef<{ key: string; urls: Record<Stem, string> } | null>(null)
+  const stemFiles = useRef<{ key: string; urls: string[]; abort: AbortController; done: Promise<void> } | null>(null)
   const srcRef = useRef<string | null>(null)
   const autoplay = useRef(true)
+  /** Ce que l'utilisateur veut : lecture ou pause. Les arrêts internes (déplacement des pistes) n'y touchent pas. */
+  const wantPlay = useRef(false)
+  /** Numéros de la dernière demande : une demande plus récente annule la précédente. */
+  const swapId = useRef(0)
+  const moveId = useRef(0)
+  const moving = useRef(false)
+  const broken = useRef(false)
   // Valeurs lues dans les rappels (fin de piste…) sans recréer les écouteurs.
   const live = useRef({ queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix, time: 0 })
   live.current = { ...live.current, queue, index, loop, rate, ab, abLoop, semitones, tones, stemsOn, mix }
@@ -223,10 +265,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ) as Record<Stem, HTMLAudioElement>
   }
   const master = () => stemEls.current!.vocals
-  const followers = () => STEMS.slice(1).map((x) => stemEls.current![x])
+  const allStems = () => STEMS.map((x) => stemEls.current![x])
   const inStems = () => Boolean(stemEls.current && audio.current === master())
+  const engine = (): Engine => (inStems() ? 'stems' : audio.current === fx.current ? 'fx' : 'plain')
 
   const pauseAll = useCallback(() => {
+    moveId.current++
+    moving.current = false
     plain.current?.pause()
     fx.current?.pause()
     if (stemEls.current) STEMS.forEach((x) => stemEls.current![x].pause())
@@ -262,6 +307,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const ensureStemGraph = useCallback(async () => {
     if (stemGraph.current) return stemGraph.current
     const { ctx } = await ensureCtx()
+    // Deux clics rapprochés : le premier a pu finir entre-temps.
+    if (stemGraph.current) return stemGraph.current
     const bus = ctx.createGain()
     const gains = Object.fromEntries(
       STEMS.map((x) => {
@@ -291,128 +338,225 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const wantFx = useCallback(() => {
+  /** Ce que les réglages demandent pour le morceau en cours. */
+  const wanted = useCallback((withStems = true): Engine => {
     const it = live.current.queue[live.current.index]
-    return Boolean(graph.current && it && live.current.semitones !== 0 && canProcess(it.source))
-  }, [])
-  const wantStems = useCallback(() => {
-    const it = live.current.queue[live.current.index]
-    return Boolean(stemGraph.current && it?.source.stems && live.current.stemsOn)
+    if (!it) return 'plain'
+    if (withStems && it.source.stems && live.current.stemsOn && stemGraph.current) return 'stems'
+    return live.current.semitones !== 0 && graph.current && !broken.current && canProcess(it.source) ? 'fx' : 'plain'
   }, [])
 
-  /** Adresses signées des six pistes du morceau en cours (gardées pour le morceau). */
-  const stemUrls = useCallback(async (it: QueueItem) => {
-    if (stemSrcs.current?.key === it.key) return stemSrcs.current.urls
-    const paths = STEMS.map((x) => it.source.stems![x]!)
-    const { data, error } = await supabase.storage.from('audio').createSignedUrls(paths, 3600)
-    if (error || !data || data.some((d) => !d.signedUrl)) return null
-    const urls = Object.fromEntries(STEMS.map((x, i) => [x, data[i]!.signedUrl])) as Record<Stem, string>
-    stemSrcs.current = { key: it.key, urls }
-    return urls
+  const dropStems = useCallback(() => {
+    const old = stemFiles.current
+    stemFiles.current = null
+    if (!old) return
+    old.abort.abort()
+    allStems().forEach((el) => {
+      el.removeAttribute('src')
+      el.load()
+    })
+    old.urls.forEach((u) => URL.revokeObjectURL(u))
   }, [])
 
-  /** Charge les pistes à la position t et lance la lecture si demandé. */
-  const startStems = useCallback(
-    (urls: Record<Stem, string>, t: number, play: boolean) => {
-      const els = stemEls.current!
-      audio.current = master()
-      routeStems()
-      let waiting = STEMS.length
-      const go = () => {
-        if (--waiting > 0) return
-        STEMS.forEach((x) => (els[x].currentTime = t))
-        if (play) {
-          void graph.current?.ctx.resume()
-          Promise.all(STEMS.map((x) => els[x].play())).catch(() => setPlaying(false))
-        }
-      }
-      STEMS.forEach((x) => {
-        const el = els[x]
-        el.playbackRate = live.current.rate
-        if (el.src !== urls[x]) {
-          el.src = urls[x]
-          el.addEventListener('loadedmetadata', go, { once: true })
-        } else go()
+  /** Télécharge les six pistes du morceau (une seule fois) et les place dans leurs lecteurs. */
+  const loadStems = useCallback(
+    (it: QueueItem) => {
+      if (stemFiles.current?.key === it.key) return stemFiles.current.done
+      dropStems()
+      const abort = new AbortController()
+      const file = { key: it.key, urls: [] as string[], abort, done: Promise.resolve() }
+      file.done = (async () => {
+        const { data, error } = await supabase.storage.from('audio').createSignedUrls(STEMS.map((x) => it.source.stems![x]!), 3600)
+        if (error || !data || data.some((d) => !d.signedUrl)) throw new Error('Pistes introuvables')
+        const blobs = await Promise.all(
+          data.map(async (d) => {
+            const res = await fetch(d.signedUrl!, { signal: abort.signal })
+            if (!res.ok) throw new Error('Piste introuvable')
+            return res.blob()
+          }),
+        )
+        if (abort.signal.aborted) throw new Error('Annulé')
+        const els = allStems()
+        blobs.forEach((b, i) => {
+          const url = URL.createObjectURL(b)
+          file.urls.push(url)
+          els[i]!.src = url
+          els[i]!.load()
+        })
+        await Promise.all(els.map(ready))
+      })()
+      stemFiles.current = file
+      // Un échec ne reste pas en mémoire : on pourra réessayer.
+      file.done.catch(() => {
+        if (stemFiles.current === file) dropStems()
       })
+      return file.done
     },
-    [routeStems],
+    [dropStems],
   )
 
-  // Passe d'un lecteur à l'autre en gardant la position et l'état lecture/pause.
-  const switchTo = useCallback((el: HTMLAudioElement) => {
-    const old = audio.current
-    if (!old || old === el || !srcRef.current) return
-    const t = old.currentTime
-    const wasPlaying = !old.paused
-    if (inStems()) STEMS.forEach((x) => stemEls.current![x].pause())
-    else old.pause()
-    audio.current = el
-    el.playbackRate = live.current.rate
-    const resume = () => {
+  const playFailed = (e: unknown) => {
+    // Lecture interrompue par une pause ou un autre fichier : ce n'est pas un échec.
+    if (e instanceof DOMException && e.name === 'AbortError') return
+    wantPlay.current = false
+    setPlaying(false)
+  }
+
+  /** Va au temps t. Les pistes s'arrêtent, se placent toutes, puis repartent ensemble. */
+  const goTo = useCallback(async (t: number) => {
+    const el = audio.current
+    if (!el) return
+    live.current.time = t
+    setTime(t)
+    if (!inStems()) {
       el.currentTime = t
-      if (wasPlaying) el.play().catch(() => setPlaying(false))
+      return
     }
-    if (el.src !== srcRef.current) {
-      el.src = srcRef.current
-      el.addEventListener('loadedmetadata', resume, { once: true })
-    } else resume()
+    const id = ++moveId.current
+    moving.current = true
+    const els = allStems()
+    els.forEach((x) => x.pause())
+    await Promise.all(els.map((x) => placeAt(x, t)))
+    if (id !== moveId.current) return
+    if (wantPlay.current) {
+      void graph.current?.ctx.resume()
+      await Promise.all(els.map((x) => (t < x.duration ? x.play() : undefined))).catch(playFailed)
+    }
+    if (id === moveId.current) moving.current = false
   }, [])
+
+  const pauseNow = useCallback(() => {
+    wantPlay.current = false
+    setPlaying(false)
+    if (inStems()) allStems().forEach((x) => x.pause())
+    else audio.current?.pause()
+  }, [])
+
+  /**
+   * Passe à la source que demandent les réglages, à la même position et dans le même état.
+   * L'ancienne continue de jouer tant que la nouvelle n'est pas prête.
+   */
+  const swap = useCallback(async () => {
+    const id = ++swapId.current
+    const it = live.current.queue[live.current.index]
+    if (!it || !srcRef.current) return
+    const stale = () => id !== swapId.current
+
+    const move = async (to: Engine) => {
+      if (engine() === to) return
+      const el = to === 'stems' ? master() : to === 'fx' ? fx.current! : plain.current!
+      if (to !== 'stems') {
+        if (el.src !== srcRef.current) el.src = srcRef.current!
+        await ready(el)
+        if (stale()) return
+      }
+      const t = audio.current!.currentTime
+      const old = audio.current!
+      pauseAll()
+      audio.current = el
+      const els = to === 'stems' ? allStems() : [el]
+      els.forEach((x) => (x.playbackRate = live.current.rate))
+      if (to === 'stems') routeStems()
+      if (Number.isFinite(old.duration)) setDuration(old.duration)
+      if (to !== 'plain') void graph.current?.ctx.resume()
+      await goTo(t)
+      if (to !== 'stems' && audio.current === el && wantPlay.current) await el.play().catch(playFailed)
+    }
+
+    const to = wanted()
+    if (to !== 'stems') {
+      setStemsLoading(false)
+      // Son retravaillé impossible : on garde ce qui joue.
+      await move(to).catch(() => {
+        if (to !== 'fx' || stale()) return
+        broken.current = true
+        setFxBroken(true)
+      })
+      return
+    }
+    if (engine() === 'stems') return setStemsLoading(false)
+    setStemsLoading(true)
+    const files = loadStems(it)
+    // En attendant les pistes, la version d'origine suit déjà les autres réglages.
+    void files.catch(() => {})
+    await move(wanted(false)).catch(() => {})
+    try {
+      await files
+    } catch {
+      if (stale()) return
+      setStemsLoading(false)
+      live.current.stemsOn = false
+      setStemsOnState(false)
+      return setError('Pistes séparées illisibles : retour à la version d’origine.')
+    }
+    if (stale()) return
+    await move('stems')
+    if (!stale()) setStemsLoading(false)
+  }, [goTo, loadStems, pauseAll, routeStems, wanted])
+
+  const playNow = useCallback(() => {
+    const el = audio.current
+    if (!el) return
+    wantPlay.current = true
+    setPlaying(true)
+    if (engine() !== 'plain') void graph.current?.ctx.resume()
+    if (inStems()) void goTo(el.ended ? 0 : el.currentTime)
+    else void el.play().catch(playFailed)
+    if (wanted() !== engine()) void swap()
+  }, [goTo, swap, wanted])
+
+  /** Relance le morceau au temps t (fin de morceau, boucle). */
+  const restartAt = useCallback(
+    (t: number) => {
+      wantPlay.current = true
+      void goTo(t)
+      if (!inStems()) void audio.current?.play().catch(playFailed)
+    },
+    [goTo],
+  )
 
   const handleEnded = useCallback(() => {
     const { queue: q, index: i, loop: l, ab: m } = live.current
     // En boucle avec le marqueur In seul : on repart du In à la fin du morceau.
-    if (live.current.abLoop && m.a != null && audio.current) {
-      audio.current.currentTime = m.a
-      void audio.current.play()
-      return
-    }
-    if (l === 'one') {
-      if (audio.current) {
-        audio.current.currentTime = 0
-        void audio.current.play()
-      }
-      return
-    }
+    if (live.current.abLoop && m.a != null) return restartAt(m.a)
+    if (l === 'one' || (l === 'all' && q.length === 1)) return restartAt(0)
     if (i + 1 < q.length) setIndex(i + 1)
     else if (l === 'all' && q.length) setIndex(0)
-    else setPlaying(false)
-  }, [])
+    else {
+      wantPlay.current = false
+      setPlaying(false)
+    }
+  }, [restartAt])
 
   useEffect(() => {
     const els = [plain.current, fx.current, stemEls.current?.vocals].filter((e): e is HTMLAudioElement => Boolean(e))
     const cleanups = els.map((a) => attach(a))
-    const m = stemEls.current?.vocals
-    if (m) {
-      // Les autres pistes suivent la piste meneuse.
-      const follow = (fn: (f: HTMLAudioElement) => void) => () => {
-        if (audio.current === m) followers().forEach(fn)
-      }
-      const onPlay = follow((f) => {
-        f.currentTime = m.currentTime
-        void f.play().catch(() => {})
-      })
-      const onPause = follow((f) => f.pause())
-      const onSeek = follow((f) => (f.currentTime = m.currentTime))
-      const onTime = follow((f) => {
-        if (!m.paused && Math.abs(f.currentTime - m.currentTime) > 0.08) f.currentTime = m.currentTime
-        if (!m.paused && f.paused && !f.ended) void f.play().catch(() => {})
-      })
-      const h: [string, () => void][] = [['play', onPlay], ['pause', onPause], ['seeking', onSeek], ['timeupdate', onTime]]
-      h.forEach(([e, fn]) => m.addEventListener(e, fn))
-      cleanups.push(() => h.forEach(([e, fn]) => m.removeEventListener(e, fn)))
-    }
     return () => cleanups.forEach((c) => c())
   }, [handleEnded])
+
+  // Les pistes partent ensemble ; si l'une prend du retard, on les recale (au plus toutes les 3 s).
+  useEffect(() => {
+    if (!playing) return
+    let last = 0
+    const id = window.setInterval(() => {
+      if (!inStems() || moving.current || !wantPlay.current) return
+      const times = allStems().filter((x) => !x.ended).map((x) => x.currentTime)
+      if (times.length < 2 || Math.max(...times) - Math.min(...times) < 0.05 || Date.now() - last < 3000) return
+      last = Date.now()
+      void goTo(master().currentTime)
+    }, 500)
+    return () => window.clearInterval(id)
+  }, [playing, goTo])
 
   /** Arrivée au Out : on repart du In si la boucle est active, sinon la lecture s'arrête là. */
   function atOut(a: HTMLAudioElement) {
     const { ab: m, abLoop: on, time: before } = live.current
     if (m.b == null || a.currentTime < m.b) return
-    if (on) {
-      a.currentTime = m.a ?? 0
-    } else if (before < m.b && a.currentTime < m.b + 1 && !a.paused) {
-      a.pause()
-      a.currentTime = m.a ?? 0
+    if (moving.current) return
+    if (on) void goTo(m.a ?? 0)
+    else if (before < m.b && a.currentTime < m.b + 1 && wantPlay.current) {
+      pauseNow()
+      void goTo(m.a ?? 0)
     } else return
     live.current.time = a.currentTime
   }
@@ -422,26 +566,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (audio.current === a) fn()
     }
     const onTime = () => {
+      if (moving.current) return
       atOut(a)
       live.current.time = a.currentTime
       setTime(a.currentTime)
     }
     const onMeta = () => setDuration(Number.isFinite(a.duration) ? a.duration : 0)
-    const onPlay = () => setPlaying(true)
-    const onPause = () => setPlaying(false)
+    const onPlay = () => {
+      if (wantPlay.current) setPlaying(true)
+    }
+    // Arrêt venu de l'extérieur (casque débranché, appel…) : tout s'arrête.
+    const onPause = () => {
+      if (!moving.current && wantPlay.current && a.paused && !a.ended) pauseNow()
+    }
     const onErr = () => {
       if (!live.current.queue[live.current.index]) return
       // Le changement de tonalité n'a pas pu lire ce fichier : on revient à la lecture normale.
-      if (a === fx.current && plain.current) {
+      if (a === fx.current) {
+        broken.current = true
         setFxBroken(true)
-        switchTo(plain.current)
+        void swap()
         return
       }
       // Pistes illisibles : retour au fichier d'origine.
-      if (stemEls.current && a === stemEls.current.vocals && plain.current) {
+      if (stemEls.current && a === stemEls.current.vocals) {
         setStemsOnState(false)
         live.current.stemsOn = false
-        switchTo(plain.current)
+        void swap()
         return
       }
       setError('Lecture impossible de ce fichier.')
@@ -468,8 +619,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setAb({ a: null, b: null })
     setAbLoopState(storedAbLoop())
     setFxBroken(false)
+    broken.current = false
     setLoadingTrack(true)
+    setStemsLoading(false)
+    swapId.current++
     pauseAll()
+    if (stemFiles.current?.key !== current.key) dropStems()
+    srcRef.current = null
+    wantPlay.current = autoplay.current
+    if (!wantPlay.current) setPlaying(false)
     live.current.time = 0
     // Chaque morceau démarre dans la tonalité choisie par le groupe.
     const tone = toneOf(current) ?? 0
@@ -488,10 +646,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         src = data.signedUrl
       }
       srcRef.current = src!
-      if (tone !== 0 && autoplay.current && canProcess(current.source)) {
+      if (tone !== 0 && wantPlay.current && canProcess(current.source)) {
         try {
           await ensureCtx()
         } catch {
+          broken.current = true
           setFxBroken(true)
         }
         if (cancelled) return
@@ -500,23 +659,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         graph.current.node.pitchSemitones.value = live.current.semitones
         graph.current.node.playbackRate.value = live.current.rate
       }
-      if (wantStems()) {
-        const urls = await stemUrls(current)
-        if (cancelled) return
-        if (urls) {
-          setLoadingTrack(false)
-          startStems(urls, 0, autoplay.current)
-          autoplay.current = true
-          return
-        }
-      }
-      const a = wantFx() ? fx.current! : plain.current!
+      // Le morceau part tout de suite ; ses pistes séparées prennent le relais dès qu'elles sont prêtes.
+      const a = wanted(false) === 'fx' ? fx.current! : plain.current!
       audio.current = a
       a.src = src!
       a.playbackRate = live.current.rate
       setLoadingTrack(false)
-      if (autoplay.current) a.play().catch(() => setPlaying(false))
       autoplay.current = true
+      if (wantPlay.current) playNow()
     })()
 
     return () => {
@@ -531,7 +681,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!playing || ab.b == null) return
     const id = window.setInterval(() => {
       const el = audio.current
-      if (!el) return
+      if (!el || moving.current) return
       atOut(el)
       live.current.time = el.currentTime
     }, 15)
@@ -565,29 +715,34 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [prepareTone])
 
   const playAt = useCallback((i: number) => {
+    if (i === live.current.index && srcRef.current) return restartAt(0)
     prepareTone(live.current.queue[i])
     setIndex(i)
-  }, [prepareTone])
+  }, [prepareTone, restartAt])
 
   const toggle = useCallback(() => {
     if (!live.current.queue[live.current.index]) return
-    const a = audio.current!
-    if (!a.paused) return a.pause()
+    if (wantPlay.current) return pauseNow()
+    // Fichier pas encore arrivé : il partira dès qu'il est là.
+    if (!srcRef.current) {
+      wantPlay.current = true
+      return
+    }
     // Morceau préparé sans geste : sa tonalité s'applique au premier « Lecture ».
     const { semitones: n, queue: q, index: i } = live.current
     if (n !== 0 && !graph.current && srcRef.current && canProcess(q[i]!.source)) {
-      void setSemitonesRef.current(n).then(() => audio.current!.play())
+      void setSemitonesRef.current(n).then(playNow)
       return
     }
-    void a.play()
-  }, [])
+    playNow()
+  }, [pauseNow, playNow])
 
   const seek = useCallback((t: number) => {
     if (!live.current.queue[live.current.index] || !audio.current) return
-    audio.current.currentTime = t
-    live.current.time = t
-    setTime(t)
-  }, [])
+    const el = audio.current
+    const end = Number.isFinite(el.duration) ? el.duration - 0.1 : t
+    void goTo(Math.max(0, Math.min(t, end)))
+  }, [goTo])
 
   const now = useCallback(() => {
     const el = audio.current
@@ -637,6 +792,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         try {
           await ensureCtx()
         } catch {
+          broken.current = true
           setFxBroken(true)
           return
         }
@@ -646,11 +802,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         graph.current.node.pitchSemitones.value = v
         graph.current.node.playbackRate.value = live.current.rate
       }
-      if (inStems()) return routeStems()
-      const target = wantFx() ? fx.current : plain.current
-      if (target) switchTo(target)
+      if (inStems()) routeStems()
+      await swap()
     },
-    [wantFx, switchTo, ensureCtx, routeStems],
+    [swap, ensureCtx, routeStems],
   )
 
   const setSemitonesRef = useRef(setSemitones)
@@ -673,29 +828,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     async (on: boolean) => {
       setStemsOnState(on)
       live.current.stemsOn = on
-      const it = live.current.queue[live.current.index]
-      const old = audio.current
-      if (!it || !old) return
-      if (on && it.source.stems && !inStems()) {
+      setError(null)
+      // iPhone : un lecteur ne peut partir tout seul plus tard que s'il a été touché pendant le geste.
+      if (on && !stemFiles.current) allStems().forEach((x) => x.load())
+      if (on && !stemGraph.current) {
         try {
           await ensureStemGraph()
         } catch {
-          setStemsOnState(false)
           live.current.stemsOn = false
-          return
+          return setStemsOnState(false)
         }
-        const urls = await stemUrls(it)
-        if (!urls) return setError('Pistes introuvables.')
-        const t = old.currentTime
-        const wasPlaying = !old.paused
-        old.pause()
-        startStems(urls, t, wasPlaying)
-      } else if (!on && inStems()) {
-        const target = wantFx() ? fx.current : plain.current
-        if (target) switchTo(target)
       }
+      if (on) {
+        void graph.current?.ctx.resume()
+        // Morceau pas encore lancé : les pistes se chargeront au moment de l'écouter.
+        if (!wantPlay.current && !live.current.time) return
+      }
+      await swap()
     },
-    [ensureStemGraph, stemUrls, startStems, switchTo, wantFx],
+    [ensureStemGraph, swap],
   )
 
   const setMix = useCallback((m: Mix) => {
@@ -708,16 +859,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const stop = useCallback(() => {
+    wantPlay.current = false
+    swapId.current++
     pauseAll()
+    dropStems()
+    setStemsLoading(false)
     plain.current?.removeAttribute('src')
     fx.current?.removeAttribute('src')
-    if (stemEls.current) STEMS.forEach((x) => stemEls.current![x].removeAttribute('src'))
     srcRef.current = null
     audio.current = plain.current
     setQueue([])
     setIndex(0)
     setPlaying(false)
-  }, [pauseAll])
+  }, [pauseAll, dropStems])
 
   // In / Out : poser au temps actuel, ou enlever s'il est déjà posé.
   const setA = useCallback(() => {
@@ -732,8 +886,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (t <= a + 0.5) return
     setAb({ a: cur.a, b: t })
     // En boucle : repartir tout de suite au début du passage.
-    if (live.current.abLoop && audio.current) audio.current.currentTime = a
-  }, [])
+    if (live.current.abLoop) void goTo(a)
+  }, [goTo])
   const setMarkers = useCallback((m: { a: number | null; b: number | null }) => setAb(m), [])
   const clearAB = useCallback(() => {
     setAb({ a: null, b: null })
@@ -789,6 +943,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         stemsAvailable: Boolean(current?.source.stems),
         stemsOn,
         setStemsOn: (on) => void setStemsOn(on),
+        stemsLoading,
         mix,
         setMix,
         stop,

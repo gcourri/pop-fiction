@@ -222,8 +222,9 @@ export function Mixer() {
           ))}
         </div>
       </div>
+      {p.stemsLoading && <p className="mt-1.5 animate-pulse text-[11px] text-muted" role="status">Préparation des pistes…</p>}
       {p.stemsOn && (
-        <ul className="reveal mt-2 flex flex-col gap-1">
+        <ul className={`reveal mt-2 flex flex-col gap-1 transition-opacity duration-500 ${p.stemsLoading ? 'opacity-50' : ''}`}>
           {STEMS.map((x) => {
             const silent = stemGain(m, x) === 0
             return (

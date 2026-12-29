@@ -105,7 +105,12 @@ export function useShortcuts(actions: ShortcutActions) {
   const now = useRef({ p, ...actions })
   now.current = { p, ...actions }
   useEffect(() => {
+    // Le navigateur considère qu'un bouton cliqué est « atteint au clavier » dès qu'on tape une touche :
+    // on retient nous-mêmes si le dernier déplacement était avec Tab ou avec la souris.
+    let tabbed = false
+    const point = () => (tabbed = false)
     const down = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabbed = true
       const { p, open, close, repeat, tab, help } = now.current
       if (!p.current || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target instanceof HTMLElement ? e.target : null
@@ -113,7 +118,10 @@ export function useShortcuts(actions: ShortcutActions) {
       if (el?.isContentEditable || (el?.matches('input, textarea, select') && !range)) return
       if (e.key === ' ') {
         // Un bouton atteint au clavier garde son rôle ; cliqué à la souris, Espace reste « lecture / pause ».
-        if (el?.matches('button:focus-visible, a:focus-visible, summary:focus-visible')) return
+        if (el?.matches('button, a, summary')) {
+          if (tabbed) return
+          el.blur()
+        }
         e.preventDefault()
         if (!e.repeat) p.toggle()
         return
@@ -147,6 +155,10 @@ export function useShortcuts(actions: ShortcutActions) {
       run()
     }
     document.addEventListener('keydown', down)
-    return () => document.removeEventListener('keydown', down)
+    document.addEventListener('pointerdown', point)
+    return () => {
+      document.removeEventListener('keydown', down)
+      document.removeEventListener('pointerdown', point)
+    }
   }, [])
 }
