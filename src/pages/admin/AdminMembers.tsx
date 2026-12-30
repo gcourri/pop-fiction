@@ -7,7 +7,7 @@ import { useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
 import type { Profile } from '../../lib/types'
 import InstrumentPicker from '../../components/InstrumentPicker'
-import { alsoPlays, instrument, mainInstrument, withMain, type Instrument } from '../../lib/instruments'
+import { instrument, mainInstrument, withMain, type Instrument } from '../../lib/instruments'
 import { baseInitials } from '../../lib/members'
 import { Avatar, Button, Card, Field, Notice, PageTitle, Spinner } from '../../components/ui'
 
@@ -78,7 +78,7 @@ export default function AdminMembers() {
                     {p.display_name}
                     {p.role === 'admin' && <span className="ml-2 rounded-md bg-accent-soft px-2 py-0.5 text-sm text-accent-dark">admin</span>}
                   </p>
-                  <button onClick={() => setTuning(tuning === p.id ? null : p.id)} aria-expanded={tuning === p.id} className="text-left text-muted hover:text-ink">{p.instruments ? [instrument(mainInstrument(p.instruments)).label, alsoPlays(p.instruments)].filter(Boolean).join(', ') : 'Choisir l’instrument'} <span className="text-ink">{p.instruments ? 'Changer' : ''}</span></button>
+                  <button onClick={() => setTuning(tuning === p.id ? null : p.id)} aria-expanded={tuning === p.id} className="text-left text-muted hover:text-ink">{p.instruments ? instrument(mainInstrument(p.instruments)).label : 'Choisir l’instrument'} <span className="text-ink">{p.instruments ? 'Changer' : ''}</span></button>
                 </div>
               </div>
               {p.id !== me.id && (

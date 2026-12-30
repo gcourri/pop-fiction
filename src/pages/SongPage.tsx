@@ -203,7 +203,7 @@ export default function SongPage() {
       ) : (
         <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4" role="tablist">
           {chips.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(tab === t.key ? null : t.key)} className={`min-h-10 shrink-0 rounded-md px-3.5 font-semibold ${tab === t.key ? 'bg-ink text-paper' : 'bg-card'}`}>{t.label}{t.key === 'commentaires' && unread && tab !== t.key && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-me" aria-label="Nouveaux messages" />}</button>
+            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(tab === t.key ? null : t.key)} className={`min-h-10 shrink-0 rounded-md px-3.5 font-semibold ${tab === t.key ? 'bg-ink text-paper' : 'bg-card'}`}>{t.label}</button>
           ))}
         </div>
       )}

@@ -239,8 +239,6 @@ function Rated({ song, data, onChange, onNotice }: { song: SongRow; data: Data; 
   const [open, setOpen] = useState(false)
   const missing = active.filter((m) => !votes.some((v) => v.member_id === m.id)).map((m) => m.display_name)
   const who = missing.length > 2 ? `${missing.length} réponses` : missing.join(' et ')
-  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
-  const voted = active.filter((m) => votes.some((v) => v.member_id === m.id)).map((m) => m.id)
   if (!mine) return null
   return (
     <li id={song.id} className="scroll-mt-20 rounded-xl bg-card p-3.5">
@@ -252,12 +250,6 @@ function Rated({ song, data, onChange, onNotice }: { song: SongRow; data: Data; 
         <div className="reveal mt-3 flex flex-col gap-2">
           <Notes title={song.title} mine={mine.rating} busy={busy} onRate={(n) => rate(n)} />
           <Word comment={mine.comment} busy={busy} onSave={(t) => rate(mine.rating, t)} />
-          <div className="mt-1 flex items-start gap-2.5">
-            {song.proposed_by && <Dots ids={[song.proposed_by]} size={25} />}
-            <p className="min-w-0 flex-1 pt-0.5">{song.proposal_reason && <>« {song.proposal_reason} »</>}<span className="block text-sm text-muted">Proposé le {formatDate(song.proposed_at, { day: 'numeric', month: 'long' })}</span></p>
-            {link && <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-box" aria-label={`Écouter ${song.title}`} title="Écouter"><Play className="h-3.5 w-3.5" fill="currentColor" aria-hidden /></a>}
-          </div>
-          <span className="flex items-center gap-2 text-muted">Ont noté <Dots ids={voted} size={23} /></span>
           {isAdmin && <button disabled={busy} onClick={close} className="min-h-8 self-start text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
         </div>
       )}

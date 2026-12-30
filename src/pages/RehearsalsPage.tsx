@@ -77,8 +77,6 @@ export default function RehearsalsPage() {
   const [members, setMembers] = useState<Member[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = useState<'voir' | 'dates' | 'nouvelle' | 'modifier'>('voir')
-  /** Ouvrir les dates directement sur « Ajouter une date ». */
-  const [adding, setAdding] = useState(false)
   const [showPast, setShowPast] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const threads = useThreads()
@@ -138,17 +136,10 @@ export default function RehearsalsPage() {
     setMode('voir')
     if (linked) setParams({}, { replace: true })
   }
-  const openDates = (id: string, add = false) => {
-    setAdding(add)
+  const openDates = (id: string) => {
     setSelected(id)
     setMode('dates')
     window.scrollTo({ top: 0 })
-  }
-  /** Des dates sont déjà proposées : la nouvelle s'y ajoute. Sinon, on commence. */
-  const addDate = () => {
-    setNotice(null)
-    if (polls[0]) openDates(polls[0].id, true)
-    else setMode('nouvelle')
   }
   const toggle = (id: string) => {
     setSelected((cur) => (cur === id ? null : id))
@@ -162,7 +153,7 @@ export default function RehearsalsPage() {
     )
 
   if (mode === 'dates' && current?.status === 'a_fixer')
-    return <DatePoll key={current.id} r={current} options={optionsOf(current.id)} active={active} unread={unread(current.id)} startAdding={adding} onBack={back} onEdit={() => setMode('modifier')} onChange={reload} onConfirmed={async (n) => { await reload(); setNotice(n > 1 ? `${n} répétitions sont validées.` : 'La répétition est validée.'); setSelected(null); back() }} />
+    return <DatePoll key={current.id} r={current} options={optionsOf(current.id)} active={active} unread={unread(current.id)} onBack={back} onEdit={() => setMode('modifier')} onChange={reload} onConfirmed={async (n) => { await reload(); setNotice(n > 1 ? `${n} répétitions sont validées.` : 'La répétition est validée.'); setSelected(null); back() }} />
 
   if (mode === 'nouvelle' || (mode === 'modifier' && current))
     return (
@@ -170,7 +161,7 @@ export default function RehearsalsPage() {
         <h1 className="title mb-4">{mode === 'nouvelle' ? 'Proposer une date' : 'Modifier la répétition'}</h1>
         <div className="rounded-xl bg-card p-4">
           {mode === 'nouvelle' ? (
-            <RehearsalForm onCancel={back} onSaved={async (id) => { await reload(); openDates(id, true) }} />
+            <RehearsalForm onCancel={back} onSaved={async (id) => { await reload(); openDates(id) }} />
           ) : (
             <RehearsalForm
               initial={current}
@@ -199,8 +190,8 @@ export default function RehearsalsPage() {
         </ul>
       )}
       {isAdmin && (
-        <button onClick={addDate} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold">
-          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> {polls.length ? 'Ajouter une date' : 'Proposer des dates'}
+        <button onClick={() => { setNotice(null); setMode('nouvelle') }} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold">
+          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Proposer des dates
         </button>
       )}
       {past.length > 0 && (
@@ -289,7 +280,6 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
           {moved}
           <span className="name block text-lg leading-tight">{dayTitle(r.date)}</span>
           <span className="block truncate text-muted">{r.place ?? hours(r)}</span>
-          {r.place && hours(r) && <span className="block text-muted">{hours(r)}</span>}
         </button>
         {!past && !answers.has(me.id) ? <button onClick={onToggle} className={`${MINE} w-full`}>Répondre</button> : <Dots ids={coming} size={26} />}
       </li>
@@ -358,12 +348,11 @@ function Tools({ id, unread, onEdit }: { id: string; unread: boolean; onEdit?: (
 const MAX_DATES = 30
 
 /** Les dates proposées, une par ligne. Une journée devient noire quand tout le monde vient. L'admin en retient une ou plusieurs. */
-function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onChange, onConfirmed }: {
+function DatePoll({ r, options, active, unread, onBack, onEdit, onChange, onConfirmed }: {
   r: RehearsalRow
   options: Option[]
   active: Member[]
   unread: boolean
-  startAdding: boolean
   onBack: () => void
   onEdit: () => void
   onChange: () => Promise<void>
@@ -378,11 +367,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
   /** L'admin coche les dates à garder. */
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [nd, setNd] = useState({ date: '', place: '' })
-  const [adding, setAdding] = useState(startAdding)
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (adding) form.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [adding])
+  const [adding, setAdding] = useState(false)
   /** La date qu'on vient d'ajouter : la page glisse jusqu'à elle. */
   const seen = useRef(new Set(options.map((o) => o.id)))
   useEffect(() => {
@@ -486,7 +471,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
         </div>
       ))}
       {isAdmin && adding && !picked && options.length < MAX_DATES && (
-        <form ref={form} onSubmit={add} className="reveal mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-card p-3">
+        <form onSubmit={add} className="reveal mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-card p-3">
           <Field label="Nouvelle date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
           <Field label="Autre lieu" maxLength={200} placeholder={r.place ?? ''} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
           <button type="submit" disabled={busy} className="flex h-9 w-9 items-center justify-center rounded-md bg-ink text-paper" aria-label="Ajouter cette date"><Plus className="h-4 w-4" aria-hidden /></button>

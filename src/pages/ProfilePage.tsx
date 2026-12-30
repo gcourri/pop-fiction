@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { resetMemberLook, useMemberLook } from '../lib/memberLook'
 import { baseInitials } from '../lib/members'
-import { alsoPlays, instrument, mainInstrument, withMain, type Instrument } from '../lib/instruments'
+import { instrument, mainInstrument, withMain, type Instrument } from '../lib/instruments'
 import InstrumentPicker from '../components/InstrumentPicker'
 import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
@@ -16,7 +16,6 @@ export default function ProfilePage() {
   const [name, setName] = useState(me.display_name)
   const look = useMemberLook()
   const [main, setMain] = useState<Instrument | null>(me.instruments ? mainInstrument(me.instruments) : null)
-  const [also, setAlso] = useState(alsoPlays(me.instruments))
   const [label, setLabel] = useState(me.dot_label ?? '')
   const auto = baseInitials(name).slice(0, 3) || '?'
   const [busy, setBusy] = useState(false)
@@ -28,7 +27,7 @@ export default function ProfilePage() {
     setBusy(true)
     const { error } = await supabase
       .from('profiles')
-      .update({ display_name: name.trim(), dot_label: label.trim() || null, ...(main && { instruments: withMain(main, also) }) })
+      .update({ display_name: name.trim(), dot_label: label.trim() || null, ...(main && { instruments: withMain(main, me.instruments) }) })
       .eq('id', me.id)
     setBusy(false)
     setMsg(error ? { kind: 'error', text: 'Enregistrement impossible. Les initiales font 1 ou 2 caractères, sans espace.' } : { kind: 'ok', text: 'C’est enregistré.' })
@@ -50,7 +49,6 @@ export default function ProfilePage() {
           </div>
           <Field label="Nom affiché" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
           <InstrumentPicker value={main} onChange={setMain} />
-          <Field label="Je fais aussi (facultatif)" value={also} maxLength={100} placeholder="ex. chœurs, régie" onChange={(e) => setAlso(e.target.value)} />
           <Field label="Initiales (2 caractères max)" value={label} maxLength={2} placeholder={auto.slice(0, 2)} onChange={(e) => setLabel(e.target.value.replace(/\s/g, ''))} hint="Laisse vide pour garder les initiales de ton nom." />
           {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
           <Button type="submit" disabled={busy}>Enregistrer</Button>
