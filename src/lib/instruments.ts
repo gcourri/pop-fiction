@@ -26,6 +26,11 @@ export function mainInstrument(text: string | null | undefined): Instrument {
   }
   return best?.key ?? 'autres'
 }
+/** Ce que fait aussi la personne : le texte sans l'instrument principal. */
+export const alsoPlays = (text: string) => {
+  const main = mainInstrument(text)
+  return text.split(',').map((x) => x.trim()).filter((x) => x && (main === 'autres' ? x !== BY.autres.label : mainInstrument(x) !== main)).join(', ')
+}
 /** Le texte enregistré quand on choisit l'instrument principal : lui d'abord, puis ce qui était déjà écrit. */
 export function withMain(k: Instrument, text: string) {
   const rest = text.split(',').map((x) => x.trim()).filter((x) => x && mainInstrument(x) !== k && x !== BY[k].label)

@@ -9,7 +9,7 @@ import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import TabIcon from './TabIcon'
-import { Lanes, StemsSwitch, Timeline } from './PlayerTracks'
+import { Lanes, Mixer, StemsSwitch, Timeline } from './PlayerTracks'
 import { useLineup } from '../lib/lineup'
 import { useSingers } from '../lib/singers'
 import { useMembers } from '../lib/memberLook'
@@ -176,7 +176,7 @@ export default function PlayerBar() {
               <span className="text-right text-muted tabular-nums">{p.duration ? formatDuration(Math.floor(p.duration)) : '--:--'}</span>
             </div>
 
-            {p.stemsAvailable && <div className="mt-4"><StemsSwitch /></div>}
+            {p.stemsAvailable && <div className="mt-4">{lyricsOn && text ? <Mixer /> : <StemsSwitch />}</div>}
 
             <div className="relative mt-3">
               <div className="lead grid h-[84px] grid-cols-[1fr_auto_1fr] items-center rounded-xl px-3">
