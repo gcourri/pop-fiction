@@ -122,7 +122,7 @@ export function ShortcutList() {
       {SHORTCUTS.map(([k, what]) => (
         <div key={k} className="flex items-center justify-between gap-2">
           <dt className="text-muted">{what}</dt>
-          <dd className="shrink-0 rounded-[3px] border border-line bg-white/[0.05] px-1.5 py-0.5 font-display text-[11px]">{k}</dd>
+          <dd className="shrink-0 rounded-md border border-line bg-white/[0.05] px-1.5 py-0.5 font-display text-[11px]">{k}</dd>
         </div>
       ))}
     </dl>

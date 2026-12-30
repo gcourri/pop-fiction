@@ -1,0 +1,14 @@
+truncate results restart identity;
+update settings set theme = null where id = 1;
+select chk('vide au départ', site_theme() is null);
+select ts('admin enregistre', '0a', 'pc', $q$update settings set theme = '{"paper":"#1c1a18","light":20}' where id = 1$q$);
+select chk('gardé', (select theme->>'paper' = '#1c1a18' from settings where id = 1));
+select t('membre lit', '0b', $q$select site_theme()$q$);
+select t('visiteur lit', 'anon', $q$select site_theme()$q$);
+select t('membre essaie', '0b', $q$update settings set theme = '{"paper":"#ffffff"}' where id = 1$q$);
+select chk('sans effet', (select theme->>'paper' = '#1c1a18' from settings where id = 1));
+select ts('pas une liste', '0a', 'pc', $q$update settings set theme = '[1]' where id = 1$q$, 'violates check');
+select ts('pas trop long', '0a', 'pc', $q$update settings set theme = jsonb_build_object('a', repeat('x', 600)) where id = 1$q$, 'violates check');
+update settings set theme = null where id = 1;
+select * from results where not ok;
+select count(*) filter (where ok) reussis, count(*) total from results;

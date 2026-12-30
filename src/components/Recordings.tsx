@@ -96,7 +96,7 @@ export default function Recordings({ concert, list, onChange }: { concert: { id:
       )}
       {error && <div className="my-2"><Notice kind="error">{error}</Notice></div>}
       {adding ? (
-        <form onSubmit={add} className="reveal mt-2 flex flex-col gap-2 rounded-[4px] border border-line p-3">
+        <form onSubmit={add} className="reveal mt-2 flex flex-col gap-2 rounded-xl border border-line p-3">
           <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" required aria-label="Fichier audio" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm file:mr-3 file:min-h-8 file:rounded-sm file:border file:border-line file:bg-white/[0.06] file:px-3 file:text-ink" />
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Titre (sinon le nom du fichier)" aria-label="Titre" className="min-h-9 rounded-sm border border-line bg-field px-3 text-base" />
           <p className="text-xs text-muted">50 Mo au plus. Réservé au groupe tant que l’admin ne le passe pas en « Public ».</p>

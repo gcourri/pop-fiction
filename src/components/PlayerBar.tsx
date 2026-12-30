@@ -95,7 +95,7 @@ export default function PlayerBar() {
       className={`fixed ${
         open
           ? `${closing ? 'sheet-down' : 'sheet-up'} player-night inset-0 z-50 overflow-y-auto`
-          : 'mini-in inset-x-3 z-40 mx-auto max-w-[calc(48rem-1.5rem)] overflow-hidden rounded-md border border-line bg-[rgba(32,32,37,0.9)] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.7)] backdrop-blur-md bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+0.5rem)] lg:left-[calc(220px+0.75rem)] lg:max-w-3xl'
+          : 'mini-in inset-x-3 z-40 mx-auto max-w-[calc(48rem-1.5rem)] glass-bar overflow-hidden rounded-2xl border bottom-[calc(var(--nav-space)+env(safe-area-inset-bottom)+0.5rem)] lg:left-[calc(220px+0.75rem)] lg:max-w-3xl'
       }`}
       role="region"
       aria-label="Lecteur"
@@ -105,7 +105,7 @@ export default function PlayerBar() {
           <button onClick={() => setOpen(true)} className="min-h-10 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
             <span className="flex items-center gap-2">
               <span className="truncate font-display text-sm font-medium">{c.title}</span>
-              {p.semitones !== 0 && <span className="shrink-0 rounded-[3px] border border-accent/50 px-1 font-display text-[10px] leading-4 font-semibold text-accent" title="Tonalité changée">Ton {toneLabel(p.semitones)}</span>}
+              {p.semitones !== 0 && <span className="shrink-0 rounded-md border border-accent/50 px-1 font-display text-[10px] leading-4 font-semibold text-accent" title="Tonalité changée">Ton {toneLabel(p.semitones)}</span>}
             </span>
             <span className="block truncate text-xs text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
           </button>
@@ -135,7 +135,7 @@ export default function PlayerBar() {
 
           {!(lyricsOn && text) && (
             <div className="relative mt-1 grid h-[120px] place-items-center">
-              <div className="absolute h-[140px] w-[200px] rounded-full bg-[radial-gradient(closest-side,rgba(236,228,212,0.07),transparent)]" />
+              <div className="absolute h-[140px] w-[200px] rounded-full bg-[radial-gradient(closest-side,rgba(236,224,200,0.08),transparent)]" />
               <Logo className="relative h-[48px]" />
             </div>
           )}
@@ -152,7 +152,7 @@ export default function PlayerBar() {
             </div>
           )}
 
-          <div className="mt-4 border-t border-line px-1 pt-3 pb-2">
+          <div className="glass mt-5 rounded-3xl border px-3.5 pt-3.5 pb-4">
             <div className="relative mb-1.5 flex h-8 items-center justify-between">
               {c.songId ? (
                 <button data-panel onClick={read} aria-expanded={panel === 'lire'} aria-pressed={lyricsOn && Boolean(text)} aria-label="Tablature et paroles" title="Tablature et paroles" className={`${small((lyricsOn && Boolean(text)) || panel === 'lire')} w-9`}>
@@ -260,7 +260,7 @@ function Popover({ side, onClose, children }: { side: 'left' | 'right'; onClose:
     }
   }, [])
   return (
-    <div data-panel className={`reveal absolute top-full z-20 mt-2 w-[17.5rem] rounded-[4px] border border-line bg-card p-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.85)] ${side === 'left' ? 'left-0' : 'right-0'}`}>
+    <div data-panel className={`reveal absolute top-full z-20 mt-2 w-[17.5rem] rounded-xl border border-line bg-card p-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.85)] ${side === 'left' ? 'left-0' : 'right-0'}`}>
       {children}
     </div>
   )

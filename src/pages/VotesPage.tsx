@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import type { SongStatus, VoteResult } from '../lib/types'
-import { ButtonLink, EmptyState, Notice, Spinner } from '../components/ui'
+import { ButtonLink, EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
 import { colorMap, memberLabels } from '../lib/members'
 
@@ -95,12 +95,15 @@ export default function VotesPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between pt-1">
-        <h1 className="font-display text-xl leading-none font-medium">Votes</h1>
-        <Link to="/votes/proposer" className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-outline text-paper" aria-label="Proposer un morceau" title="Proposer un morceau">
-          <Plus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-        </Link>
-      </div>
+      <PageTitle
+        action={
+          <Link to="/votes/proposer" className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Proposer un morceau" title="Proposer un morceau">
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
+          </Link>
+        }
+      >
+        Votes
+      </PageTitle>
 
       {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
       {notice && <div className="mt-3"><Notice kind="ok">{notice}</Notice></div>}
@@ -185,7 +188,7 @@ function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data
         const on = mine?.rating === n
         return (
           <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => rate(n, !mine && why.trim() ? why : undefined)}
-            className={`h-8 w-[27px] rounded-[3px] font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 sm:w-8 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.07] hover:bg-outline/30'}`}>
+            className={`h-8 w-[27px] rounded-md font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 sm:w-8 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.07] hover:bg-outline/30'}`}>
             {n}
           </button>
         )
@@ -194,7 +197,7 @@ function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data
   )
 
   return (
-    <li id={song.id} className={`scroll-mt-28 ${mine ? 'border-b border-line px-1' : 'rounded-[4px] border border-outline/35 bg-outline/[0.04] px-2.5'}`}>
+    <li id={song.id} className={`scroll-mt-28 ${mine ? 'border-b border-line px-1' : 'glass rounded-xl border px-2.5'}`}>
       <div className="flex items-center gap-2 pt-2">
         <Link to={`/morceau/${song.id}`} className="block min-w-0 flex-1 transition-colors duration-500 hover:text-accent-dark" title="Voir la fiche">
           <span className="block truncate text-base leading-tight font-medium">{song.title}</span>

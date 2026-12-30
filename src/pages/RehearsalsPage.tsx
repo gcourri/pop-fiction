@@ -8,7 +8,7 @@ import { formatDate } from '../lib/format'
 import { useMemberLook } from '../lib/memberLook'
 import { threadKey, useThreads } from '../lib/chat'
 import type { Rehearsal, SongStatus } from '../lib/types'
-import { Button, EmptyState, Field, Notice, Spinner } from '../components/ui'
+import { Button, EmptyState, Field, Notice, PageTitle, Spinner } from '../components/ui'
 import MemberDot, { DotFace } from '../components/MemberDot'
 import { Grip, useSortable } from '../components/sortable'
 
@@ -22,6 +22,12 @@ interface Option { id: string; rehearsal_id: string; date: string; place: string
 
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const longDay = (d: string) => cap(formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))
+/** « aujourd'hui », « demain », « dans 3 jours ». */
+function inDays(d?: string) {
+  if (!d) return ''
+  const n = Math.round((Date.parse(d) - Date.parse(today())) / 86400000)
+  return n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`
+}
 const shortDay = (d: string) => formatDate(d, { day: 'numeric', month: 'short' })
 function hour(t: string | null) {
   if (!t) return null
@@ -39,13 +45,13 @@ const recentlyMoved = (r: Rehearsal) => Boolean(r.previous_date && r.date_change
 
 const ICON = {
   oui: <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />,
-  peut_etre: <span className="font-display text-sm leading-none font-semibold" aria-hidden>~</span>,
+  peut_etre: <span className="font-display text-sm leading-none font-semibold" aria-hidden>?</span>,
   non: <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />,
 }
 /** Tableau de dates : ai-je répondu partout ? */
 function MyState({ state }: { state: 'ok' | 'todo' | null }) {
   if (!state) return null
-  if (state === 'todo') return <span className="mx-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-outline" aria-label="Tu n’as pas encore répondu" title="Tu n’as pas encore répondu" />
+  if (state === 'todo') return <span className="flex h-[21px] shrink-0 items-center rounded-full bg-outline px-2.5 text-xs font-medium text-paper">Répondre</span>
   return <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-yes/15 text-yes" aria-label="Tu as répondu" title="Tu as répondu">{ICON.oui}</span>
 }
 
@@ -152,16 +158,27 @@ export default function RehearsalsPage() {
     </RehearsalCard>
   )
 
+  const group = (label: string, list: RehearsalRow[]) =>
+    list.length > 0 && (
+      <section>
+        <h2 className="kicker-label px-0.5">{label}</h2>
+        <ul className="stagger mt-2 flex flex-col gap-2">{list.map(card)}</ul>
+      </section>
+    )
+
   return (
     <div>
-      <div className="flex items-center justify-between pt-1">
-        <div className="kicker-label px-0.5">{mode === 'nouvelle' ? 'Proposer une date' : mode === 'modifier' ? 'Modifier la répétition' : 'Répétitions'}</div>
-        {isAdmin && mode === 'voir' && (
-          <button onClick={addDate} className="ov flex h-8 w-8 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Proposer une date" title="Proposer une date">
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-          </button>
-        )}
-      </div>
+      <PageTitle
+        action={
+          isAdmin && mode === 'voir' && (
+            <button onClick={addDate} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Proposer une date" title="Proposer une date">
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
+            </button>
+          )
+        }
+      >
+        {mode === 'nouvelle' ? 'Proposer une date' : mode === 'modifier' ? 'Modifier la répétition' : 'Répétitions'}
+      </PageTitle>
       {notice && <div className="mt-3"><Notice kind="ok">{notice}</Notice></div>}
 
       {mode === 'nouvelle' ? (
@@ -197,11 +214,12 @@ export default function RehearsalsPage() {
               action={isAdmin ? <Button variant="secondary" onClick={addDate}>Proposer une date</Button> : undefined}
             />
           ) : (
-            <ul className="stagger mt-3 flex flex-col gap-2">
-              {toFix.map(card)}
-              {toFix.length > 0 && upcoming.length > 0 && <li aria-hidden className="h-1.5" />}
-              {upcoming.map(card)}
-            </ul>
+            <div className="flex flex-col gap-5">
+              {group('À toi de répondre', toFix.filter((r) => state(r) === 'todo'))}
+              {group(`Prochaine · ${inDays(upcoming[0]?.date)}`, upcoming.slice(0, 1))}
+              {group('Ensuite', upcoming.slice(1))}
+              {group('Dates en attente des autres', toFix.filter((r) => state(r) === 'ok'))}
+            </div>
           )}
           {past.length > 0 && (
             <section className="mt-7">
@@ -231,33 +249,39 @@ function RehearsalCard({ r, active, answers, options, state, open, next, onToggl
   const fix = r.status === 'a_fixer'
   const d = dayParts(r.date)
   const n = options.length
+  const here = active.filter((m) => answers.get(m.id) === 'present').length
   return (
-    <li className={`rounded-[4px] border transition-colors duration-500 ${fix && !neverFixed(options) ? 'border-outline/60 bg-outline/[0.04]' : open ? 'border-outline/45 bg-white/[0.035]' : next ? 'border-white/20 bg-white/[0.03] hover:bg-white/[0.05]' : 'border-line bg-white/[0.015] hover:bg-white/[0.04]'} ${past && !open ? 'opacity-70' : ''}`}>
+    <li className={`glass rounded-xl border transition-colors duration-500 ${open || next ? 'glass-on' : ''} ${past && !open ? 'opacity-70' : ''}`}>
       {!fix && !past && recentlyMoved(r) && <p className="px-3 pt-2 text-xs text-amber-300">Date changée · c’était le {formatDate(r.previous_date!, { weekday: 'long', day: 'numeric', month: 'short' })}</p>}
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
         {fix ? (
-          <span className="flex h-[52px] w-12 shrink-0 items-center justify-center rounded-[3px] border border-outline/50 text-outline" aria-hidden>
+          <span className="flex h-[52px] w-12 shrink-0 items-center justify-center rounded-md border border-outline/50 text-outline" aria-hidden>
             <CalendarDays className="h-5 w-5" strokeWidth={1.5} />
           </span>
         ) : (
-          <span className={`relative flex w-12 shrink-0 flex-col items-center rounded-[3px] py-1 leading-none ${next ? 'bg-white/[0.1]' : 'bg-white/[0.05]'}`} aria-hidden>
+          <span className={`flex w-12 shrink-0 flex-col items-center rounded-md py-1 leading-none ${next ? 'bg-white/[0.1]' : 'bg-white/[0.05]'}`} aria-hidden>
             <span className="text-[10px] tracking-[0.08em] uppercase">{d.wd}</span>
             <span className="my-0.5 font-display text-xl font-semibold">{d.n}</span>
             <span className="text-[9.5px] text-muted">{d.mo}</span>
-            {state === 'todo' && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-outline ring-2 ring-card" />}
           </span>
         )}
         <span className="min-w-0 flex-1">
           {fix ? (
             <>
               <span className="block truncate text-base font-medium">{r.place ?? 'Dates à choisir'}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">{[neverFixed(options) ? 'Aucune date validée' : `${n} date${n > 1 ? 's' : ''} à choisir`, !neverFixed(options) && r.deadline && `avant le ${shortDay(r.deadline)}`].filter(Boolean).join(' · ')}</span>
+              <span className="mt-0.5 block text-sm text-muted min-[360px]:truncate">{[neverFixed(options) ? 'Aucune date validée' : `${n} date${n > 1 ? 's' : ''}`, !neverFixed(options) && r.deadline && `avant le ${shortDay(r.deadline)}`].filter(Boolean).join(' · ')}</span>
             </>
           ) : (
             <>
-              <span className="sr-only">{longDay(r.date)} · {state === 'todo' && 'tu n’as pas encore répondu · '}</span>
-              <span className="block truncate text-base font-medium">{r.place ?? longDay(r.date)}</span>
-              <span className="mt-0.5 flex min-h-[22px] items-center justify-between gap-2 text-sm text-muted">
+              <span className="sr-only">{longDay(r.date)} · </span>
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate text-base font-medium">{r.place ?? longDay(r.date)}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {state === 'todo' && <MyState state={state} />}
+                  <span className={`text-sm font-medium ${here === active.length ? 'text-yes' : 'text-accent-dark'}`} title={`${here} sur ${active.length} viennent`}>{here}/{active.length}<span className="sr-only"> viennent</span></span>
+                </span>
+              </span>
+              <span className="mt-0.5 flex min-h-[22px] items-center justify-between gap-x-2 gap-y-1 text-sm text-muted max-[359px]:flex-wrap">
                 <span className="truncate">{hours(r) ?? (r.place ? longDay(r.date) : '')}</span>
                 <span className="sm:hidden"><Attendance active={active} answers={answers} /></span>
               </span>
@@ -377,7 +401,7 @@ function MyPresence({ r, mine, busy, onAnswer }: { r: RehearsalRow; mine: Presen
     <span className="flex gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(r.date)}`}>
       {all.map(({ p, label, icon, on }) => (
         <button key={p} disabled={busy} onClick={() => onAnswer(mine === p ? null : p)} aria-pressed={mine === p} aria-label={label} title={label}
-          className={`flex h-8 w-10 items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === p ? `pop ${on}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/60' : 'text-ink/80'}`}`}>
+          className={`flex h-8 w-10 items-center justify-center rounded-md transition-colors duration-500 ${mine === p ? `pop ${on}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/60' : 'text-ink/80'}`}`}>
           {icon}
         </button>
       ))}
@@ -518,7 +542,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
                 {options.map((o) => {
                   const d = dayParts(o.date)
                   return (
-                    <th key={o.id} data-date={o.id} scope="col" className={`${fresh === o.id ? 'pop ' : ''}rounded-t-[3px] px-0.5 pt-2 pb-1.5 text-center align-top font-normal ${col(o)}`}>
+                    <th key={o.id} data-date={o.id} scope="col" className={`${fresh === o.id ? 'pop ' : ''}rounded-t-md px-0.5 pt-2 pb-1.5 text-center align-top font-normal ${col(o)}`}>
                       <span className="sr-only">{longDay(o.date)}</span>
                       <span aria-hidden className="block text-[10px] tracking-[0.06em] uppercase">{d.wd}</span>
                       <span aria-hidden className="block font-display text-2xl leading-7 font-semibold">{d.n}</span>
@@ -540,7 +564,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
                       <span className="flex flex-col gap-[3px]" role="group" aria-label={`Ma réponse pour le ${longDay(o.date)}`}>
                         {(['oui', 'peut_etre', 'non'] as Avail[]).map((a) => (
                           <button key={a} disabled={busy} onClick={() => answer(o, a)} aria-pressed={mine === a} aria-label={LABEL[a]} title={LABEL[a]}
-                            className={`flex h-8 w-full items-center justify-center rounded-[3px] transition-colors duration-500 ${mine === a ? `pop ${ON[a]}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/50' : 'text-ink/80'}`}`}>
+                            className={`flex h-8 w-full items-center justify-center rounded-md transition-colors duration-500 ${mine === a ? `pop ${ON[a]}` : `bg-white/[0.07] hover:bg-white/[0.14] ${mine ? 'text-muted/50' : 'text-ink/80'}`}`}>
                             {ICON[a]}
                           </button>
                         ))}
@@ -556,7 +580,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
                     const a = answerOf(o, m.id)
                     return (
                       <td key={o.id} className={`border-t border-line px-0.5 py-1 ${col(o)}`}>
-                        <span className={`flex h-6 items-center justify-center rounded-[3px] ${a ? TONE[a] : ''}`} title={`${name(m.id)} : ${a ? LABEL[a].toLowerCase() : 'pas répondu'}`}>
+                        <span className={`flex h-6 items-center justify-center rounded-md ${a ? TONE[a] : ''}`} title={`${name(m.id)} : ${a ? LABEL[a].toLowerCase() : 'pas répondu'}`}>
                           <span className="sr-only">{a ? LABEL[a] : 'Pas répondu'}</span>
                           {a ? ICON[a] : <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden />}
                         </span>
@@ -570,7 +594,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
               <tr>
                 <td className={side} />
                 {options.map((o) => (
-                  <td key={o.id} className={`rounded-b-[3px] border-t border-line pt-1 text-center ${col(o)}`}>
+                  <td key={o.id} className={`rounded-b-md border-t border-line pt-1 text-center ${col(o)}`}>
                     <span className="block text-xs text-muted" title={`${count(o, 'oui')} oui sur ${active.length}`}><b className={`font-display font-semibold ${score(o) === top && top >= 100 ? 'text-yes' : 'text-ink'}`}>{count(o, 'oui')}</b>/{active.length}</span>
                     <button onClick={() => onTalk(`${cap(formatDate(o.date, { weekday: 'long', day: 'numeric', month: 'long' }))} : `)} className="ov mx-auto flex h-8 w-8 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`Discuter du ${longDay(o.date)}`} title="En discuter">
                       <MessageCircle className="h-4 w-4" strokeWidth={1.6} aria-hidden />
@@ -581,7 +605,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
                       </button>
                     ) : (
                       <button onClick={() => { const n = new Set(picked); if (!n.delete(o.id)) n.add(o.id); setPicked(n) }} role="checkbox" aria-checked={picked.has(o.id)} aria-label={`Retenir le ${longDay(o.date)}`} title="Retenir cette date" className="mx-auto mb-1 flex h-8 w-8 items-center justify-center">
-                        <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border transition-colors duration-300 ${picked.has(o.id) ? 'border-outline bg-outline text-paper' : 'border-muted/60'}`}>{picked.has(o.id) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}</span>
+                        <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-md border transition-colors duration-300 ${picked.has(o.id) ? 'border-outline bg-outline text-paper' : 'border-muted/60'}`}>{picked.has(o.id) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}</span>
                       </button>
                     ))}
                   </td>
@@ -594,7 +618,7 @@ function DatePoll({ r, options, active, members, busy, rpc, adding, onChange, on
 
       {isAdmin && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button disabled={busy || chosen.length === 0} onClick={validate} className="min-h-9 rounded-[3px] bg-outline px-3.5 text-sm font-medium text-paper transition-opacity duration-500 disabled:opacity-35">
+          <button disabled={busy || chosen.length === 0} onClick={validate} className="min-h-9 rounded-md bg-outline px-3.5 text-sm font-medium text-paper transition-opacity duration-500 disabled:opacity-35">
             {chosen.length > 1 ? `Valider ${chosen.length} dates` : chosen.length === 1 ? `Valider ${formatDate(chosen[0]!.date, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Coche les dates à valider'}
           </button>
           {options.length < MAX_DATES && (

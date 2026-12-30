@@ -19,7 +19,7 @@ function Recording({ audio, target }: { audio: ConcertAudio; target: boolean }) 
     if (target) box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [target])
   return (
-    <figure ref={box} className={`rounded-[4px] border p-3 ${target ? 'border-outline/60 bg-outline/[0.05]' : 'border-line'}`}>
+    <figure ref={box} className={`rounded-xl border p-3 ${target ? 'border-outline/60 bg-outline/[0.05]' : 'border-line'}`}>
       <figcaption className="mb-2 text-sm font-medium">{audio.title}</figcaption>
       <audio controls preload="none" src={src ?? undefined} className="block h-10 w-full" />
     </figure>

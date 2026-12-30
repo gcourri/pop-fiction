@@ -28,7 +28,7 @@ export default function Singers({ title, ids, members, onToggle, size = 24 }: { 
         ) : <Mic className="h-3.5 w-3.5 text-muted/45" strokeWidth={1.5} aria-hidden />}
       </button>
       {open && (
-        <span data-pop className="menu-in absolute top-full right-0 z-30 mt-1 block rounded-[4px] border border-line bg-card p-2.5 shadow-lg" role="group" aria-label="Qui chante">
+        <span data-pop className="menu-in absolute top-full right-0 z-30 mt-1 block rounded-xl border border-line bg-card p-2.5 shadow-lg" role="group" aria-label="Qui chante">
           <span className="block pb-2 text-xs text-muted">Qui chante ?</span>
           <span className="flex gap-2">
             {members.map((m) => (

@@ -142,7 +142,7 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
                     {m.author_id ? <MemberDot name={look.name(m.author_id) ?? 'Ancien membre'} label={look.label(m.author_id) ?? '?'} color={look.color(m.author_id)} size={24} /> : <span className="inline-block w-6" />}
                   </span>
                 )}
-                <div className={`relative min-w-0 rounded-[3px] border px-2.5 py-1.5 ${mine ? 'border-outline/20 bg-outline/[0.08]' : 'border-line bg-white/[0.03]'}`}>
+                <div className={`relative min-w-0 rounded-md border px-2.5 py-1.5 ${mine ? 'border-outline/20 bg-outline/[0.08]' : 'border-line bg-white/[0.03]'}`}>
                   {m.suggest_song_id && m.songs && (
                     <p className="border-l-2 border-muted/60 pl-2 text-sm">
                       Propose <b className="font-medium">{m.songs.title}</b>

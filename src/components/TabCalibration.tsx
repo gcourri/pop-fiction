@@ -46,24 +46,24 @@ export default function TabCalibration({ file, sync, save, retry, bar, setBar, g
     onClose()
   }
 
-  const small = 'ov min-h-8 rounded-[3px] border border-line px-2.5 text-xs text-muted'
+  const small = 'ov min-h-8 rounded-md border border-line px-2.5 text-xs text-muted'
   return (
     <section aria-label="Calage">
       <p className="text-sm">
         {auto ? 'Touche la mesure où ça ne tombe pas juste, puis tape au début de chaque mesure.' : !startDone ? 'Tape au début de chaque mesure, au moins 4 fois de suite.' : !endDone ? 'Fais pareil vers la fin, sinon le curseur se décale peu à peu.' : 'C’est calé. Écoute le résultat.'}
       </p>
       {!p.playing ? (
-        <button onClick={p.toggle} className="mt-2 flex h-14 w-full items-center justify-center rounded-[4px] border border-outline/50 font-display font-medium text-outline">Lancer la musique</button>
+        <button onClick={p.toggle} className="mt-2 flex h-14 w-full items-center justify-center rounded-xl border border-outline/50 font-display font-medium text-outline">Lancer la musique</button>
       ) : (
         <button onPointerDown={(e) => { e.preventDefault(); tap() }} onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); tap() } }}
-          className="mt-2 flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-[4px] border border-outline/50 bg-outline/[0.06] text-outline select-none active:bg-outline/20">
+          className="mt-2 flex h-14 w-full touch-manipulation flex-col items-center justify-center rounded-xl border border-outline/50 bg-outline/[0.06] text-outline select-none active:bg-outline/20">
           <b className="font-display font-medium">Mesure {file.bars[bar]!.number}</b>
           <span className="text-xs text-muted">tape sur son premier temps</span>
         </button>
       )}
       {warn && <p className="mt-2 text-xs text-amber-300">{warn}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {ready && <button onClick={done} className="ov min-h-8 rounded-[3px] border border-outline/60 bg-accent-soft px-3 text-xs text-accent-dark">Écouter le résultat</button>}
+        {ready && <button onClick={done} className="ov min-h-8 rounded-md border border-outline/60 bg-accent-soft px-3 text-xs text-accent-dark">Écouter le résultat</button>}
         {!auto && startDone && !endDone && <button onClick={() => goTo(Math.max(0, count - 9))} className={small}>Aller vers la fin</button>}
         {ready && <button onClick={() => save({ shift: shift - 0.03 })} className={small}>Curseur plus tôt</button>}
         {ready && <button onClick={() => save({ shift: shift + 0.03 })} className={small}>plus tard</button>}

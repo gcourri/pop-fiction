@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  /* Anthracite : gris très foncé neutre, un seul accent crème (réglable dans Admin → Couleurs). */
-  --color-paper: #131316;
-  --color-card: #1c1c21;
-  --color-field: #18181c;
-  --color-ink: #f1f0ee;
-  --color-muted: #a3a2a8;
-  --color-line: #2e2e35;
-  /* Suivent les réglages d'Admin → Couleurs : accent = contours et icônes, accent-dark = texte. */
-  --color-accent: #ece4d4;
-  --color-accent-dark: #f3ecdf;
-  --color-accent-soft: #34312b;
-  --color-outline: #ece4d4;
+  /* Verre fumé : gris très foncé et chaud, un seul accent crème (tout se règle dans Admin → Couleurs, voir lib/theme.ts). */
+  --color-paper: #1c1a18;
+  --color-card: #2a2724;
+  --color-field: #232120;
+  --color-ink: #f5f1ea;
+  --color-muted: #b3aba0;
+  --color-line: #3b3732;
+  /* accent = contours et icônes, accent-dark = texte coloré, accent-soft = fonds. */
+  --color-accent: #ece0c8;
+  --color-accent-dark: #f4ead8;
+  --color-accent-soft: #40392e;
+  --color-outline: #ece0c8;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Lexend", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Angles nets : 8 px au plus. */
-  --radius-sm: 2px;
-  --radius: 3px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 6px;
-  --color-yes: #8fcb8a;
+  /* Verre : angles doux, plus petits à l'intérieur qu'à l'extérieur. */
+  --radius-sm: calc(var(--round) * 0.5);
+  --radius: calc(var(--round) * 0.5);
+  --radius-md: calc(var(--round) * 0.6);
+  --radius-lg: calc(var(--round) * 0.8);
+  --radius-xl: calc(var(--round) * 1);
+  --radius-2xl: calc(var(--round) * 1.2);
+  --radius-3xl: calc(var(--round) * 1.4);
+  --color-yes: #a5cf96;
   --color-yes-soft: #1c3328;
   --color-yes-light: #c9ecc5;
 }
@@ -35,15 +35,70 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(70% 34rem at 92% 0%, rgba(255, 245, 230, 0.05), transparent 72%),
-    linear-gradient(180deg, #1a1a1f 0%, #131316 55%, #151518 100%);
-  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.5;
 }
+
+html { background: var(--color-paper); }
+/* Lumière chaude, très douce. Calque fixe à part : un fond « fixed » saute sur iPhone. */
+:root {
+  --round: 10px;
+  --glow-a: rgba(203, 170, 122, 0.2);
+  --glow-b: rgba(203, 170, 122, 0.12);
+  --glass: rgba(245, 241, 234, 0.06);
+  --glass-on: rgba(245, 241, 234, 0.1);
+  --glass-line: rgba(245, 241, 234, 0.14);
+  --glass-shine: rgba(245, 241, 234, 0.13);
+  --glass-shade: rgba(0, 0, 0, 0.8);
+  --bar: #2c2a28;
+  --glow:
+    radial-gradient(34rem 26rem at 90% -4%, var(--glow-a), transparent 72%),
+    radial-gradient(30rem 28rem at 0% 88%, var(--glow-b), transparent 72%);
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--glow);
+}
+
+/* Le verre. Le flou est réservé à la barre et au lecteur (.glass-bar) : les cases sont
+   seulement translucides, pour rester fluides sur un vieux téléphone. */
+.glass {
+  background-color: var(--glass);
+  border-color: var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 12px 28px -20px var(--glass-shade);
+}
+.glass-on { background-color: var(--glass-on); border-color: color-mix(in oklab, var(--color-outline) 45%, transparent); }
+.glass-bar {
+  background-color: var(--bar);
+  border-color: var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 14px 34px -14px var(--glass-shade);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass-bar { background-color: color-mix(in srgb, var(--bar) 86%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar { background-color: var(--bar); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Fond clair : les couleurs pensées pour la nuit sont foncées pour rester lisibles. */
+[data-day] .dot { filter: brightness(0.62) saturate(1.7); }
+[data-day] .text-amber-300 { color: #9a5b00; }
+[data-day] .text-red-400, [data-day] .text-red-300 { color: #b3261e; }
+[data-day] .text-green-300 { color: #2f6b28; }
+[data-day] .bg-red-950\/50 { background: rgba(179, 38, 30, 0.1); }
+[data-day] .bg-green-950\/50 { background: rgba(47, 107, 40, 0.12); }
+
+/* Pastilles de choix de couleur (Admin → Couleurs). */
+.swatch { appearance: none; border: 1px solid var(--color-line); border-radius: 999px; background: none; padding: 3px; }
+.swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch::-webkit-color-swatch { border: 0; border-radius: 999px; }
+.swatch::-moz-color-swatch { border: 0; border-radius: 999px; }
 
 :focus-visible {
   outline: 3px solid var(--color-accent);
@@ -54,7 +109,9 @@ body {
 
 /* Courbe douce : départ franc, arrivée très progressive. */
 :root {
-  --nav-h: 4.25rem;
+  --nav-h: 4rem;
+  /* Place prise en bas par la barre, qui flotte. */
+  --nav-space: calc(var(--nav-h) + 0.625rem);
   --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -163,7 +220,7 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 
 /* ------------------------------------------------------- calques au survol */
 
-/* Menu principal : un voile de la couleur des contours apparaît en fondu au survol. */
+/* Menu principal : une plaque de verre derrière l'onglet choisi, un voile au survol. */
 .navlink {
   position: relative;
   isolation: isolate;
@@ -171,41 +228,20 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 .navlink::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 50%;
-  width: 76px;
-  height: 64px;
-  transform: translateX(-50%);
+  inset: 5px 2px;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-outline) 14%, transparent), transparent);
-  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+  border-radius: calc(var(--round) * 1.1);
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
   opacity: 0;
   transition: opacity 650ms var(--ease-soft);
 }
-.navlink::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 50%;
-  width: 30px;
-  height: 3px;
-  transform: translateX(-50%) scaleX(0.3);
-  border-radius: 2px;
-  background: var(--color-outline);
-  opacity: 0;
-  transition: opacity 650ms var(--ease-soft), transform 500ms var(--ease-soft);
-}
 .navlink:hover::before { opacity: 0.5; }
 .navlink[aria-current='page']::before { opacity: 1; }
-.navlink[aria-current='page']::after { opacity: 1; transform: translateX(-50%) scaleX(1); }
 .navlink[aria-current='page'] svg { color: var(--color-outline); }
 @media (min-width: 1024px) {
-  :root { --nav-h: 0px; }
-  .navlink::before { top: 0; left: 0; width: 100%; height: 100%; transform: none; clip-path: none; border-radius: 3px;
-    background: color-mix(in oklab, var(--color-outline) 10%, transparent); }
-  .navlink::after { top: 25%; left: 0; width: 3px; height: 50%; transform: scaleY(0.3); }
-  .navlink[aria-current='page']::after { transform: scaleY(1); }
+  :root { --nav-h: 0px; --nav-space: 0px; }
+  .navlink::before { inset: 0; border-radius: var(--radius-md); }
 }
 
 /* Petits éléments communs : sur-titres, morceau en cours, égaliseur. */
@@ -290,7 +326,7 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
   position: absolute;
   inset: 2px -6px;
   z-index: -1;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   pointer-events: none;
   background: var(--color-accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-outline) 35%, transparent);
@@ -314,9 +350,5 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 /* Titres en Outfit. */
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
-/* Lecteur agrandi : un projecteur très doux en haut. */
-.player-night {
-  background:
-    radial-gradient(40rem 22rem at 50% -5%, rgba(236, 228, 212, 0.07), transparent 65%),
-    var(--color-paper);
-}
+/* Lecteur agrandi : la même lumière, sur fond plein. */
+.player-night { background: var(--glow), var(--color-paper); }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { Spinner } from '../components/ui'
+import { PageTitle, Spinner } from '../components/ui'
 import ConcertPage from './ConcertPage'
 
 const PastConcerts = lazy(() => import('./HistoryPage').then((m) => ({ default: m.PastConcerts })))
@@ -14,7 +14,8 @@ export default function ConcertsPage() {
   const tabs: [Tab, string][] = [['avenir', 'À venir'], ['passes', 'Passés'], ['videos', 'Autres vidéos']]
   return (
     <div>
-      <div className="mt-1 mb-2 flex gap-1 border-b border-line pb-2" role="tablist">
+      <PageTitle>Concerts</PageTitle>
+      <div className="mb-2 flex gap-1 border-b border-line pb-2" role="tablist">
         {tabs.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tabCls(tab === k)} onClick={() => setTab(k)}>{label}</button>
         ))}

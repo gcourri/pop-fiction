@@ -8,9 +8,9 @@ import '@fontsource/lexend/latin-600.css'
 import './index.css'
 import App from './App'
 import { AuthProvider } from './lib/auth'
-import { loadColors } from './lib/theme'
+import { loadTheme } from './lib/theme'
 
-loadColors()
+loadTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

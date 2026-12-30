@@ -4,7 +4,7 @@ export function DotFace({ label, color, size, muted = false, dashed = false, str
   const c = color ?? '#8b8f98'
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold transition-opacity duration-500 ${struck ? 'opacity-60' : muted ? 'opacity-35' : ''}`}
+      className={`dot flex shrink-0 items-center justify-center rounded-full font-semibold transition-opacity duration-500 ${struck ? 'opacity-60' : muted ? 'opacity-35' : ''}`}
       style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.3 : 0.38), border: `${Math.max(1.5, size / 16)}px ${dashed ? 'dashed' : 'solid'} ${c}`, color: c, background: struck ? `linear-gradient(to top right, transparent 48%, ${c} 48%, ${c} 52%, transparent 52%), ${c}14` : `${c}14` }}
       aria-hidden
     >

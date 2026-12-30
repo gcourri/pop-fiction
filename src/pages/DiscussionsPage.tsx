@@ -9,7 +9,7 @@ import { useMemberLook } from '../lib/memberLook'
 import { parseKey, useChatSettings, useThreads, when, type ThreadSummary } from '../lib/chat'
 import MemberDot from '../components/MemberDot'
 import Thread from '../components/Thread'
-import { Spinner } from '../components/ui'
+import { PageTitle, Spinner } from '../components/ui'
 
 interface RehearsalLite { id: string; date: string; place: string | null; status: 'a_fixer' | 'confirmee'; rehearsal_songs: { song_id: string }[]; rehearsal_options: { date: string }[] }
 interface SongLite { id: string; title: string; artist: string; status: SongStatus }
@@ -109,7 +109,7 @@ function ThreadList() {
 
   return (
     <div>
-      <div className="kicker-label px-0.5 pt-1">Discussions</div>
+      <PageTitle>Discussions</PageTitle>
       {settings.chat_general && <ul className="mt-3">{row(general, 'general', 'Général')}</ul>}
       {group('Répétitions', reps)}
       {group('Morceaux', mus)}

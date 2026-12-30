@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { SongStatus } from '../lib/types'
-import { EmptyState, Notice, Spinner } from '../components/ui'
+import { EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
 import SongList from '../components/SongList'
 
 type Tab = 'cours' | 'archives'
@@ -47,7 +47,8 @@ export default function LibraryPage() {
 
   return (
     <div>
-      <div className="mt-1 mb-3 flex gap-1 border-b border-line pb-2" role="tablist">
+      <PageTitle>Morceaux</PageTitle>
+      <div className="mb-3 flex gap-1 border-b border-line pb-2" role="tablist">
         <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setTab('cours'); setMsg(null) }}>
           En cours
           {tab === 'cours' && rows && rows.length > 0 && <span className="ml-1.5 inline-grid h-[17px] min-w-[17px] place-items-center rounded-full bg-white/10 px-1 align-[1px] text-[10px]">{rows.length}</span>}

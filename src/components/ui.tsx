@@ -52,13 +52,14 @@ export function ButtonLink({
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-md bg-white/[0.03] p-4 ${className}`}>{children}</section>
+  return <section className={`glass rounded-xl border p-4 ${className}`}>{children}</section>
 }
 
+/** Le même titre en haut de chaque page, avec son bouton à droite. */
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <h1 className="font-display text-xl font-semibold sm:text-2xl">{children}</h1>
+    <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
+      <h1 className="font-display text-xl leading-tight font-semibold">{children}</h1>
       {action}
     </div>
   )

@@ -7,6 +7,7 @@ import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
 import { useUnreadThreads } from '../lib/chat'
+import { tryTheme, useTrial } from '../lib/theme'
 import { usePending } from '../lib/pending'
 
 
@@ -98,9 +99,9 @@ function Shell() {
         <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
         <ProfileMenu />
       </header>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[rgba(19,19,22,0.95)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r lg:bg-[rgba(19,19,22,0.6)] lg:px-3 lg:pt-6">
+      <div className="glass-bar fixed inset-x-2.5 bottom-[max(0.625rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl rounded-[calc(var(--round)*1.6)] border lg:inset-y-0 lg:right-auto lg:left-0 lg:w-[220px] lg:rounded-none lg:border-y-0 lg:border-l-0 lg:px-3 lg:pt-6">
         <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
-        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-4 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
+        <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-3 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -118,7 +119,8 @@ function Shell() {
         </nav>
       </div>
 
-      <main className={`mx-auto w-full max-w-3xl px-4 pt-4 lg:ml-[calc(220px+max(0px,(100vw-220px-48rem)/2))] lg:px-6 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-h)+2.5rem)]' : 'pb-[calc(var(--nav-h)+2.5rem)]'}`}>
+      <main className={`mx-auto w-full max-w-3xl px-4 pt-4 lg:ml-[calc(220px+max(0px,(100vw-220px-48rem)/2))] lg:px-6 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-space)+env(safe-area-inset-bottom)+2rem)]' : 'pb-[calc(var(--nav-space)+env(safe-area-inset-bottom)+2rem)]'}`}>
+        <TrialNote />
         <Suspense fallback={<Spinner />}>
           <RouteFade>
             <Outlet />
@@ -127,6 +129,22 @@ function Shell() {
       </main>
 
       <PlayerBar />
+    </div>
+  )
+}
+
+/** Un essai de couleurs est en cours sur cet appareil : de quoi y revenir ou l'arrêter. */
+function TrialNote() {
+  const trial = useTrial()
+  const { pathname } = useLocation()
+  if (!trial || pathname === '/admin/couleurs') return null
+  return (
+    <div className="glass mb-4 flex items-center justify-between gap-3 rounded-xl border px-3 py-1.5 text-sm">
+      <span className="text-muted">Essai de couleurs</span>
+      <span className="flex gap-4">
+        <Link to="/admin/couleurs" className="py-1 font-medium text-accent-dark">Régler</Link>
+        <button onClick={() => tryTheme(null)} className="py-1 text-muted">Arrêter</button>
+      </span>
     </div>
   )
 }

@@ -1,91 +1,87 @@
-import { ChevronLeft, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { applyColors, DEFAULT_COLORS, normalizeColors, rememberColors, type SiteColors } from '../../lib/theme'
-import { Button, Card, Notice, PageTitle, Spinner } from '../../components/ui'
+import { contrast, LIMITS, PRESETS, sameTheme, savedTheme, saveTheme, tryTheme, useTrial, type SiteTheme } from '../../lib/theme'
+import { Button, Card, Notice, PageTitle } from '../../components/ui'
 
+const COLORS: { k: 'paper' | 'glow' | 'accent' | 'ink'; label: string }[] = [
+  { k: 'paper', label: 'Fond' },
+  { k: 'glow', label: 'Lumière' },
+  { k: 'accent', label: 'Accent' },
+  { k: 'ink', label: 'Texte' },
+]
+const DOSES: { k: 'light' | 'glass' | 'round'; label: string; unit: string }[] = [
+  { k: 'light', label: 'Force de la lumière', unit: ' %' },
+  { k: 'glass', label: 'Présence des cases', unit: ' %' },
+  { k: 'round', label: 'Arrondi des cases', unit: ' px' },
+]
+
+/** On règle, tout le site change en direct sur cet appareil ; le groupe ne le voit qu'après « Enregistrer ». */
 export default function AdminColors() {
-  const [colors, setColors] = useState<SiteColors | null>(null)
-  const saved = useRef<SiteColors | null>(null)
+  const trial = useTrial()
+  const t = trial ?? savedTheme()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
-
-  useEffect(() => {
-    supabase.from('settings').select('color_dark, color_light, color_outline').eq('id', 1).single().then(({ data }) => {
-      const d = data as { color_dark: string; color_light: string; color_outline: string } | null
-      const c = d ? normalizeColors({ dark: d.color_dark, light: d.color_light, outline: d.color_outline ?? DEFAULT_COLORS.outline }) : DEFAULT_COLORS
-      saved.current = c
-      setColors(c)
-      applyColors(c)
-    })
-    // En quittant la page sans enregistrer, on remet les couleurs enregistrées.
-    return () => { if (saved.current) applyColors(saved.current) }
-  }, [])
-
-  if (!colors) return <Spinner />
-
-  const change = (k: keyof SiteColors) => (e: { target: { value: string } }) => {
-    const next = { ...colors, [k]: e.target.value }
-    setColors(next)
-    applyColors(next) // aperçu en direct sur tout le site
+  const set = (next: SiteTheme | null) => {
     setMsg(null)
+    tryTheme(next)
   }
 
-  async function save(c: SiteColors) {
+  async function save() {
     setBusy(true)
-    setMsg(null)
-    const { data, error } = await supabase.from('settings').update({ color_dark: c.dark, color_light: c.light, color_outline: c.outline }).eq('id', 1).select('id')
+    const problem = await saveTheme(t)
     setBusy(false)
-    if (error || !data?.length) return setMsg({ kind: 'error', text: 'Couleurs refusées. Seul un admin peut les changer.' })
-    saved.current = c
-    setColors(c)
-    rememberColors(c)
-    setMsg({ kind: 'ok', text: 'Couleurs enregistrées pour tout le monde.' })
+    setMsg(problem ? { kind: 'error', text: problem } : { kind: 'ok', text: 'Enregistré pour tout le groupe.' })
   }
 
-  const isDefault = colors.dark === DEFAULT_COLORS.dark && colors.light === DEFAULT_COLORS.light && colors.outline === DEFAULT_COLORS.outline
-  const dirty = saved.current && (colors.dark !== saved.current.dark || colors.light !== saved.current.light || colors.outline !== saved.current.outline)
+  const hard = [contrast(t.ink, t.paper) < 4.5 && 'le texte', contrast(t.accent, t.paper) < 3 && 'l’accent'].filter(Boolean)
 
   return (
     <div>
       <Link to="/admin" className="mb-2 inline-flex min-h-9 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Admin</Link>
       <PageTitle>Couleurs</PageTitle>
-      <Card>
-        <div className="flex flex-col gap-4">
-          <Swatch label="Fonds" hint="Fonds des boutons, onglets et éléments sélectionnés" value={colors.dark} onChange={change('dark')} />
-          <Swatch label="Texte" hint="Textes et liens colorés" value={colors.light} onChange={change('light')} />
-          <Swatch label="Contours et icônes" hint="Contours, icônes, barre de lecture, voiles au survol et animations" value={colors.outline} onChange={change('outline')} />
 
-          <div className="rounded-lg border border-line bg-paper p-3">
-            <p className="mb-2 text-sm text-muted">Aperçu</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-outline/60 bg-accent-soft text-accent-dark"><Play className="h-6 w-6" aria-hidden /></span>
-              <span className="flex min-h-9 items-center rounded border border-outline/60 bg-accent-soft px-4 font-semibold text-accent-dark">Concert sélectionné</span>
-              <span className="rounded border border-outline/70 bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-dark">Classé</span>
-            </div>
-          </div>
+      <h2 className="kicker-label px-0.5">Point de départ</h2>
+      <div className="mt-2 mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {PRESETS.map((p) => (
+          <button key={p.name} onClick={() => set(p.theme)} aria-pressed={sameTheme(p.theme, t)}
+            className={`glass flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-sm ${sameTheme(p.theme, t) ? 'glass-on' : 'text-muted'}`}>
+            <span className="flex shrink-0 overflow-hidden rounded-full border border-line" aria-hidden>
+              {[p.theme.paper, p.theme.glow, p.theme.accent].map((c) => <i key={c} className="h-4 w-2" style={{ background: c }} />)}
+            </span>
+            {p.name}
+          </button>
+        ))}
+      </div>
 
-          {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || !dirty} onClick={() => save(colors)}>Enregistrer</Button>
-            <Button variant="secondary" disabled={busy || isDefault} onClick={() => save(DEFAULT_COLORS)}>Couleurs d’origine</Button>
-          </div>
-          <p className="text-sm text-muted">Les couleurs changent en direct pendant que tu les choisis. Elles ne s’appliquent aux autres qu’après « Enregistrer ».</p>
+      <h2 className="kicker-label px-0.5">Ta combinaison</h2>
+      <Card className="mt-2">
+        <div className="grid grid-cols-4 gap-2">
+          {COLORS.map(({ k, label }) => (
+            <label key={k} className="flex min-w-0 cursor-pointer flex-col items-center gap-1.5 text-center text-sm">
+              <input type="color" value={t[k]} onChange={(e) => set({ ...t, [k]: e.target.value })} aria-label={label} className="swatch h-11 w-11 cursor-pointer" />
+              {label}
+              <span className="text-[10px] text-muted uppercase">{t[k]}</span>
+            </label>
+          ))}
         </div>
+        <div className="mt-5 flex flex-col gap-3">
+          {DOSES.map(({ k, label, unit }) => (
+            <label key={k} className="block text-sm">
+              <span className="flex justify-between"><span>{label}</span><span className="text-muted">{t[k]}{unit}</span></span>
+              <input type="range" min={LIMITS[k][0]} max={LIMITS[k][1]} step={1} value={t[k]} onChange={(e) => set({ ...t, [k]: Number(e.target.value) })} className="mt-1 h-8 w-full accent-(--color-accent)" />
+            </label>
+          ))}
+        </div>
+        {hard.length > 0 && <p className="mt-3 text-sm text-amber-300" role="status">Difficile à lire : {hard.join(' et ')} se {hard.length > 1 ? 'confondent' : 'confond'} avec le fond.</p>}
       </Card>
-    </div>
-  )
-}
 
-function Swatch({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (e: { target: { value: string } }) => void }) {
-  return (
-    <label className="flex items-center gap-3">
-      <input type="color" value={value} onChange={onChange} className="h-11 w-14 shrink-0 cursor-pointer rounded border border-line bg-transparent p-0.5" />
-      <span className="min-w-0">
-        <span className="block font-semibold">{label} <span className="font-normal text-muted">{value.toUpperCase()}</span></span>
-        <span className="block text-sm text-muted">{hint}</span>
-      </span>
-    </label>
+      {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button disabled={busy || !trial} onClick={save}>Enregistrer pour le groupe</Button>
+        <Button variant="secondary" disabled={busy || !trial} onClick={() => set(null)}>Annuler l’essai</Button>
+      </div>
+      <p className="mt-3 text-sm text-muted">Promène-toi sur le site pour juger : ton essai te suit, et toi seul le vois.</p>
+    </div>
   )
 }
