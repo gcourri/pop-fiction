@@ -3,7 +3,6 @@ import { PageTitle } from '../../components/ui'
 
 const LINKS = [
   { to: '/admin/membres', title: 'Membres', text: 'Ajouter, nommer admin, ancien membre, mot de passe du groupe' },
-  { to: '/admin/couleurs', title: 'Couleurs', text: 'Fond, lumière, accent, cases : essaie et trouve ta combinaison' },
   { to: '/admin/discussions', title: 'Discussions', text: 'Activer la discussion générale et celle des morceaux' },
 ]
 

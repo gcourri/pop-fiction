@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, MoreHorizontal } from 'lucide-react'
+import { ArrowRight, ChevronLeft, MoreHorizontal, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -10,9 +10,10 @@ import TabPanel from '../components/song/TabPanel'
 import Info, { type SongInfo } from '../components/song/Info'
 import Players from '../components/song/Players'
 import ToneRow from '../components/song/ToneRow'
-import Singers from '../components/Singers'
 import { useSingers } from '../lib/singers'
-import { usePlayer } from '../lib/player'
+import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
+import { useSongTab } from '../lib/songTab'
+import { Dots } from '../components/MemberDot'
 import Played from '../components/song/Played'
 import Thread from '../components/Thread'
 import { threadKey, useChatSettings, useThreads } from '../lib/chat'
@@ -25,7 +26,7 @@ interface Song extends SongInfo {
   reference_version_id: string | null
   play_semitones: number
 }
-interface Member { id: string; display_name: string; active: boolean }
+interface Member { id: string; display_name: string; active: boolean; instruments: string }
 type Tab = 'youtube' | 'audio' | 'tablature' | 'perso' | 'infos' | 'commentaires' | 'concerts'
 
 export default function SongPage() {
@@ -40,9 +41,14 @@ export default function SongPage() {
   const [error, setError] = useState<string | null>(null)
   const chat = useChatSettings()
   const threads = useThreads()
-  const { tones } = usePlayer()
+  const player = usePlayer()
+  const { tones } = player
+  const tabFile = useSongTab(id)
+  /** Ce qu'« Écouter » lance : la version de référence. */
+  const [listen, setListen] = useState<QueueItem | null>(null)
   const { singers, toggle: toggleSinger } = useSingers(id ? [id] : [])
-  const unread = (threads?.find((t) => t.thread_key === threadKey('morceau', id ?? null))?.unread ?? 0) > 0
+  const thread = threads?.find((t) => t.thread_key === threadKey('morceau', id ?? null))
+  const unread = (thread?.unread ?? 0) > 0
 
   const loadVersions = useCallback(async () => {
     if (!id) return
@@ -55,7 +61,7 @@ export default function SongPage() {
     setTab(null)
     Promise.all([
       supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
-      supabase.from('profiles').select('id, display_name, active'),
+      supabase.from('profiles').select('id, display_name, active, instruments'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).eq('thread_key', `s:${id}`),
       supabase.from('performances').select('song_id', { count: 'exact', head: true }).eq('song_id', id),
       loadVersions(),
@@ -73,6 +79,14 @@ export default function SongPage() {
     const t = window.setInterval(() => void loadVersions(), 20000)
     return () => window.clearInterval(t)
   }, [separating, loadVersions])
+
+  const { title, artist, reference_version_id } = song ?? {}
+  useEffect(() => {
+    if (!id || title === undefined) return
+    let on = true
+    buildQueue([{ id, title, artist: artist ?? '' }]).then(({ items }) => on && setListen(items[0] ?? null))
+    return () => { on = false }
+  }, [id, title, artist, reference_version_id, versions])
 
   if (song === undefined) return <Spinner />
   if (song === null)
@@ -97,25 +111,28 @@ export default function SongPage() {
   const nYT = shared.filter(isYouTube).length
   const nAudio = shared.length - nYT
   const nPerso = versions.length - shared.length
-  const tabs: { key: Tab; label: string; n?: number; dot?: boolean }[] = [
-    { key: 'youtube', label: 'YouTube', n: nYT },
-    { key: 'audio', label: 'Audio', n: nAudio },
-    { key: 'tablature', label: 'Tablature' },
-    { key: 'infos', label: 'Infos' },
-    ...(chat?.chat_songs === false ? [] : [{ key: 'commentaires' as Tab, label: 'Discussion', n: counts.comments, dot: unread }]),
-    { key: 'perso', label: 'Perso', n: nPerso },
-    ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', n: counts.concerts }] : []),
+  const links = (n: number) => (n ? `${n} lien${n > 1 ? 's' : ''} YouTube` : 'Aucune')
+  const tabs: { key: Tab; label: string; sub: string }[] = [
+    { key: 'audio', label: 'Audio', sub: shared.some((v) => v.stems_status === 'pret') ? 'Pistes séparées' : nAudio ? `${nAudio} fichier${nAudio > 1 ? 's' : ''}` : 'Aucun fichier' },
+    { key: 'tablature', label: 'Tablature', sub: tabFile ? 'Prête' : 'Aucune' },
+    { key: 'youtube', label: 'Vidéos', sub: links(nYT) },
+    { key: 'infos', label: 'Paroles', sub: 'Et infos du morceau' },
+    { key: 'perso', label: 'Perso', sub: nPerso ? `${nPerso} rien que pour toi` : 'Rien que pour toi' },
+    ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', sub: `${counts.concerts} fois` }] : []),
   ]
+  const discussion = chat?.chat_songs !== false
+  const chips = [...tabs, ...(discussion ? [{ key: 'commentaires' as Tab, label: 'Discussion', sub: '' }] : [])]
+  const playing = player.current?.songId === song.id && player.playing
   const archivable = song.status === 'valide' || song.status === 'au_travail'
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <button onClick={() => navigate(-1)} className="inline-flex min-h-9 items-center gap-1 text-muted hl"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
+        <button onClick={() => navigate(-1)} className="inline-flex min-h-9 items-center gap-1"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
         {isAdmin && (
           <details className="relative">
             <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
-            <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+            <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)]">
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
               {song.status === 'valide' && <button onClick={() => setStatus('au_travail', 'Choisi depuis le classement')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Passer en cours</button>}
               {song.status === 'archive' && <button onClick={() => setStatus('au_travail', 'Sorti des archives')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Remettre en cours</button>}
@@ -141,44 +158,58 @@ export default function SongPage() {
         )}
       </div>
 
-      <div>
-        <h1 className="font-display text-xl leading-tight font-semibold">
+      <div className="lead flex flex-col justify-between gap-6 rounded-xl p-3.5 pt-4">
+        <h1 className="title">
           {song.title}
-          {song.artist && <span className="font-sans text-lg font-normal text-muted"> — {song.artist}</span>}
+          {song.artist && <span className="mt-0.5 block text-[1.45rem] text-muted">{song.artist}</span>}
         </h1>
-        {song.status === 'archive' && <p className="mt-1 text-sm font-semibold text-muted">Archivé</p>}
-        {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="mt-1 inline-flex min-h-9 items-center font-semibold text-accent-dark hl">En vote : noter <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}
-        {song.status === 'valide' && <p className="mt-1 text-sm font-semibold text-muted">Au classement</p>}
-        {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
+        <div className="flex items-end justify-between gap-3">
+          <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} />
+          {listen && (
+            <button onClick={() => (player.current?.songId === song.id ? player.toggle() : player.playQueue([listen], 0))} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-ink px-4 font-semibold text-paper">
+              {playing ? <Pause className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden /> : <Play className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden />}
+              {playing ? 'Pause' : 'Écouter'}
+            </button>
+          )}
+        </div>
       </div>
+      {song.status === 'archive' && <p className="rounded-xl bg-card p-3.5 font-semibold">Ce morceau est archivé.</p>}
+      {song.status === 'valide' && <Link to={`/votes#${song.id}`} className="rounded-xl bg-card p-3.5 font-semibold">Au classement, pas encore choisi</Link>}
+      {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="flex items-center justify-between rounded-xl bg-card p-3.5 font-semibold">En vote <span className="inline-flex items-center gap-1">Voir <ArrowRight className="h-4 w-4" aria-hidden /></span></Link>}
+      {error && <Notice kind="error">{error}</Notice>}
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Players songId={song.id} members={members} />
-        <section className="flex items-center gap-1.5">
-          <h2 className="text-sm font-semibold text-muted">Chant</h2>
-          {singers && <Singers title={song.title} ids={singers.get(song.id) ?? []} members={members.filter((m) => m.active)} onToggle={(m) => toggleSinger(song.id, m)} size={28} />}
-        </section>
-        <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} />
-      </div>
+      <Players songId={song.id} members={members} singers={singers?.get(song.id) ?? []} onSinger={(m) => toggleSinger(song.id, m)} />
 
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(tab === t.key ? null : t.key)}
-            className={`flex min-h-9 items-center gap-1.5 rounded-md border px-4 font-semibold ${tab === t.key ? 'border-outline/60 bg-accent-soft text-accent-dark' : 'border-line bg-card text-ink hover:border-outline'}`}
-          >
-            {t.label}
-            {t.n ? <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-accent-soft text-accent-dark'}`}>{t.n}</span> : null}
-            {t.dot && tab !== t.key && <span className="h-2 w-2 rounded-full bg-outline" aria-label="Nouveaux messages" />}
-          </button>
-        ))}
-      </div>
+      {tab === null ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {tabs.map((t) => (
+              <button key={t.key} onClick={() => setTab(t.key)} className="flex min-h-[86px] flex-col justify-between rounded-xl bg-card p-3.5 text-left last:odd:col-span-2 last:odd:min-h-0 last:odd:gap-0.5">
+                <span className="name text-lg leading-tight">{t.label}</span>
+                <span className="text-sm text-muted">{t.sub}</span>
+              </button>
+            ))}
+          </div>
+          {discussion && (
+            <button onClick={() => setTab('commentaires')} className="flex items-center justify-between gap-3 rounded-xl bg-card p-3.5 text-left">
+              <span className="min-w-0">
+                <span className="name flex items-center gap-2 text-lg leading-tight">Discussion{unread && <span className="h-2.5 w-2.5 rounded-full bg-me" aria-label="Nouveaux messages" />}</span>
+                <span className="block truncate text-muted">{thread?.last_body ?? (counts.comments ? `${counts.comments} message${counts.comments > 1 ? 's' : ''}` : 'Pas encore de message')}</span>
+              </span>
+              {thread?.last_author && !thread.last_system && <Dots ids={[thread.last_author]} size={30} />}
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4" role="tablist">
+          {chips.map((t) => (
+            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(tab === t.key ? null : t.key)} className={`min-h-10 shrink-0 rounded-md px-3.5 font-semibold ${tab === t.key ? 'bg-ink text-paper' : 'bg-card'}`}>{t.label}</button>
+          ))}
+        </div>
+      )}
 
       {tab && (
-        <div key={tab} role="tabpanel" className="reveal">
+        <div key={tab} role="tabpanel" className="reveal rounded-xl bg-card p-3.5">
           {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
           {tab === 'audio' && <AudioTab {...common} versions={shared} />}
           {tab === 'tablature' && <TabPanel song={common.song} versions={versions} />}

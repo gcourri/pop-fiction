@@ -7,7 +7,7 @@ import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
 import { useUnreadThreads } from '../lib/chat'
-import { tryTheme, useTrial } from '../lib/theme'
+import { useMemberLook } from '../lib/memberLook'
 import { usePending } from '../lib/pending'
 
 
@@ -23,7 +23,7 @@ const NAV = [
 function Badge({ n, label }: { n: number; label: string }) {
   if (!n) return null
   return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-outline/60 bg-accent-soft px-1 text-xs font-semibold text-accent-dark" aria-label={label}>
+    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-me px-1 text-[10.5px] leading-none font-bold text-[#0d0d0c]" aria-label={label}>
       {n}
     </span>
   )
@@ -61,10 +61,10 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Menu du profil"
       >
-        <Avatar id={me.id} name={me.display_name} size={34} />
+        <Avatar id={me.id} name={me.display_name} size={36} />
       </button>
       {open && (
-        <div role="menu" className="menu-in absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+        <div role="menu" className="menu-in absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)]">
           <p className="truncate px-4 py-2 text-sm text-muted">{me.display_name}</p>
           <Link role="menuitem" to="/profil" className={item}>Mon profil</Link>
           {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
@@ -87,6 +87,10 @@ export default function Layout() {
 function Shell() {
   const { current } = usePlayer()
   const pending = usePending()
+  const me = useMe()
+  const mine = useMemberLook().color(me.id)
+  // Ma couleur sert partout à dire « moi » ou « à toi de répondre ».
+  useEffect(() => { if (mine) document.documentElement.style.setProperty('--me', mine) }, [mine])
   const unread = useUnreadThreads()
   const badge: Record<string, { n: number; label: string }> = {
     '/': { n: pending.rehearsals, label: `${pending.rehearsals} répétition${pending.rehearsals > 1 ? 's' : ''} sans ta réponse` },
@@ -95,12 +99,12 @@ function Shell() {
   }
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-3 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
-        <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-4 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
+        <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[36px]" /></Link>
         <ProfileMenu />
       </header>
-      <div className="glass-bar fixed inset-x-2.5 bottom-[max(0.625rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl rounded-[calc(var(--round)*1.6)] border lg:inset-y-0 lg:right-auto lg:left-0 lg:w-[220px] lg:rounded-none lg:border-y-0 lg:border-l-0 lg:px-3 lg:pt-6">
-        <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[40px]" /></Link>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r-[1.5px] lg:px-3 lg:pt-6">
+        <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[36px]" /></Link>
         <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-3 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink
@@ -108,19 +112,18 @@ function Shell() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `navlink relative flex flex-col items-center justify-center gap-1 text-[10px] min-[360px]:text-[11px] lg:flex-row lg:justify-start lg:gap-3 lg:rounded-sm lg:px-3 lg:py-2.5 lg:text-[13px] ${isActive ? 'font-medium text-ink' : 'font-normal text-muted hover:text-ink'}`
+                `navlink relative flex flex-col items-center justify-center gap-1 text-[9.5px] min-[360px]:text-[10.8px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-[15px] font-semibold ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`
               }
             >
-              <n.icon className="h-[18px] w-[18px] lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden />
+              <n.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
               <span>{n.label}</span>
-              {badge[n.to] && <span className="absolute top-1 left-1/2 ml-2 lg:static lg:ml-auto"><Badge {...badge[n.to]!} /></span>}
+              {badge[n.to] && <span className="absolute top-2 left-1/2 ml-1.5 lg:static lg:ml-auto"><Badge {...badge[n.to]!} /></span>}
             </NavLink>
           ))}
         </nav>
       </div>
 
       <main className={`mx-auto w-full max-w-3xl px-4 pt-4 lg:ml-[calc(220px+max(0px,(100vw-220px-48rem)/2))] lg:px-6 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-space)+env(safe-area-inset-bottom)+2rem)]' : 'pb-[calc(var(--nav-space)+env(safe-area-inset-bottom)+2rem)]'}`}>
-        <TrialNote />
         <Suspense fallback={<Spinner />}>
           <RouteFade>
             <Outlet />
@@ -129,22 +132,6 @@ function Shell() {
       </main>
 
       <PlayerBar />
-    </div>
-  )
-}
-
-/** Un essai de couleurs est en cours sur cet appareil : de quoi y revenir ou l'arrêter. */
-function TrialNote() {
-  const trial = useTrial()
-  const { pathname } = useLocation()
-  if (!trial || pathname === '/admin/couleurs') return null
-  return (
-    <div className="glass mb-4 flex items-center justify-between gap-3 rounded-xl border px-3 py-1.5 text-sm">
-      <span className="text-muted">Essai de couleurs</span>
-      <span className="flex gap-4">
-        <Link to="/admin/couleurs" className="py-1 font-medium text-accent-dark">Régler</Link>
-        <button onClick={() => tryTheme(null)} className="py-1 text-muted">Arrêter</button>
-      </span>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { tabChip } from './song/TabPanel'
 import TabCalibration from './TabCalibration'
 import TabIcon from './TabIcon'
 import TabView from './TabView'
-import { Mixer, Timeline } from './PlayerBar'
+import { Mixer, Timeline } from './PlayerTracks'
 import { rateLabel, SpeedSlider, ToneScope, ToneSlider } from './PlayerControls'
 import { toneLabel } from '../lib/tone'
 
@@ -84,8 +84,8 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
     : error ?? (picking === true ? 'Touche la première mesure' : picking != null ? 'Touche la dernière mesure'
     : sync && !placed && !calibrating ? 'La musique ne ressemble pas assez à la tablature.'
     : null)
-  const ring = 'ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white/5'
-  const key = (on: boolean) => `ov flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm text-sm ${on ? 'bg-accent/15 text-accent' : 'bg-white/[0.06]'}`
+  const ring = 'ov flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-card'
+  const key = (on: boolean) => `ov flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm text-sm ${on ? 'bg-ink text-paper' : 'bg-ink/[0.06]'}`
   const instruments = strung.map(({ t, i }) => <button key={i} onClick={() => set({ track: i })} aria-pressed={i === index} className={tabChip(i === index)}>{t.name}</button>)
 
   return (
@@ -99,7 +99,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
           </button>
         </div>
         {strung.length > 1 && <div className="hidden gap-1.5 lg:flex">{instruments}</div>}
-        <button onClick={onHide} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-paper" aria-label="Cacher la tablature" aria-pressed><TabIcon className="h-4 w-4" /></button>
+        <button onClick={onHide} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-paper" aria-label="Cacher la tablature" aria-pressed><TabIcon className="h-4 w-4" /></button>
       </header>
 
       <div ref={zone} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -109,7 +109,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
         </div>
       </div>
 
-      <footer className="border-t border-line bg-card/60">
+      <footer className="border-t border-line bg-card">
         <div className="mx-auto w-full max-w-md px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {hint && (
             <p className="reveal flex min-h-9 items-center gap-2 text-sm text-muted" role="status">

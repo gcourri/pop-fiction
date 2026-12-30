@@ -47,7 +47,7 @@ function Menu({ v, song, onFirst, onDelete }: { v: SongVersion; song: SongLite; 
   return (
     <details className="relative shrink-0">
       <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-lg text-muted hover:bg-accent-soft" aria-label={`Options pour ${versionName(v)}`}><MoreHorizontal className="h-5 w-5" aria-hidden /></summary>
-      <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+      <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)]">
         {canFirst && <button onClick={onFirst} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Mettre en premier</button>}
         {canDelete && <button onClick={onDelete} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>}
       </div>
@@ -160,10 +160,10 @@ function AddForm({ songId, kinds, isPrivate = false, onDone }: { songId: string;
     onDone(true)
   }
 
-  const input = 'min-h-9 w-full rounded-xl border border-line bg-field px-3 py-2 text-base'
+  const input = 'min-h-9 w-full rounded-md bg-field px-3 py-2 text-base'
   const tab = (on: boolean) => `min-h-9 flex-1 rounded-lg px-3 font-semibold ${on ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-line bg-card p-3">
+    <form onSubmit={submit} className="flex flex-col gap-3">
       {kinds.length > 1 && (
         <div className="flex gap-1 rounded-xl bg-line/60 p-1">
           {kinds.map((k) => (
@@ -238,7 +238,7 @@ function AudioRows(props: Common) {
     player.playQueue(items, items.findIndex((i) => i.key === key))
   }
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
+    <ul className="flex flex-col divide-y divide-line">
       {props.versions.map((v) => {
         const isCurrent = player.current?.key === `${song.id}:${v.id}`
         return (

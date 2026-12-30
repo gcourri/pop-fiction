@@ -15,16 +15,15 @@ export default function ToneRow({ songId, value, songKey }: { songId: string; va
     setError(!(await p.saveTone(songId, v)))
     setBusy(false)
   }
-  const b = 'ov flex h-7 w-7 items-center justify-center rounded-sm bg-white/[0.08] disabled:opacity-30'
+  const b = 'flex h-9 w-9 items-center justify-center rounded-md bg-box disabled:opacity-30'
   return (
-    <section className="flex items-center gap-2" aria-label="Tonalité du groupe">
-      <h2 className="text-sm font-semibold text-muted">Ton du groupe</h2>
+    <section aria-label="Tonalité du groupe">
+      <h2 className="mb-1.5 text-muted">Ton du groupe{error ? <span className="text-red-400" role="alert">, pas enregistré</span> : n && to ? <span className="text-ink">, {songKey} en {to}</span> : songKey ? <span className="text-ink">, {songKey}</span> : null}</h2>
       <span className="flex items-center gap-1">
-        <button className={b} disabled={busy || n <= -MAX_SEMITONES} onClick={() => set(n - 1)} aria-label="Baisser d'un demi-ton pour tous"><Minus className="h-3 w-3" aria-hidden /></button>
-        <span className={`w-7 text-center font-display text-sm font-semibold tabular-nums ${n ? 'text-accent' : ''}`}>{toneLabel(n)}</span>
-        <button className={b} disabled={busy || n >= MAX_SEMITONES} onClick={() => set(n + 1)} aria-label="Monter d'un demi-ton pour tous"><Plus className="h-3 w-3" aria-hidden /></button>
+        <button className={b} disabled={busy || n <= -MAX_SEMITONES} onClick={() => set(n - 1)} aria-label="Baisser d'un demi-ton pour tous"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
+        <span className="name w-9 text-center text-lg tabular-nums" role="status">{toneLabel(n)}</span>
+        <button className={b} disabled={busy || n >= MAX_SEMITONES} onClick={() => set(n + 1)} aria-label="Monter d'un demi-ton pour tous"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
       </span>
-      <span className="text-xs text-muted" role="status">{error ? 'Enregistrement impossible' : n && to ? `${songKey} → ${to}` : n ? '' : (songKey ?? 'original')}</span>
     </section>
   )
 }

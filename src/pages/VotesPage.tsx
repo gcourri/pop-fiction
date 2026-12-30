@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, MessageCircle, PenLine, Plus, RotateCcw } from 'lucide-react'
+import { ChevronDown, Play, PenLine, Plus, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { refreshPending } from '../lib/pending'
@@ -6,9 +6,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import type { SongStatus, VoteResult } from '../lib/types'
-import { ButtonLink, EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
-import MemberDot from '../components/MemberDot'
-import { colorMap, memberLabels } from '../lib/members'
+import { EmptyState, Notice, Spinner } from '../components/ui'
+import { Dots } from '../components/MemberDot'
 
 interface SongRow {
   id: string
@@ -23,24 +22,19 @@ interface SongRow {
   reference_version_id: string | null
 }
 interface VoteRow { song_id: string; member_id: string; rating: number; comment: string | null }
-interface Member { id: string; display_name: string; active: boolean; dot_color?: string | null; dot_label?: string | null }
+interface Member { id: string; display_name: string; active: boolean }
 
 interface Data {
   songs: SongRow[]
   votes: VoteRow[]
   members: Map<string, Member>
   links: Map<string, string>
-  colors: Map<string, string>
-  labels: Map<string, string>
 }
 
 const NOTES = [0, 1, 2, 3, 4, 5] as const
 const comma = (n: number) => n.toFixed(1).replace('.', ',')
-
-function Dot({ data, id, note, muted, size }: { data: Data; id: string; note?: number; muted?: boolean; size?: number }) {
-  const m = data.members.get(id)
-  return <MemberDot name={m?.display_name ?? 'Ancien membre'} label={data.labels.get(id) ?? '?'} color={data.colors.get(id)} note={note} muted={muted} size={size} />
-}
+const GREY = 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-md bg-box px-3.5 text-sm font-semibold text-ink disabled:opacity-60'
+const MINE = 'inline-flex min-h-9 shrink-0 items-center justify-center rounded-md bg-me px-3.5 text-sm font-semibold text-[#0d0d0c]'
 
 export default function VotesPage() {
   const me = useMe()
@@ -53,7 +47,7 @@ export default function VotesPage() {
     const cols = 'id, title, artist, status, proposed_by, proposed_at, proposal_reason, status_changed_at, vote_rules, reference_version_id'
     const [songsRes, membersRes] = await Promise.all([
       supabase.from('songs').select(cols).in('status', ['en_vote', 'valide']).order('proposed_at'),
-      supabase.from('profiles').select('id, display_name, active, dot_color, dot_label').order('display_name'),
+      supabase.from('profiles').select('id, display_name, active').order('display_name'),
     ])
     const songs = (songsRes.data ?? []) as SongRow[]
     const ids = songs.map((s) => s.id)
@@ -68,8 +62,6 @@ export default function VotesPage() {
       songs,
       votes: (votesRes.data ?? []) as VoteRow[],
       members: new Map(members.map((m) => [m.id, m])),
-      colors: colorMap(members.filter((m) => m.active)),
-      labels: memberLabels(members),
       links: new Map(((versionsRes.data ?? []) as { id: string; url: string | null }[]).filter((v) => v.url).map((v) => [v.id, v.url!])),
     })
   }, [])
@@ -92,313 +84,240 @@ export default function VotesPage() {
   const iVoted = (x: SongRow) => data!.votes.some((v) => v.song_id === x.id && v.member_id === me.id)
   const todo = voting.filter((x) => !iVoted(x))
   const waiting = voting.filter(iVoted)
+  /** Le morceau à noter mis en avant ; on peut en choisir un autre. */
+  const [chosen, setChosen] = useState<string | null>(null)
+  const lead = todo.find((x) => x.id === chosen) ?? todo.find((x) => x.id === location.hash.slice(1)) ?? todo[0]
 
+  if (data === null) return <Spinner />
   return (
     <div>
-      <PageTitle
-        action={
-          <Link to="/votes/proposer" className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline/60 text-outline" aria-label="Proposer un morceau" title="Proposer un morceau">
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-          </Link>
-        }
-      >
-        Votes
-      </PageTitle>
+      <h1 className="sr-only">Votes</h1>
+      {error && <div className="mb-3"><Notice kind="error">{error}</Notice></div>}
+      {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
 
-      {error && <div className="mt-3"><Notice kind="error">{error}</Notice></div>}
-      {notice && <div className="mt-3"><Notice kind="ok">{notice}</Notice></div>}
+      {lead && (
+        <ul className="stagger flex flex-col gap-2">
+          <ToRate key={lead.id} song={lead} data={data} onChange={changed} onNotice={setNotice} />
+          {todo.filter((x) => x !== lead).map((x) => (
+            <li key={x.id} id={x.id} className="flex scroll-mt-20 items-center justify-between gap-3 rounded-xl bg-card p-3.5">
+              <Name song={x} />
+              <button onClick={() => { setChosen(x.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={MINE} aria-label={`Noter ${x.title}`}>Noter</button>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      {data === null ? (
-        <Spinner />
-      ) : (
-        <>
-          {todo.length > 0 && (
-            <section className="mt-4">
-              <h2 className="kicker-label px-0.5">À noter</h2>
-              <ul className="stagger mt-2 flex flex-col gap-1.5">
-                {todo.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={changed} onNotice={setNotice} />)}
-              </ul>
-            </section>
-          )}
-          {waiting.length > 0 && (
-            <section className="mt-5">
-              <h2 className="kicker-label px-0.5">En attente des autres</h2>
-              <ul className="stagger mt-1 flex flex-col">
-                {waiting.map((x) => <RateRow key={x.id} song={x} data={data} meId={me.id} onChange={changed} onNotice={setNotice} />)}
-              </ul>
-            </section>
-          )}
-          <section className="mt-6">
-            <h2 className="kicker-label px-0.5">Classement</h2>
-            {ranked.length > 0 ? (
-              <Ranking data={{ ...data, songs: ranked }} onChange={changed} onNotice={setNotice} />
-            ) : (
-              <div className="mt-2"><EmptyState title="Le classement est vide" text="Un morceau y arrive quand tout le monde l’a noté." action={voting.length ? undefined : <ButtonLink to="/votes/proposer" variant="secondary">Proposer un morceau</ButtonLink>} /></div>
-            )}
-          </section>
-        </>
+      <section className={lead ? 'mt-6' : ''}>
+        <div className="mb-2.5 flex min-h-9 items-center justify-between gap-3 px-0.5">
+          <h2 className="kicker-label">Classement</h2>
+          <Link to="/votes/proposer" className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-card px-3 text-sm font-semibold"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Proposer un morceau</Link>
+        </div>
+        {ranked.length > 0 ? <Ranking data={{ ...data, songs: ranked }} lead={!lead} onChange={changed} onNotice={setNotice} /> : <EmptyState title="Le classement est vide" text="Un morceau y arrive quand tout le monde l’a noté." />}
+      </section>
+
+      {waiting.length > 0 && (
+        <section className="mt-6">
+          <h2 className="kicker-label mb-2.5 px-0.5">Vote en cours</h2>
+          <ul className="stagger flex flex-col gap-2">
+            {waiting.map((x) => <Rated key={x.id} song={x} data={data} onChange={changed} onNotice={setNotice} />)}
+          </ul>
+        </section>
       )}
     </div>
   )
 }
 
-/** Un morceau en vote, sur une ligne : le titre, puis 0 à 5. Une fois noté, il attend les autres. */
-function RateRow({ song, data, meId, onChange, onNotice }: { song: SongRow; data: Data; meId: string; onChange: () => void; onNotice: (msg: string) => void }) {
-  const { isAdmin } = useAuth()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
+function Name({ song, sub }: { song: SongRow; sub?: string }) {
+  return (
+    <Link to={`/morceau/${song.id}`} className="block min-w-0" title="Voir la fiche">
+      <span className="name block truncate text-lg leading-tight">{song.title}</span>
+      {(sub ?? song.artist) && <span className={`block text-muted ${sub ? '' : 'truncate'}`}>{sub ?? song.artist}</span>}
+    </Link>
+  )
+}
 
-  const active = [...data.members.values()].filter((m) => m.active)
-  const votes = data.votes.filter((v) => v.song_id === song.id && data.members.get(v.member_id)?.active)
-  const mine = votes.find((v) => v.member_id === meId)
-  const [why, setWhy] = useState(mine?.comment ?? '')
-  /** Champ « un mot » ouvert avant de noter ; il part avec la note. */
-  const [writing, setWriting] = useState(false)
-  const voted = new Set(votes.map((v) => v.member_id))
-  const people = [...active].sort((a, b) => Number(voted.has(b.id)) - Number(voted.has(a.id)))
-  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
-  const proposer = song.proposed_by ? data.members.get(song.proposed_by)?.display_name : undefined
-
-  async function rate(rating: number, comment?: string) {
-    setBusy(true)
-    setError(null)
-    const { data: status, error } = await supabase.rpc('cast_vote', { p_song: song.id, p_rating: rating, ...(comment !== undefined && { p_comment: comment }) })
-    setBusy(false)
-    if (error) return setError(error.message)
-    setOpen(false)
-    if (status === 'valide') onNotice(`Tout le monde a noté « ${song.title} » : il entre au classement.`)
-    onChange()
-  }
-
-  async function close() {
-    if (!confirm(`Clore le vote sur « ${song.title} » sans attendre les autres ?\n\n${votes.length} sur ${active.length} ont noté. Le morceau entre au classement avec ces notes.`)) return
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc('admin_close_vote', { p_song: song.id })
-    setBusy(false)
-    if (error) return setError(error.message)
-    onNotice(`« ${song.title} » entre au classement.`)
-    onChange()
-  }
-
-  const notes = (
-    <span className="flex shrink-0 gap-[3px]" role="group" aria-label={`Noter ${song.title} de 0 à 5`}>
+/** Six cases, de 0 à 5. Tant que je n'ai pas noté elles ont ma couleur ; ensuite, seulement ma note. */
+function Notes({ title, mine, busy, onRate }: { title: string; mine?: number; busy: boolean; onRate: (n: number) => void }) {
+  return (
+    <div className="grid grid-cols-6 gap-1.5" role="group" aria-label={`Noter ${title} de 0 à 5`}>
       {NOTES.map((n) => {
-        const on = mine?.rating === n
+        const on = mine === n
         return (
-          <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => rate(n, !mine && why.trim() ? why : undefined)}
-            className={`h-8 w-[27px] rounded-md font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 sm:w-8 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.07] hover:bg-outline/30'}`}>
+          <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => !on && onRate(n)}
+            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on || mine === undefined ? 'bg-me text-[#0d0d0c]' : 'bg-box text-ink'}`}>
             {n}
           </button>
         )
       })}
-    </span>
+    </div>
   )
+}
 
+/** Enregistrer ma note (et mon mot) ; l'admin peut clore le vote. */
+function useVote(song: SongRow, data: Data, onChange: () => void, onNotice: (msg: string) => void) {
+  const me = useMe()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const active = [...data.members.values()].filter((m) => m.active)
+  const votes = data.votes.filter((v) => v.song_id === song.id)
+  const mine = votes.find((v) => v.member_id === me.id)
+  async function call(fn: string, args: Record<string, unknown>) {
+    setBusy(true)
+    setError(null)
+    const { data, error } = await supabase.rpc(fn, args)
+    setBusy(false)
+    if (error) setError(error.message)
+    return error ? null : { data: data as unknown }
+  }
+  async function rate(rating: number, comment?: string) {
+    const res = await call('cast_vote', { p_song: song.id, p_rating: rating, ...(comment !== undefined && { p_comment: comment }) })
+    if (!res) return false
+    if (res.data === 'valide' && song.status === 'en_vote') onNotice(`Tout le monde a noté « ${song.title} » : il entre au classement.`)
+    onChange()
+    return true
+  }
+  async function close() {
+    const n = votes.filter((v) => data.members.get(v.member_id)?.active).length
+    if (!confirm(`Clore le vote sur « ${song.title} » sans attendre les autres ?\n\n${n} sur ${active.length} ont noté. Le morceau entre au classement avec ces notes.`)) return
+    if (!(await call('admin_close_vote', { p_song: song.id }))) return
+    onNotice(`« ${song.title} » entre au classement.`)
+    onChange()
+  }
+  async function setStatus(to: SongStatus, note: string, done: string) {
+    if (!(await call('admin_set_song_status', { p_song: song.id, p_status: to, p_note: note }))) return
+    onNotice(done)
+    onChange()
+  }
+  return { busy, error, active, votes, mine, rate, close, setStatus }
+}
+
+/** Le morceau que je dois noter : le bloc noir de la page. */
+function ToRate({ song, data, onChange, onNotice }: { song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
+  const { isAdmin } = useAuth()
+  const { busy, error, votes, active, rate, close } = useVote(song, data, onChange, onNotice)
+  const [writing, setWriting] = useState(false)
+  const [why, setWhy] = useState('')
+  const link = song.reference_version_id ? data.links.get(song.reference_version_id) : undefined
+  const voted = active.filter((m) => votes.some((v) => v.member_id === m.id)).map((m) => m.id)
   return (
-    <li id={song.id} className={`scroll-mt-28 ${mine ? 'border-b border-line px-1' : 'glass rounded-xl border px-2.5'}`}>
-      <div className="flex items-center gap-2 pt-2">
-        <Link to={`/morceau/${song.id}`} className="block min-w-0 flex-1 transition-colors duration-500 hover:text-accent-dark" title="Voir la fiche">
-          <span className="block truncate text-base leading-tight font-medium">{song.title}</span>
-          {song.artist && <span className="block truncate text-sm leading-tight text-muted">{song.artist}</span>}
-        </Link>
-        {!mine && notes}
+    <li id={song.id} className="lead rounded-xl p-3.5 pt-4">
+      <div className="flex items-start justify-between gap-3">
+        <Link to={`/morceau/${song.id}`} title="Voir la fiche" className="min-w-0"><h2 className="title">{song.title}<span className="mt-0.5 block text-[1.45rem] text-muted">{song.artist}</span></h2></Link>
+        {link && <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-md bg-ink text-paper" aria-label={`Écouter ${song.title}`} title="Écouter"><Play className="h-4 w-4" fill="currentColor" aria-hidden /></a>}
       </div>
-      <div className="flex min-h-9 items-center gap-1">
-        {people.map((m) => {
-          const has = voted.has(m.id)
-          return <MemberDot key={m.id} name={`${m.display_name} · ${has ? 'a noté' : 'pas encore noté'}`} label={data.labels.get(m.id) ?? '?'} color={data.colors.get(m.id)} size={18} dashed={!has} muted={!has} />
-        })}
-        <span className="flex-1" />
-        {link && (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="ov flex h-8 w-8 items-center justify-center rounded-full text-outline" aria-label={`Écouter ${song.title}`} title="Écouter">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-          </a>
-        )}
-        {!mine && (
-          <button onClick={() => setWriting(!writing)} aria-expanded={writing} aria-label={`Ajouter un mot sur ${song.title}`} title="Ajouter un mot" className={`ov flex h-8 w-8 items-center justify-center rounded-full ${writing || why.trim() ? 'text-outline' : 'text-muted'}`}>
-            <PenLine className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Détails de ${song.title}`} className="ov -mr-1.5 flex h-8 w-8 items-center justify-center rounded-full text-muted">
-          <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
-        </button>
+      {song.proposal_reason && <p className="mt-2 text-muted">« {song.proposal_reason} »</p>}
+      <div className="mt-4"><Notes title={song.title} busy={busy} onRate={(n) => rate(n, why.trim() ? why : undefined)} /></div>
+      {writing && <input autoFocus value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot, envoyé avec ta note" aria-label={`Un mot sur ${song.title}`} className="reveal mt-2 min-h-10 w-full rounded-md bg-box px-3 text-base text-ink placeholder:text-muted" />}
+      <div className="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {song.proposed_by && <span className="flex items-center gap-2"><Dots ids={[song.proposed_by]} size={25} /> l’a proposé</span>}
+        <span className="flex items-center gap-2">
+          {voted.length > 0 && <>Ont noté <Dots ids={voted} size={25} /></>}
+          <button onClick={() => setWriting(!writing)} aria-expanded={writing} aria-label={`Ajouter un mot sur ${song.title}`} title="Ajouter un mot" className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-md"><PenLine className="h-4 w-4" strokeWidth={1.8} aria-hidden /></button>
+        </span>
       </div>
-      {!mine && writing && (
-        <div className="reveal pb-2.5">
-          <input autoFocus value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot, envoyé avec ta note" aria-label={`Un mot sur ${song.title}`} className="min-h-9 w-full rounded-sm border border-line bg-field px-3 text-base focus:border-outline" />
-          {why.trim() && <p className="reveal mt-1 text-xs text-muted">Choisis maintenant ta note, de 0 à 5.</p>}
-        </div>
-      )}
-      {error && <div className="pb-2"><Notice kind="error">{error}</Notice></div>}
-
-      {open && (
-        <div className="reveal flex flex-col gap-3 border-t border-line pt-3 pb-3 text-sm">
-          {mine && <div className="flex items-center justify-between gap-2"><span className="text-muted">Ma note</span>{notes}</div>}
-          {mine && (
-            <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); rate(mine.rating, why) }}>
-              <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot sur ma note (facultatif)" aria-label="Un mot sur ma note" className="min-h-9 min-w-0 flex-1 rounded-sm border border-line bg-field px-3 text-base focus:border-outline" />
-              {why !== (mine.comment ?? '') && <button type="submit" disabled={busy} className="min-h-9 rounded-sm bg-outline px-3 text-xs font-medium text-paper disabled:opacity-60">Enregistrer</button>}
-            </form>
-          )}
-          <div className="flex items-start gap-2">
-            {song.proposed_by && <Dot data={data} id={song.proposed_by} size={22} />}
-            <p className="min-w-0 flex-1 text-muted">
-              {song.proposal_reason ? <span className="italic">« {song.proposal_reason} »</span> : `Proposé par ${proposer ?? 'un ancien membre'}`}
-              <span className="block text-xs">{formatDate(song.proposed_at, { day: 'numeric', month: 'long' })} · notes cachées jusqu’à la fin du vote</span>
-            </p>
-          </div>
-          {isAdmin && votes.length > 0 && <button disabled={busy} onClick={close} className="min-h-8 self-start rounded-sm border border-line px-2.5 text-xs font-medium hover:bg-white/5 disabled:opacity-60">Clore le vote maintenant</button>}
-        </div>
-      )}
+      {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
+      {isAdmin && votes.length > 0 && <button disabled={busy} onClick={close} className="mt-1 min-h-8 text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
     </li>
   )
 }
 
-/** Le classement : les morceaux notés, du mieux au moins bien noté. */
-function Ranking({ data, onChange, onNotice }: { data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
-  const avg = (s: SongRow) => s.vote_rules?.result_avg ?? 0
-  const count = (s: SongRow) => s.vote_rules?.result_count ?? 0
-  const sorted = [...data.songs].sort((a, b) => avg(b) - avg(a) || count(b) - count(a) || a.title.localeCompare(b.title))
+/** Mon mot sur ma note. */
+function Word({ comment, busy, onSave }: { comment: string | null; busy: boolean; onSave: (t: string) => void }) {
+  const [why, setWhy] = useState(comment ?? '')
   return (
-    <>
-      <ol className="stagger flex flex-col">
-        {sorted.map((s, i) => <RankRow key={s.id} rank={i + 1} song={s} data={data} onChange={onChange} onNotice={onNotice} />)}
-      </ol>
-    </>
+    <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); onSave(why) }}>
+      <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot sur ma note (facultatif)" aria-label="Un mot sur ma note" className="min-h-10 min-w-0 flex-1 rounded-md bg-box px-3 text-base text-ink placeholder:text-muted" />
+      {why !== (comment ?? '') && <button type="submit" disabled={busy} className="min-h-10 rounded-md bg-ink px-3 text-sm font-semibold text-paper disabled:opacity-60">Enregistrer</button>}
+    </form>
   )
 }
 
-function RankRow({ rank, song, data, onChange, onNotice }: { rank: number; song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
+/** Déjà noté : une ligne blanche, qui dit ma note et qui manque. */
+function Rated({ song, data, onChange, onNotice }: { song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
   const { isAdmin } = useAuth()
-  const me = useMe()
-  const mine = data.votes.find((v) => v.song_id === song.id && v.member_id === me.id)
-  const [why, setWhy] = useState<string | null>(null)
-
-  async function rate(rating: number, comment?: string) {
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc('cast_vote', { p_song: song.id, p_rating: rating, ...(comment !== undefined && { p_comment: comment }) })
-    setBusy(false)
-    if (error) return setError(error.message)
-    setWhy(null)
-    onChange()
-  }
+  const { busy, error, votes, active, mine, rate, close } = useVote(song, data, onChange, onNotice)
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const votes = data.votes.filter((v) => v.song_id === song.id).sort((a, b) => b.rating - a.rating)
-  const avg = song.vote_rules?.result_avg ?? 0
-  const n = song.vote_rules?.result_count ?? votes.length
-
-  async function setStatus(to: SongStatus, note: string, done: string) {
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc('admin_set_song_status', { p_song: song.id, p_status: to, p_note: note })
-    setBusy(false)
-    if (error) return setError(error.message)
-    onNotice(done)
-    onChange()
-  }
-
+  const missing = active.filter((m) => !votes.some((v) => v.member_id === m.id)).map((m) => m.display_name)
+  const who = missing.length > 2 ? `${missing.length} réponses` : missing.join(' et ')
+  if (!mine) return null
   return (
-    <li id={song.id} className="scroll-mt-20 border-b border-line">
-      <div className="flex items-center gap-3 py-2.5">
-        <span className={`w-5 shrink-0 text-center font-display text-base font-semibold tabular-nums ${rank <= 3 ? 'text-outline' : 'text-muted'}`}>{rank}</span>
-        <span className="min-w-0 flex-1">
-          <Link to={`/morceau/${song.id}`} className="hl block min-w-0" title="Voir la fiche">
-            <span className="block truncate text-base font-medium">{song.title}</span>
-            {song.artist && <span className="block truncate text-sm text-muted">{song.artist}</span>}
-          </Link>
-          <button onClick={() => setOpen(!open)} className="mt-1.5 flex gap-1" aria-hidden tabIndex={-1}>
-            {votes.map((v) => <Dot key={v.member_id} data={data} id={v.member_id} size={16} />)}
-          </button>
-        </span>
-        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Détail des notes de ${song.title}`} className="flex shrink-0 items-center gap-3 text-left">
-          <span className="w-14 shrink-0 text-right">
-            <b className="block font-display text-lg leading-none font-semibold tabular-nums">{comma(avg)}</b>
-            <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-white/10" aria-hidden>
-              <span className="block h-full rounded-full bg-outline" style={{ width: `${(avg / 5) * 100}%` }} />
-            </span>
-            <span className="mt-1 block text-[11px] text-muted">{n} note{n > 1 ? 's' : ''}</span>
-          </span>
-          <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden />
-        </button>
+    <li id={song.id} className="scroll-mt-20 rounded-xl bg-card p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <Name song={song} sub={`Tu as mis ${mine.rating}.${who ? ` Il manque ${who}.` : ''}`} />
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Modifier ma note pour ${song.title}`} className={GREY}>{open ? 'Fermer' : 'Modifier'}</button>
+      </div>
+      {open && (
+        <div className="reveal mt-3 flex flex-col gap-2">
+          <Notes title={song.title} mine={mine.rating} busy={busy} onRate={(n) => rate(n)} />
+          <Word comment={mine.comment} busy={busy} onSave={(t) => rate(mine.rating, t)} />
+          {isAdmin && <button disabled={busy} onClick={close} className="min-h-8 self-start text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
+        </div>
+      )}
+      {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
+    </li>
+  )
+}
+
+/** Le classement, du mieux au moins bien noté. Le premier est en noir quand rien n'attend ma note. */
+function Ranking({ data, lead, onChange, onNotice }: { data: Data; lead: boolean; onChange: () => void; onNotice: (msg: string) => void }) {
+  const avg = (s: SongRow) => s.vote_rules?.result_avg ?? 0
+  const count = (s: SongRow) => s.vote_rules?.result_count ?? 0
+  const sorted = [...data.songs].sort((a, b) => avg(b) - avg(a) || count(b) - count(a) || a.title.localeCompare(b.title))
+  const rest = lead ? sorted.slice(1) : sorted
+  const row = (s: SongRow, first = false) => <RankRow key={s.id} song={s} lead={first} data={data} onChange={onChange} onNotice={onNotice} />
+  return (
+    <ol>
+      {lead && row(sorted[0]!, true)}
+      {rest.length > 0 && <li className={lead ? 'mt-1.5' : ''}><ol start={lead ? 2 : 1} className="stagger divide-y divide-line rounded-xl bg-card px-3.5">{rest.map((s) => row(s))}</ol></li>}
+    </ol>
+  )
+}
+
+function RankRow({ song, lead, data, onChange, onNotice }: { song: SongRow; lead: boolean; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
+  const { isAdmin } = useAuth()
+  const { busy, error, votes, mine, rate, setStatus } = useVote(song, data, onChange, onNotice)
+  const [open, setOpen] = useState(false)
+  const avg = song.vote_rules?.result_avg ?? 0
+  const words = votes.filter((v) => v.comment)
+  return (
+    <li id={song.id} className={`scroll-mt-20 ${lead ? 'lead rounded-xl px-3.5 py-1' : ''}`}>
+      <div className={`flex items-center gap-3.5 ${lead ? 'min-h-[72px]' : 'min-h-[60px]'}`}>
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${comma(avg)} de moyenne, détail de ${song.title}`} className={`shrink-0 text-left tabular-nums ${lead ? 'title min-w-14' : 'name min-w-10 text-[1.45rem]'}`}>{comma(avg)}</button>
+        <Link to={`/morceau/${song.id}`} className="block min-w-0 flex-1" title="Voir la fiche">
+          <span className={`name block truncate leading-tight ${lead ? 'text-[1.4rem]' : 'text-[1.1rem]'}`}>{song.title}</span>
+          {song.artist && <span className="block truncate text-muted">{song.artist}</span>}
+        </Link>
+        <button onClick={() => setOpen(!open)} tabIndex={-1} aria-hidden className="flex h-10 w-8 shrink-0 items-center justify-center text-muted"><ChevronDown className={`h-4 w-4 transition-transform duration-500 ${open ? 'rotate-180' : ''}`} /></button>
         {isAdmin && (
-          <button
-            disabled={busy}
-            onClick={() => setStatus('au_travail', 'Choisi depuis le classement', `« ${song.title} » passe en cours : il est dans Morceaux et peut être programmé en répétition.`)}
-            className="ov flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-outline/60 text-outline disabled:opacity-50"
-            aria-label={`Passer ${song.title} en cours`}
-            title="Passer en cours"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
+          <button disabled={busy} onClick={() => setStatus('au_travail', 'Choisi depuis le classement', `« ${song.title} » passe en cours : il est dans Morceaux et peut être programmé en répétition.`)}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md disabled:opacity-50 ${lead ? 'bg-ink text-paper' : '-mr-2 text-ink'}`} aria-label={`Passer ${song.title} en cours`} title="Passer en cours">
+            <Plus className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden />
           </button>
         )}
       </div>
+      {error && <div className="pb-3"><Notice kind="error">{error}</Notice></div>}
       {open && (
-        <div className="reveal flex flex-col gap-2.5 pb-4 pl-8 text-sm">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-muted">{mine ? 'Ma note' : 'Noter'}</span>
-            <span className="flex gap-1" role="group" aria-label={`Ma note pour ${song.title}`}>
-              {NOTES.map((n) => {
-                const on = mine?.rating === n
-                return (
-                  <button key={n} disabled={busy} aria-pressed={on} onClick={() => !on && rate(n)} className={`h-7 w-7 rounded-sm font-display text-sm font-semibold transition-colors duration-500 disabled:opacity-60 ${on ? 'pop bg-outline text-paper' : 'bg-white/[0.06] hover:bg-white/10'}`}>
-                    {n}
-                  </button>
-                )
-              })}
-            </span>
-            {mine && why === null && (
-              <button onClick={() => setWhy(mine.comment ?? '')} className="flex min-h-7 items-center gap-1 text-accent-dark hl">
-                <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {mine.comment ? 'Modifier mon mot' : 'Ajouter un mot'}
-              </button>
-            )}
+        <div className="reveal flex flex-col gap-3 pb-4">
+          <div>
+            <p className="mb-1.5 font-semibold">{mine ? 'Ma note' : 'Noter'}</p>
+            <Notes title={song.title} mine={mine?.rating} busy={busy} onRate={(n) => rate(n)} />
           </div>
-          {mine && why !== null && (
-            <form onSubmit={(e) => { e.preventDefault(); rate(mine.rating, why) }} className="flex flex-col gap-2">
-              <textarea value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} rows={2} autoFocus className="w-full rounded-sm border border-line bg-field px-3 py-2 text-base focus:border-outline" aria-label="Un mot sur ta note" />
-              <div className="flex gap-2">
-                <button type="submit" disabled={busy} className="min-h-8 rounded-sm bg-outline px-3 text-xs font-medium text-paper disabled:opacity-60">Enregistrer</button>
-                <button type="button" onClick={() => setWhy(null)} className="min-h-8 px-2 text-xs text-muted hl">Annuler</button>
-              </div>
-            </form>
+          {mine && <Word key={mine.comment} comment={mine.comment} busy={busy} onSave={(t) => rate(mine.rating, t)} />}
+          {(song.proposal_reason || words.length > 0) && (
+            <ul className="flex flex-col gap-2">
+              {song.proposal_reason && <li className="flex items-start gap-2.5">{song.proposed_by && <Dots ids={[song.proposed_by]} size={25} />}<p className="min-w-0 flex-1 pt-0.5">{song.proposal_reason}<span className="block text-sm text-muted">en le proposant</span></p></li>}
+              {words.map((v) => <li key={v.member_id} className="flex items-start gap-2.5"><Dots ids={[v.member_id]} size={25} /><p className="min-w-0 flex-1 pt-0.5">{v.comment}</p></li>)}
+            </ul>
           )}
-          <ul className="flex flex-col gap-2 border-t border-line/60 pt-2.5">
-            {votes.map((v) => (
-              <li key={v.member_id} className="flex items-start gap-2.5">
-                <Dot data={data} id={v.member_id} note={v.rating} size={22} />
-                <b className="w-3 pt-0.5 font-display text-sm font-semibold">{v.rating}</b>
-                {v.comment ? <p className="min-w-0 flex-1 pt-0.5 text-ink/90">« {v.comment} »</p> : <span className="pt-0.5 text-muted">—</span>}
-              </li>
-            ))}
-          </ul>
-          {song.proposal_reason && (
-            <div className="flex items-start gap-2.5 border-t border-line/60 pt-2.5">
-              {song.proposed_by ? <Dot data={data} id={song.proposed_by} size={22} /> : <span className="inline-block w-[22px]" />}
-              <p className="min-w-0 flex-1 italic text-muted">Proposé : « {song.proposal_reason} »</p>
-            </div>
-          )}
-          {error && <Notice kind="error">{error}</Notice>}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="text-muted">Classé le {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            <span className="flex items-center gap-2">
-              {isAdmin && (
-                <button
-                  disabled={busy}
-                  onClick={() => confirm(`Remettre « ${song.title} » en vote ?\n\nLes notes sont effacées : tout le monde note à nouveau.`) && setStatus('en_vote', 'Remis en vote par l’admin', `« ${song.title} » est de nouveau en vote.`)}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-line px-2.5 text-xs font-medium hover:bg-white/5 disabled:opacity-60"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Remettre en vote
-                </button>
-              )}
-              <Link to={`/morceau/${song.id}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-accent hover:bg-accent-soft" aria-label={`Voir la fiche de ${song.title}`} title="Voir la fiche">
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-muted">Ont noté <Dots ids={votes.map((v) => v.member_id)} size={23} /></span>
+            <span className="text-sm text-muted">Classé le {formatDate(song.status_changed_at, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
           </div>
+          {isAdmin && (
+            <button disabled={busy} onClick={() => confirm(`Remettre « ${song.title} » en vote ?\n\nLes notes sont effacées : tout le monde note à nouveau.`) && setStatus('en_vote', 'Remis en vote par l’admin', `« ${song.title} » est de nouveau en vote.`)} className={`${GREY} self-start`}>
+              <RotateCcw className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Remettre en vote
+            </button>
+          )}
         </div>
       )}
     </li>

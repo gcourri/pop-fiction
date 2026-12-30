@@ -1,73 +1,47 @@
-import { useEffect, useState } from 'react'
-import { DotFace } from '../MemberDot'
-import { supabase } from '../../lib/supabase'
+import { useState } from 'react'
 import { useAuth } from '../../lib/auth'
-import { initials } from '../../lib/format'
-import { useMemberLook } from '../../lib/memberLook'
+import { INSTRUMENTS, type Instrument } from '../../lib/instruments'
+import { useLineup } from '../../lib/lineup'
+import { Dots } from '../MemberDot'
+import { PickMembers } from '../Singers'
 
-interface Member { id: string; display_name: string; active: boolean }
+interface Member { id: string; display_name: string; active: boolean; instruments?: string | null }
 
-/** Qui joue : une pastille de couleur par membre, le nom apparaît au survol ou au toucher. L'admin touche pour ajouter/retirer. */
-export default function Players({ songId, members }: { songId: string; members: Member[] }) {
+/** Qui joue : une colonne par instrument, avec les pastilles (toujours à leur couleur). Le chant se change par tous, le reste par l'admin. */
+export default function Players({ songId, members, singers, onSinger }: { songId: string; members: Member[]; singers: string[]; onSinger: (id: string) => void }) {
   const { isAdmin } = useAuth()
-  const [ids, setIds] = useState<Set<string> | null>(null)
-
-  useEffect(() => {
-    supabase
-      .from('song_members')
-      .select('member_id')
-      .eq('song_id', songId)
-      .then(({ data }) => setIds(new Set(((data ?? []) as { member_id: string }[]).map((r) => r.member_id))))
-  }, [songId])
-
+  const { lineup, toggle } = useLineup(songId, members)
+  const [editing, setEditing] = useState<Instrument | null>(null)
+  const [error, setError] = useState(false)
+  if (!lineup) return null
   const active = members.filter((m) => m.active)
-  const look = useMemberLook()
-  if (!ids) return null
-  const shown = isAdmin ? active : active.filter((m) => ids.has(m.id))
-  if (shown.length === 0) return null
-
-  async function toggle(m: Member) {
-    const on = !ids!.has(m.id)
-    const next = new Set(ids)
-    if (on) next.add(m.id)
-    else next.delete(m.id)
-    setIds(next)
-    const { error } = on
-      ? await supabase.from('song_members').insert({ song_id: songId, member_id: m.id })
-      : await supabase.from('song_members').delete().eq('song_id', songId).eq('member_id', m.id)
-    if (error) setIds(ids)
-  }
-
+  const on = (k: Instrument) => (k === 'voix' ? singers : (lineup.get(k) ?? []))
+  const shown = INSTRUMENTS.filter((x) => on(x.key).length > 0)
   return (
-    <section className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <h2 className="text-sm font-semibold text-muted">Qui joue</h2>
-      <ul className="flex flex-wrap gap-1.5">
-        {shown.map((m) => {
-          const on = ids.has(m.id)
-          const color = look.color(m.id)
-          const dot = (
-            <>
-              <DotFace label={look.label(m.id) ?? initials(m.display_name)} color={color} size={32} muted={!on} dashed={!on} />
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
-                {m.display_name}
-              </span>
-            </>
-          )
-          return (
-            <li key={m.id}>
-              {isAdmin ? (
-                <button onClick={() => toggle(m)} className="group relative block" aria-pressed={on} aria-label={`${m.display_name} : ${on ? 'joue' : 'ne joue pas'}. Toucher pour changer.`}>
-                  {dot}
-                </button>
-              ) : (
-                <span tabIndex={0} className="group relative block outline-none" aria-label={m.display_name}>
-                  {dot}
-                </span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+    <section className="rounded-xl bg-card p-3.5">
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="name text-lg leading-tight">Qui joue</h2>
+        <button onClick={() => { setEditing(editing ? null : 'voix'); setError(false) }} aria-expanded={Boolean(editing)} className="-my-1.5 min-h-9 text-sm font-semibold text-muted hover:text-ink">{editing ? 'Terminé' : isAdmin ? 'Modifier' : 'Qui chante ?'}</button>
+      </div>
+      {editing ? (
+        <div className="reveal flex flex-col gap-3">
+          {isAdmin && (
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Instrument">
+              {INSTRUMENTS.map((x) => (
+                <button key={x.key} onClick={() => setEditing(x.key)} aria-pressed={editing === x.key} className="min-h-9 rounded-md text-sm font-semibold text-[#0d0d0c]" style={{ background: x.color, boxShadow: editing === x.key ? '0 0 0 2px var(--color-card), 0 0 0 3.5px var(--color-ink)' : undefined }}>{x.label}</button>
+              ))}
+            </div>
+          )}
+          <PickMembers members={active} chosen={on(editing)} onToggle={async (id) => (editing === 'voix' ? onSinger(id) : setError(!(await toggle(id, editing))))} />
+          {error && <p className="text-sm text-red-400" role="alert">Enregistrement impossible. Réessaie.</p>}
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="text-muted">Personne pour l’instant.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-x-7 gap-y-3">
+          {shown.map((x) => <li key={x.key}><span className="mb-1.5 block text-sm text-muted">{x.label}</span><Dots ids={on(x.key)} size={29} /></li>)}
+        </ul>
+      )}
     </section>
   )
 }

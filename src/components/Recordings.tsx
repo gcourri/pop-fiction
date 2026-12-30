@@ -82,7 +82,7 @@ export default function Recordings({ concert, list, onChange }: { concert: { id:
             const on = p.current?.key === items[i]!.key
             return (
               <li key={a.id} className="flex min-h-11 items-center gap-2 py-1">
-                <button onClick={() => play(i)} className={`ov flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${on ? 'border-outline bg-outline text-paper' : 'border-line'}`} aria-label={`${on && p.playing ? 'Pause' : 'Écouter'} ${a.title}`}>
+                <button onClick={() => play(i)} className={`ov flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${on ? 'bg-ink text-paper' : 'bg-box text-ink'}`} aria-label={`${on && p.playing ? 'Pause' : 'Écouter'} ${a.title}`}>
                   {on && p.playing ? <Pause className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden /> : <Play className="ml-0.5 h-3 w-3 fill-current" strokeWidth={0} aria-hidden />}
                 </button>
                 <span className="min-w-0 flex-1 truncate text-sm">{copied === a.id ? 'Lien copié' : a.title}</span>
@@ -97,7 +97,7 @@ export default function Recordings({ concert, list, onChange }: { concert: { id:
       {error && <div className="my-2"><Notice kind="error">{error}</Notice></div>}
       {adding ? (
         <form onSubmit={add} className="reveal mt-2 flex flex-col gap-2 rounded-xl border border-line p-3">
-          <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" required aria-label="Fichier audio" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm file:mr-3 file:min-h-8 file:rounded-sm file:border file:border-line file:bg-white/[0.06] file:px-3 file:text-ink" />
+          <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" required aria-label="Fichier audio" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm file:mr-3 file:min-h-8 file:rounded-sm file:border file:border-line file:bg-ink/[0.06] file:px-3 file:text-ink" />
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Titre (sinon le nom du fichier)" aria-label="Titre" className="min-h-9 rounded-sm border border-line bg-field px-3 text-base" />
           <p className="text-xs text-muted">50 Mo au plus. Réservé au groupe tant que l’admin ne le passe pas en « Public ».</p>
           <div className="flex gap-2">

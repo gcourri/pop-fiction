@@ -6,12 +6,17 @@ import { callFunction, supabase } from '../../lib/supabase'
 import { useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
 import type { Profile } from '../../lib/types'
+import InstrumentPicker from '../../components/InstrumentPicker'
+import { instrument, mainInstrument, withMain, type Instrument } from '../../lib/instruments'
+import { baseInitials } from '../../lib/members'
 import { Avatar, Button, Card, Field, Notice, PageTitle, Spinner } from '../../components/ui'
 
 export default function AdminMembers() {
   const me = useMe()
   const [members, setMembers] = useState<Profile[] | null>(null)
   const [showInvite, setShowInvite] = useState(false)
+  /** Membre dont on choisit l'instrument. */
+  const [tuning, setTuning] = useState<string | null>(null)
   const [showFormer, setShowFormer] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -37,6 +42,11 @@ export default function AdminMembers() {
       active ? `${p.display_name} est de nouveau membre actif.` : `${p.display_name} est maintenant ancien membre.`)
   }
 
+  function setMain(p: Profile, k: Instrument) {
+    setTuning(null)
+    run(() => supabase.from('profiles').update({ instruments: withMain(k, p.instruments) }).eq('id', p.id), `${p.display_name} : ${instrument(k).label.toLowerCase()}. Sa pastille a changé partout.`)
+  }
+
   function toggleRole(p: Profile) {
     const role = p.role === 'admin' ? 'member' : 'admin'
     run(() => supabase.rpc('set_member_role', { p_member: p.id, p_role: role }),
@@ -60,7 +70,7 @@ export default function AdminMembers() {
       <ul className="flex flex-col gap-2">
         {active.map((p) => (
           <li key={p.id}>
-            <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Card className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <div className="flex flex-1 items-center gap-3">
                 <Avatar id={p.id} name={p.display_name} />
                 <div className="min-w-0">
@@ -68,7 +78,7 @@ export default function AdminMembers() {
                     {p.display_name}
                     {p.role === 'admin' && <span className="ml-2 rounded-md bg-accent-soft px-2 py-0.5 text-sm text-accent-dark">admin</span>}
                   </p>
-                  <p className="text-muted">{p.instruments || '—'}</p>
+                  <button onClick={() => setTuning(tuning === p.id ? null : p.id)} aria-expanded={tuning === p.id} className="text-left text-muted hover:text-ink">{p.instruments ? instrument(mainInstrument(p.instruments)).label : 'Choisir l’instrument'} <span className="text-ink">{p.instruments ? 'Changer' : ''}</span></button>
                 </div>
               </div>
               {p.id !== me.id && (
@@ -77,6 +87,7 @@ export default function AdminMembers() {
                   <Button variant="danger" onClick={() => setActive(p, false)}>Ancien membre</Button>
                 </div>
               )}
+              {tuning === p.id && <div className="reveal sm:basis-full"><InstrumentPicker value={p.instruments ? mainInstrument(p.instruments) : null} onChange={(k) => setMain(p, k)} /></div>}
             </Card>
           </li>
         ))}
@@ -115,15 +126,16 @@ export default function AdminMembers() {
 
 function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
   const [name, setName] = useState('')
-  const [instruments, setInstruments] = useState('')
+  const [main, setMain] = useState<Instrument | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (!main) return setError('Choisis son instrument principal : il donne sa couleur à la pastille.')
     setBusy(true)
     setError(null)
-    const { error } = await callFunction<{ ok: boolean }>('create-member', { display_name: name, instruments })
+    const { error } = await callFunction<{ ok: boolean }>('create-member', { display_name: name, instruments: instrument(main).label })
     setBusy(false)
     if (error) return setError(error)
     onDone(`${name.trim()} est ajouté(e). Donne-lui le mot de passe du groupe pour se connecter.`)
@@ -132,12 +144,15 @@ function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
   return (
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <h2 className="text-base font-semibold">Ajouter un membre</h2>
-        <Field label="Nom affiché" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        <Field label="Instrument(s) ou rôle" placeholder="chant, guitare" value={instruments} onChange={(e) => setInstruments(e.target.value)} />
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="title">Nouveau<br />membre</h2>
+          <Avatar name={name} label={baseInitials(name).slice(0, 2) || '?'} color={main ? instrument(main).color : undefined} size={60} />
+        </div>
+        <Field label="Prénom" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <InstrumentPicker value={main} onChange={setMain} />
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{busy ? 'Ajout…' : 'Ajouter'}</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Ajout…' : `Ajouter ${name.trim() || ''}`}</Button>
           <Button type="button" variant="ghost" onClick={() => onDone()}>Annuler</Button>
         </div>
       </form>

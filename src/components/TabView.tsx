@@ -61,7 +61,7 @@ const Line = memo(function Line({ row, track, file, width, bar, beat, mark, loop
         <g key={i} onClick={() => onBar(i)} className="cursor-pointer">
           <rect x={x} y={0} width={w} height={top + h + 22} fill="transparent" />
           {(i === bar || i === mark) && <rect x={x} y={top - 11} width={w} height={h + 22} rx={3} fill="var(--color-outline)" opacity={i === mark ? 0.16 : 0.07} />}
-          {loop && i >= loop[0] && i <= loop[1] && <rect x={x} y={top - 13} width={w} height={2} fill="var(--color-yes)" />}
+          {loop && i >= loop[0] && i <= loop[1] && <rect x={x} y={top - 13} width={w} height={2} fill="var(--color-ink)" />}
           {i === row.from && <text x={x + 2} y={8} fontSize={9} fill="var(--color-muted)" opacity={0.7} fontFamily={FONT}>{file.bars[i]!.number}</text>}
         </g>
       ))}
@@ -76,11 +76,11 @@ const Line = memo(function Line({ row, track, file, width, bar, beat, mark, loop
             const r = 4 + n.text.length * 3
             d += `H${bx - r}M${bx + r} ${top + s * GAP}`
           }
-        return <path key={s} d={`${d}H${x}`} stroke="#fff" strokeOpacity={0.13} fill="none" pointerEvents="none" />
+        return <path key={s} d={`${d}H${x}`} stroke="var(--color-ink)" strokeOpacity={0.13} fill="none" pointerEvents="none" />
       })}
       {cells.map(({ i, x, w }) => (
         <g key={i} pointerEvents="none">
-          <path d={`M${x + w - 0.5} ${top}v${h}`} stroke="#fff" strokeOpacity={0.2} />
+          <path d={`M${x + w - 0.5} ${top}v${h}`} stroke="var(--color-ink)" strokeOpacity={0.2} />
           {track.bars[i]!.map((b, j) => {
             const past = i < bar || (i === bar && j < beat)
             const on = i === bar && j === beat

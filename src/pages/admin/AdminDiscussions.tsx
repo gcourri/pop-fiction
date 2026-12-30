@@ -47,7 +47,7 @@ export default function AdminDiscussions() {
               <span className="block font-medium">{i.title}</span>
               <span className="text-sm text-muted">{i.text}</span>
             </span>
-            <button role="switch" aria-checked={s[i.key]} aria-label={i.title} onClick={() => toggle(i.key)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-500 ${s[i.key] ? 'bg-outline' : 'bg-white/15'}`}>
+            <button role="switch" aria-checked={s[i.key]} aria-label={i.title} onClick={() => toggle(i.key)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-500 ${s[i.key] ? 'bg-outline' : 'bg-ink/15'}`}>
               <span className={`absolute top-1 h-5 w-5 rounded-full bg-paper transition-all duration-500 ${s[i.key] ? 'left-6' : 'left-1'}`} />
             </button>
           </li>

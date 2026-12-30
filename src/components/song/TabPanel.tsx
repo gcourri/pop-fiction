@@ -76,13 +76,13 @@ export default function TabPanel({ song, versions }: { song: SongLite; versions:
       <div className="flex min-h-9 items-center gap-2 text-sm text-muted">
         <span className="flex min-w-0 flex-1 items-center gap-2" role="status">
           {searching && <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-line border-t-accent" />}
-          {state === 'ok' ? <span className="flex items-center gap-1.5 text-yes"><Check className="h-3.5 w-3.5" aria-hidden /> Calée sur l’audio</span> : state}
+          {state === 'ok' ? <span className="flex items-center gap-1.5 text-ink"><Check className="h-3.5 w-3.5" aria-hidden /> Calée sur l’audio</span> : state}
           {syncError && <>{syncError} <button onClick={retry} className="ov min-h-8 rounded-md border border-line px-2 text-ink">Réessayer</button></>}
         </span>
         {tab.added_by && <MemberDot name={`Ajoutée par ${look.name(tab.added_by) ?? 'un ancien membre'}`} label={look.label(tab.added_by) ?? '?'} color={look.color(tab.added_by)} size={24} />}
         <details className="relative shrink-0">
           <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full hover:bg-accent-soft" aria-label="Options de la tablature"><MoreHorizontal className="h-5 w-5" aria-hidden /></summary>
-          <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-xl border border-line bg-card py-1 text-ink shadow-lg">
+          <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-xl bg-card py-1 text-ink shadow-lg">
             <button onClick={async () => setError(await downloadTab(tab))} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Télécharger le fichier</button>
             {(tab.added_by === me.id || isAdmin) && (
               <button onClick={async () => { if (confirm('Supprimer cette tablature pour tout le groupe ?')) setError(await removeTab(tab)) }} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer</button>

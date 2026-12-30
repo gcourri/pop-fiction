@@ -16,7 +16,6 @@ import InactivePage from './pages/InactivePage'
 import NotConfiguredPage from './pages/NotConfiguredPage'
 const AdminHome = lazy(() => import('./pages/admin/AdminHome'))
 const AdminMembers = lazy(() => import('./pages/admin/AdminMembers'))
-const AdminColors = lazy(() => import('./pages/admin/AdminColors'))
 const AdminDiscussions = lazy(() => import('./pages/admin/AdminDiscussions'))
 const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
 const DiscussionsPage = lazy(() => import('./pages/DiscussionsPage'))
@@ -75,7 +74,6 @@ export default function App() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
           <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
-          <Route path="/admin/couleurs" element={<AdminOnly><AdminColors /></AdminOnly>} />
           <Route path="/admin/discussions" element={<AdminOnly><AdminDiscussions /></AdminOnly>} />
           <Route path="/historique" element={<Navigate to="/concerts" replace />} />
           <Route path="/video" element={<Navigate to="/concerts" replace />} />

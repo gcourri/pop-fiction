@@ -3,6 +3,7 @@ import processorUrl from '@soundtouchjs/audio-worklet/processor?url'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { MAX_SEMITONES } from './tone'
+import { peaksOf } from './peaks'
 import { DEFAULT_MIX, STEMS, stemGain, type Mix, type Stem } from './stems'
 import type { AudioBucket } from './audio'
 import type { SongVersion } from './types'
@@ -90,6 +91,8 @@ interface PlayerState {
   setStemsOn: (on: boolean) => void
   /** Les pistes se préparent ; la version d'origine joue en attendant. */
   stemsLoading: boolean
+  /** Forme du son de chaque piste, quand elle est calculée. */
+  peaks: Partial<Record<Stem, number[]>>
   mix: Mix
   setMix: (m: Mix) => void
   stop: () => void
@@ -221,6 +224,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [fxBroken, setFxBroken] = useState(false)
   const [stemsOn, setStemsOnState] = useState(false)
   const [stemsLoading, setStemsLoading] = useState(false)
+  const [peaks, setPeaks] = useState<Partial<Record<Stem, number[]>>>({})
   const [mix, setMixState] = useState<Mix>(DEFAULT_MIX)
 
   // Deux lecteurs : « plain » pour l'écoute normale, « fx » branché sur le changement de tonalité.
@@ -357,6 +361,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const dropStems = useCallback(() => {
     const old = stemFiles.current
     stemFiles.current = null
+    setPeaks({})
     if (!old) return
     old.abort.abort()
     allStems().forEach((el) => {
@@ -392,6 +397,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           els[i]!.load()
         })
         await Promise.all(els.map(ready))
+        // La forme du son arrive ensuite, une piste après l'autre : l'écoute n'attend pas.
+        void (async () => {
+          for (const [i, x] of STEMS.entries()) {
+            const shape = await peaksOf(blobs[i]!).catch(() => null)
+            if (abort.signal.aborted) return
+            if (shape) setPeaks((cur) => ({ ...cur, [x]: shape }))
+          }
+        })()
       })()
       stemFiles.current = file
       // Un échec ne reste pas en mémoire : on pourra réessayer.
@@ -980,6 +993,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         stemsOn,
         setStemsOn: (on) => void setStemsOn(on),
         stemsLoading,
+        peaks,
         mix,
         setMix,
         stop,

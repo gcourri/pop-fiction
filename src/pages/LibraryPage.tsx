@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { SongStatus } from '../lib/types'
-import { EmptyState, Notice, PageTitle, Spinner } from '../components/ui'
+import { EmptyState, Notice, PageTitle, Segmented, Spinner } from '../components/ui'
 import SongList from '../components/SongList'
 
 type Tab = 'cours' | 'archives'
@@ -43,25 +43,18 @@ export default function LibraryPage() {
 
   const needle = search.trim().toLowerCase()
   const shown = (rows ?? []).filter((r) => !needle || `${r.title} ${r.artist}`.toLowerCase().includes(needle))
-  const tabCls = (on: boolean) => `h-8 flex-1 rounded-sm px-3 text-sm font-medium transition-colors duration-500 ${on ? 'bg-outline/20 text-ink' : 'text-muted hover:text-ink'}`
 
   return (
     <div>
       <PageTitle>Morceaux</PageTitle>
-      <div className="mb-3 flex gap-1 border-b border-line pb-2" role="tablist">
-        <button role="tab" aria-selected={tab === 'cours'} className={tabCls(tab === 'cours')} onClick={() => { setTab('cours'); setMsg(null) }}>
-          En cours
-          {tab === 'cours' && rows && rows.length > 0 && <span className="ml-1.5 inline-grid h-[17px] min-w-[17px] place-items-center rounded-full bg-white/10 px-1 align-[1px] text-[10px]">{rows.length}</span>}
-        </button>
-        <button role="tab" aria-selected={tab === 'archives'} className={tabCls(tab === 'archives')} onClick={() => { setTab('archives'); setMsg(null) }}>Archivés</button>
-      </div>
+      <Segmented value={tab} onChange={(k) => { setTab(k); setMsg(null) }} label="Morceaux" className="mb-2" options={[{ key: 'cours', label: tab === 'cours' && rows?.length ? `En cours (${rows.length})` : 'En cours' }, { key: 'archives', label: 'Archivés' }]} />
       <input
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Chercher un titre ou un artiste"
         aria-label="Rechercher"
-        className="mb-3 min-h-9 w-full rounded-sm border border-line bg-field px-3 py-2 text-base"
+        className="mb-2 min-h-11 w-full rounded-xl bg-card px-3.5 text-base placeholder:text-muted"
       />
       {msg && <div className="mb-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
 
@@ -80,7 +73,7 @@ export default function LibraryPage() {
               ? (id) => {
                   const r = shown.find((x) => x.id === id)!
                   return (
-                    <button disabled={busy} onClick={() => restore(r)} className="ov flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:text-ink disabled:opacity-50" aria-label={`Remettre ${r.title} en cours`} title="Remettre en cours">
+                    <button disabled={busy} onClick={() => restore(r)} className="ov flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-box text-ink hover:text-ink disabled:opacity-50" aria-label={`Remettre ${r.title} en cours`} title="Remettre en cours">
                       <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                     </button>
                   )

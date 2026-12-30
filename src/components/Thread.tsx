@@ -142,7 +142,7 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
                     {m.author_id ? <MemberDot name={look.name(m.author_id) ?? 'Ancien membre'} label={look.label(m.author_id) ?? '?'} color={look.color(m.author_id)} size={24} /> : <span className="inline-block w-6" />}
                   </span>
                 )}
-                <div className={`relative min-w-0 rounded-md border px-2.5 py-1.5 ${mine ? 'border-outline/20 bg-outline/[0.08]' : 'border-line bg-white/[0.03]'}`}>
+                <div className={`relative min-w-0 rounded-md border px-2.5 py-1.5 ${mine ? 'border-outline/20 bg-outline/[0.08]' : 'border-line bg-ink/[0.03]'}`}>
                   {m.suggest_song_id && m.songs && (
                     <p className="border-l-2 border-muted/60 pl-2 text-sm">
                       Propose <b className="font-medium">{m.songs.title}</b>
@@ -165,21 +165,21 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
                     {when(m.created_at)}
                     {m.edited_at && ' · modifié'}
                     {canDelete && editing?.id !== m.id && (
-                      <button onClick={() => setMenu(menu === m.id ? null : m.id)} className="-my-1 ml-1 flex h-6 w-7 items-center justify-center rounded-sm hover:bg-white/10" aria-label="Options du message" aria-expanded={menu === m.id}>
+                      <button onClick={() => setMenu(menu === m.id ? null : m.id)} className="-my-1 ml-1 flex h-6 w-7 items-center justify-center rounded-sm hover:bg-ink/10" aria-label="Options du message" aria-expanded={menu === m.id}>
                         <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
                       </button>
                     )}
                   </p>
                   {menu === m.id && (
                     <span className="reveal mt-1 flex gap-1">
-                      {mine && <button onClick={() => { setMenu(null); setEditing({ id: m.id, body: m.body }) }} className="min-h-8 rounded-sm bg-white/[0.06] px-2.5 text-xs">Modifier</button>}
-                      <button onClick={() => remove(m)} className="min-h-8 rounded-sm bg-white/[0.06] px-2.5 text-xs text-red-300">Supprimer</button>
+                      {mine && <button onClick={() => { setMenu(null); setEditing({ id: m.id, body: m.body }) }} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs">Modifier</button>}
+                      <button onClick={() => remove(m)} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs text-red-300">Supprimer</button>
                     </span>
                   )}
                   {isAdmin && m.suggestion === 'en_attente' && (
                     <span className="mt-1.5 flex gap-1.5">
                       <button disabled={busy} onClick={() => answer(m, true)} className="min-h-8 rounded-sm bg-outline px-2.5 text-xs font-medium text-paper disabled:opacity-60">Ajouter au programme</button>
-                      <button disabled={busy} onClick={() => answer(m, false)} className="min-h-8 rounded-sm bg-white/[0.06] px-2.5 text-xs disabled:opacity-60">Pas cette fois</button>
+                      <button disabled={busy} onClick={() => answer(m, false)} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs disabled:opacity-60">Pas cette fois</button>
                     </span>
                   )}
                   {!isAdmin && m.suggestion === 'en_attente' && <p className="mt-1 text-xs text-muted">En attente de la réponse de l’admin</p>}

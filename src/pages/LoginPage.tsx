@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent, useMemo } from 'react'
 import { lookFor } from '../lib/memberLook'
+import InstrumentPicker from '../components/InstrumentPicker'
+import { instrument, type Instrument } from '../lib/instruments'
 import { Link } from 'react-router-dom'
 import { callFunction, supabase } from '../lib/supabase'
 import { Avatar, Button, Field, Logo, Notice, Spinner } from '../components/ui'
@@ -128,7 +130,7 @@ export default function LoginPage() {
 /** Tout premier passage : on crée le premier membre (admin) et le mot de passe du groupe. */
 function SetupForm({ onToken }: { onToken: (tokenHash: string) => Promise<void> }) {
   const [name, setName] = useState('')
-  const [instruments, setInstruments] = useState('')
+  const [main, setMain] = useState<Instrument | null>(null)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -143,7 +145,7 @@ function SetupForm({ onToken }: { onToken: (tokenHash: string) => Promise<void> 
       action: 'setup',
       password,
       display_name: name,
-      instruments,
+      instruments: main ? instrument(main).label : '',
     })
     if (error || !data) {
       setBusy(false)
@@ -160,12 +162,7 @@ function SetupForm({ onToken }: { onToken: (tokenHash: string) => Promise<void> 
         Personne n’est encore inscrit. Tu seras le premier membre, et l’admin du site.
       </p>
       <Field label="Ton nom" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-      <Field
-        label="Instrument(s) ou rôle"
-        placeholder="chant, guitare"
-        value={instruments}
-        onChange={(e) => setInstruments(e.target.value)}
-      />
+      <InstrumentPicker value={main} onChange={setMain} />
       <Field
         label="Choisis le mot de passe du groupe"
         hint="Le même pour tout le monde, 6 caractères minimum. Tu pourras le changer dans Admin → Membres."

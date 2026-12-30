@@ -1,3 +1,4 @@
+import { ChevronRight, Pencil, Plus } from 'lucide-react'
 import { formatDate } from '../lib/format'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -10,11 +11,13 @@ import ConcertForm from './admin/concerts/ConcertForm'
 import Program from './admin/concerts/Program'
 import type { ConcertRow } from './admin/concerts/shared'
 
+type ProgramSong = ListSong & { duration_sec?: number | null }
+
 export default function ConcertPage() {
   const { isAdmin } = useAuth()
   const [concerts, setConcerts] = useState<ConcertRow[] | undefined>(undefined)
   const [selected, setSelected] = useState<string | null>(null)
-  const [program, setProgram] = useState<ListSong[] | null>(null)
+  const [program, setProgram] = useState<ProgramSong[] | null>(null)
   const [members, setMembers] = useState<{ id: string; display_name: string }[]>([])
   const { singers, toggle } = useSingers((program ?? []).map((s) => s.id))
   const [mode, setMode] = useState<'voir' | 'modifier' | 'nouveau'>('voir')
@@ -37,10 +40,10 @@ export default function ConcertPage() {
     setProgram(null)
     supabase
       .from('concert_songs')
-      .select('position, songs(id, title, artist)')
+      .select('position, songs(id, title, artist, duration_sec)')
       .eq('concert_id', selected)
       .order('position')
-      .then(({ data }) => setProgram(((data ?? []) as unknown as { songs: ListSong }[]).map((r) => r.songs)))
+      .then(({ data }) => setProgram(((data ?? []) as unknown as { songs: ProgramSong }[]).map((r) => r.songs)))
   }, [selected, mode])
 
   async function reorder(ids: string[]) {
@@ -55,29 +58,12 @@ export default function ConcertPage() {
 
   if (concerts === undefined) return <Spinner />
   const concert = concerts.find((c) => c.id === selected)
-  const gig = (on: boolean) =>
-    `flex min-w-[44%] flex-1 shrink-0 flex-col justify-center gap-0.5 rounded-sm border px-3 py-2.5 text-left transition-colors duration-500 ${
-      on ? 'border-ink/70 bg-white/[0.04]' : 'border-line hover:border-muted/60'
-    }`
-  const day = (d: string | null) => (d ? formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
+  const day = (d: string | null) => (d ? formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
+
+  const minutes = Math.round((program ?? []).reduce((t, x) => t + (x.duration_sec ?? 0), 0) / 60)
 
   return (
     <div>
-      <div className="kicker-label px-0.5 pt-2">Prochaines dates</div>
-      <div className="-mx-4 mt-2.5 flex gap-3 overflow-x-auto px-4 py-1.5" role="tablist" aria-label="Concerts à venir">
-        {concerts.map((c) => {
-          const on = c.id === selected && mode !== 'nouveau'
-          return (
-            <button key={c.id} role="tab" aria-selected={on} onClick={() => { setSelected(c.id); setMode('voir'); setNotice(null) }} className={gig(on)}>
-              <b className="font-display text-sm leading-tight font-medium">{c.title}</b>
-              <span className={`text-sm ${on ? 'text-ink/80' : 'text-muted'}`}>{day(c.date)}</span>
-            </button>
-          )
-        })}
-        {isAdmin && (
-          <button onClick={() => { setMode('nouveau'); setNotice(null) }} className={`${gig(mode === 'nouveau')} !min-w-[76px] !flex-none items-center text-xl`} aria-label="Nouveau concert">+</button>
-        )}
-      </div>
       {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
 
       {mode === 'nouveau' ? (
@@ -93,7 +79,7 @@ export default function ConcertPage() {
           }}
         />
       ) : !concert ? (
-        <EmptyState title="Pas de concert en préparation" />
+        <EmptyState title="Pas de concert en préparation" action={isAdmin ? <Button onClick={() => setMode('nouveau')}>Ajouter un concert</Button> : undefined} />
       ) : mode === 'modifier' ? (
         <div className="flex flex-col gap-4">
           <ConcertForm
@@ -119,9 +105,19 @@ export default function ConcertPage() {
         </div>
       ) : (
         <>
-          <div className="flex items-baseline justify-between px-0.5 pt-5 pb-2.5">
-            <h2 className="font-display text-lg font-semibold">Programme</h2>
-            {program && program.length > 0 && <span className="text-base text-muted">{program.length} morceau{program.length > 1 ? 'x' : ''}</span>}
+          <div className="lead flex min-h-[150px] flex-col justify-between gap-5 rounded-xl p-3.5 pt-4">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="title">{concert.title}</h2>
+              {isAdmin && <button onClick={() => { setMode('modifier'); setNotice(null) }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-box" aria-label="Modifier ce concert" title="Modifier ce concert"><Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden /></button>}
+            </div>
+            <div className="flex items-end justify-between gap-3">
+              <p>{day(concert.date)}<span className="block text-muted">{concert.place}</span></p>
+              {program && program.length > 0 && <p className="shrink-0 text-right text-muted">{program.length} morceau{program.length > 1 ? 'x' : ''}{minutes > 0 && `, ${minutes} min`}</p>}
+            </div>
+          </div>
+          <div className="mt-5 mb-2 flex items-baseline justify-between px-1">
+            <h3 className="kicker-label">Programme</h3>
+            {program && program.length > 0 && <span className="text-muted">Au chant</span>}
           </div>
           {program === null ? <Spinner /> : program.length === 0 ? <EmptyState title="Le programme est vide" /> : <SongList
             songs={program}
@@ -131,10 +127,18 @@ export default function ConcertPage() {
             aside={(id) => singers && <Singers title={program.find((s) => s.id === id)!.title} ids={singers.get(id) ?? []} members={members} onToggle={(m) => toggle(id, m)} />}
           />}
           {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
-          {isAdmin && (
-            <div className="mt-4">
-              <Button variant="ghost" onClick={() => { setMode('modifier'); setNotice(null) }}>Modifier ce concert</Button>
-            </div>
+          {(concerts.length > 1 || isAdmin) && (
+            <ul className="mt-2 flex flex-col gap-2">
+              {concerts.filter((c) => c.id !== concert.id).map((c) => (
+                <li key={c.id}>
+                  <button onClick={() => { setSelected(c.id); setNotice(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="flex w-full items-center justify-between gap-3 rounded-xl bg-card p-3.5 text-left">
+                    <span className="min-w-0"><span className="name block truncate text-lg leading-tight">{c.title}</span><span className="block text-muted">{day(c.date)}</span></span>
+                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                  </button>
+                </li>
+              ))}
+              {isAdmin && <li><button onClick={() => { setMode('nouveau'); setNotice(null) }} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Ajouter un concert</button></li>}
+            </ul>
           )}
         </>
       )}

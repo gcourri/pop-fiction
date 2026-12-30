@@ -8,7 +8,7 @@ export const rateLabel = (r: number) => `${r.toFixed(2).replace(/0$/, '').replac
 /** Vitesse : une glissière de 0,5× à 1×, par pas de 0,05. */
 export function SpeedSlider() {
   const p = usePlayer()
-  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-white/[0.08] disabled:opacity-30'
+  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-ink/[0.08] disabled:opacity-30'
   return (
     <div className="flex items-center gap-2.5 py-1" role="group" aria-label="Vitesse">
       <button className={step} disabled={p.rate <= MIN_RATE} onClick={() => p.setRate(p.rate - RATE_STEP)} aria-label="Moins vite"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
@@ -26,7 +26,7 @@ export function SpeedSlider() {
 export function ToneSlider() {
   const p = usePlayer()
   const n = p.semitones
-  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-white/[0.08] disabled:opacity-30'
+  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-ink/[0.08] disabled:opacity-30'
   if (!p.pitchAvailable) return <p className="py-1.5 text-xs text-muted">Ton fixe : seuls les fichiers déposés sur le site se transposent.</p>
   return (
     <div className="flex items-center gap-2.5 py-1" role="group" aria-label="Tonalité">
@@ -86,7 +86,7 @@ export function ToneScope({ onDone }: { onDone?: () => void }) {
         const on = now === x
         return (
           <button key={x} disabled={busy || on || (x === 'essai' && now === 'groupe')} onClick={() => run(pick[x])} aria-pressed={on}
-            className={`flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 ${on ? 'bg-accent/15 text-accent' : 'hover:bg-white/[0.06] disabled:opacity-35'}`}>
+            className={`flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 ${on ? 'bg-ink text-paper' : 'hover:bg-ink/[0.06] disabled:opacity-35'}`}>
             <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="flex-1">{label}</span>
             {on && <Check className="h-3.5 w-3.5" aria-hidden />}
@@ -122,7 +122,7 @@ export function ShortcutList() {
       {SHORTCUTS.map(([k, what]) => (
         <div key={k} className="flex items-center justify-between gap-2">
           <dt className="text-muted">{what}</dt>
-          <dd className="shrink-0 rounded-md border border-line bg-white/[0.05] px-1.5 py-0.5 font-display text-[11px]">{k}</dd>
+          <dd className="shrink-0 rounded-md border border-line bg-ink/[0.05] px-1.5 py-0.5 font-display text-[11px]">{k}</dd>
         </div>
       ))}
     </dl>

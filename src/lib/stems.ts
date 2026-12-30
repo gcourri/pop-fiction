@@ -1,6 +1,6 @@
 export const STEMS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'] as const
 export type Stem = (typeof STEMS)[number]
-export const STEM_LABEL: Record<Stem, string> = { vocals: 'Voix', drums: 'Batterie', bass: 'Basse', guitar: 'Guitare', piano: 'Piano', other: 'Autres' }
+export const STEM_LABEL: Record<Stem, string> = { vocals: 'Voix', drums: 'Batterie', bass: 'Basse', guitar: 'Guitare', piano: 'Clavier', other: 'Autres' }
 export type StemsStatus = 'en_attente' | 'en_cours' | 'pret' | 'echec' | null
 
 /** Réglage des pistes : volume (0 à 1), coupées, seules. */

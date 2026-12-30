@@ -84,17 +84,17 @@ function ThreadList() {
 
   const row = (t: ThreadSummary | undefined, key: string, title: string) => (
     <li key={key}>
-      <Link to={`/discussions/${key}`} className="flex min-h-14 items-center gap-3 border-b border-line px-0.5 py-2.5 transition-colors duration-500 hover:bg-white/[0.03]">
+      <Link to={`/discussions/${key}`} className="flex min-h-16 items-center gap-3 py-2.5">
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[15px] ${t?.unread ? 'font-semibold' : 'font-medium'}`}>{title}</span>
+          <span className={`block truncate text-[1.05rem] leading-tight ${t?.unread ? 'name' : 'font-medium'}`}>{title}</span>
           <span className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
-            {t?.last_author && !t.last_system && <MemberDot name={look.name(t.last_author) ?? 'Ancien membre'} label={look.label(t.last_author) ?? '?'} color={look.color(t.last_author)} size={18} />}
+            {t?.last_author && !t.last_system && <MemberDot name={look.name(t.last_author) ?? 'Ancien membre'} label={look.label(t.last_author) ?? '?'} color={look.color(t.last_author)} size={22} />}
             <span className="truncate">{t ? t.last_body || 'Proposition de morceau' : 'Pas encore de message'}</span>
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           {t && <span className="text-xs text-muted">{when(t.last_at)}</span>}
-          {t?.unread ? <span className="h-2 w-2 rounded-full bg-outline" aria-label={`${t.unread} non lu${t.unread > 1 ? 's' : ''}`} /> : <span className="h-2" />}
+          {t?.unread ? <span className="h-2.5 w-2.5 rounded-full bg-me" aria-label={`${t.unread} non lu${t.unread > 1 ? 's' : ''}`} /> : <span className="h-2" />}
         </span>
       </Link>
     </li>
@@ -102,15 +102,15 @@ function ThreadList() {
   const group = (label: string, items: ThreadSummary[]) =>
     items.length > 0 && (
       <section className="mt-5">
-        <h2 className="kicker-label px-0.5 pb-1">{label}</h2>
-        <ul className="stagger">{items.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>
+        <h2 className="kicker-label px-1 pb-2">{label}</h2>
+        <ul className="stagger divide-y divide-line rounded-xl bg-card px-3.5">{items.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>
       </section>
     )
 
   return (
     <div>
       <PageTitle>Discussions</PageTitle>
-      {settings.chat_general && <ul className="mt-3">{row(general, 'general', 'Général')}</ul>}
+      {settings.chat_general && <ul className="mt-3 divide-y divide-line rounded-xl bg-card px-3.5">{row(general, 'general', 'Général')}</ul>}
       {group('Répétitions', reps)}
       {group('Morceaux', mus)}
       {shown.length === 0 && <p className="mt-6 px-0.5 text-sm text-muted">Les discussions des répétitions et des morceaux apparaîtront ici dès que quelqu’un y écrira.</p>}
@@ -119,7 +119,7 @@ function ThreadList() {
           <button onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex min-h-9 items-center gap-1.5 px-0.5 text-sm font-medium text-muted hover:text-ink">
             Terminées ({over.length}) <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${showDone ? 'rotate-180' : ''}`} aria-hidden />
           </button>
-          {showDone && <ul className="stagger mt-1">{over.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>}
+          {showDone && <ul className="stagger mt-1 divide-y divide-line rounded-xl bg-card px-3.5">{over.map((t) => row(t, t.thread_key, titleOf(t)))}</ul>}
         </section>
       )}
     </div>

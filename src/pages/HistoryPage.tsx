@@ -50,7 +50,7 @@ export function PastConcerts() {
   return (
     <div className="flex flex-col gap-3">
       {notice && <Notice kind="ok">{notice}</Notice>}
-      <ul className="stagger flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+      <ul className="stagger flex flex-col divide-y divide-line overflow-hidden rounded-xl bg-card">
         {concerts.map((c) => (
           <ConcertItem
             key={c.id}
@@ -94,7 +94,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
 
   return (
     <li>
-      <button onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left hover:bg-white/5">
+      <button onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left hover:bg-ink/5">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{c.title}</span>
           <span className="block truncate text-sm text-muted">{[c.date && formatDate(c.date), c.place].filter(Boolean).join(' · ')}</span>
@@ -129,7 +129,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
             <ol className="flex flex-col">
               {songs.map((s, i) => (
                 <li key={s.songs!.id}>
-                  <Link to={`/morceau/${s.songs!.id}`} className="flex min-h-10 items-center gap-3 rounded-lg px-1 hover:bg-white/5">
+                  <Link to={`/morceau/${s.songs!.id}`} className="flex min-h-10 items-center gap-3 rounded-lg px-1 hover:bg-ink/5">
                     <span className="w-5 shrink-0 text-right text-sm text-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-medium">{s.songs!.title}</span>
@@ -158,7 +158,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <button onClick={() => setManaging(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5">
+                <button onClick={() => setManaging(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-box px-4 text-sm font-semibold hover:bg-ink/5">
                   <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo · Modifier
                 </button>
                 <button onClick={reopen} className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hl"><Undo2 className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Remettre à venir</button>
@@ -200,7 +200,7 @@ export function OtherVideos() {
             <button onClick={() => setAdding(false)} className="min-h-9 self-start font-semibold text-muted hl">Annuler</button>
           </div>
         ) : (
-          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-9 self-start rounded-full border border-line px-4 text-sm font-semibold hover:bg-white/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>
+          <button onClick={() => { setAdding(true); setNotice(null) }} className="min-h-9 self-start rounded-md bg-box px-4 text-sm font-semibold hover:bg-ink/5 inline-flex items-center gap-1.5"><Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden /> Vidéo</button>
         ))}
       {videos.length === 0 ? (
         <EmptyState title="Aucune autre vidéo" text="Répétitions, clips… : les vidéos qui ne sont pas d’un concert arrivent ici." />

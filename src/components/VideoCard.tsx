@@ -52,7 +52,7 @@ export function VideoCard({ video, fallbackTitle, onChange }: { video: ConcertVi
         {isAdmin ? (
           <>
             <PublicSwitch on={video.is_public} busy={busy} onToggle={togglePublic} />
-            <button onClick={remove} aria-label={`Retirer ${video.title || 'la vidéo'}`} title="Retirer la vidéo" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white/10"><X className="h-4 w-4" aria-hidden /></button>
+            <button onClick={remove} aria-label={`Retirer ${video.title || 'la vidéo'}`} title="Retirer la vidéo" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ink/10"><X className="h-4 w-4" aria-hidden /></button>
           </>
         ) : (
           video.is_public && <span className="shrink-0 rounded-md bg-green-950/60 px-2.5 py-0.5 text-sm font-semibold text-green-400">Public</span>
