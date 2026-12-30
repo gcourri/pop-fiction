@@ -106,6 +106,7 @@ export default function PlayerBar() {
       }`}
       role="region"
       aria-label="Lecteur"
+      data-player-open={open || undefined}
     >
       {!open ? (
         <div className="relative flex h-[58px] items-center gap-1 pr-1.5 pl-3.5">

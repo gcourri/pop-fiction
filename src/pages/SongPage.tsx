@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronLeft, MoreHorizontal, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { SongStatus, SongVersion } from '../lib/types'
@@ -15,6 +15,7 @@ import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
 import { useSongTab } from '../lib/songTab'
 import { Dots } from '../components/MemberDot'
 import Played from '../components/song/Played'
+import Sheet from '../components/Sheet'
 import Thread from '../components/Thread'
 import { threadKey, useChatSettings, useThreads } from '../lib/chat'
 
@@ -28,6 +29,7 @@ interface Song extends SongInfo {
 }
 interface Member { id: string; display_name: string; active: boolean; instruments: string }
 type Tab = 'youtube' | 'audio' | 'tablature' | 'perso' | 'infos' | 'commentaires' | 'concerts'
+const titles: Record<Tab, string> = { audio: 'Audio', tablature: 'Tablature', youtube: 'Vidéos', infos: 'Paroles', perso: 'Perso', concerts: 'En concert', commentaires: 'Discussion' }
 
 export default function SongPage() {
   const { id } = useParams()
@@ -37,7 +39,25 @@ export default function SongPage() {
   const [members, setMembers] = useState<Member[]>([])
   const [versions, setVersions] = useState<SongVersion[]>([])
   const [counts, setCounts] = useState({ comments: 0, concerts: 0 })
-  const [tab, setTab] = useState<Tab | null>(null)
+  // La fenêtre ouverte est dans l'adresse : « retour » sur le téléphone la ferme, sans quitter la fiche.
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const asked = params.get('voir')
+  const tab = asked && Object.hasOwn(titles, asked) ? (asked as Tab) : null
+  /** Reste le temps de la descente. */
+  const [shown, setShown] = useState<Tab | null>(tab)
+  if (tab && shown !== tab) setShown(tab)
+  useEffect(() => {
+    if (tab || !shown) return
+    const t = window.setTimeout(() => setShown(null), 380)
+    return () => window.clearTimeout(t)
+  }, [tab, shown])
+  const setTab = (t: Tab) => setParams({ voir: t }, { state: { fenetre: true } })
+  const closeTab = () => {
+    if (!tab) return
+    if ((location.state as { fenetre?: boolean } | null)?.fenetre) navigate(-1)
+    else setParams({}, { replace: true })
+  }
   const [error, setError] = useState<string | null>(null)
   const chat = useChatSettings()
   const threads = useThreads()
@@ -58,7 +78,6 @@ export default function SongPage() {
 
   useEffect(() => {
     if (!id) return
-    setTab(null)
     Promise.all([
       supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active, instruments'),
@@ -121,7 +140,6 @@ export default function SongPage() {
     ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', sub: `${counts.concerts} fois` }] : []),
   ]
   const discussion = chat?.chat_songs !== false
-  const chips = [...tabs, ...(discussion ? [{ key: 'commentaires' as Tab, label: 'Discussion', sub: '' }] : [])]
   const playing = player.current?.songId === song.id && player.playing
   const archivable = song.status === 'valide' || song.status === 'au_travail'
 
@@ -180,44 +198,34 @@ export default function SongPage() {
 
       <Players songId={song.id} members={members} singers={singers?.get(song.id) ?? []} onSinger={(m) => toggleSinger(song.id, m)} />
 
-      {tab === null ? (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            {tabs.map((t) => (
-              <button key={t.key} onClick={() => setTab(t.key)} className="flex min-h-[86px] flex-col justify-between rounded-xl bg-card p-3.5 text-left last:odd:col-span-2 last:odd:min-h-0 last:odd:gap-0.5">
-                <span className="name text-lg leading-tight">{t.label}</span>
-                <span className="text-sm text-muted">{t.sub}</span>
-              </button>
-            ))}
-          </div>
-          {discussion && (
-            <button onClick={() => setTab('commentaires')} className="flex items-center justify-between gap-3 rounded-xl bg-card p-3.5 text-left">
-              <span className="min-w-0">
-                <span className="name flex items-center gap-2 text-lg leading-tight">Discussion{unread && <span className="h-2.5 w-2.5 rounded-full bg-me" aria-label="Nouveaux messages" />}</span>
-                <span className="block truncate text-muted">{thread?.last_body ?? (counts.comments ? `${counts.comments} message${counts.comments > 1 ? 's' : ''}` : 'Pas encore de message')}</span>
-              </span>
-              {thread?.last_author && !thread.last_system && <Dots ids={[thread.last_author]} size={30} />}
-            </button>
-          )}
-        </>
-      ) : (
-        <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4" role="tablist">
-          {chips.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(tab === t.key ? null : t.key)} className={`min-h-10 shrink-0 rounded-md px-3.5 font-semibold ${tab === t.key ? 'bg-ink text-paper' : 'bg-card'}`}>{t.label}</button>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+        {tabs.map((t) => (
+          <button key={t.key} onClick={() => setTab(t.key)} className="flex min-h-[86px] flex-col justify-between rounded-xl bg-card p-3.5 text-left last:odd:col-span-2 last:odd:min-h-0 last:odd:gap-0.5">
+            <span className="name text-lg leading-tight">{t.label}</span>
+            <span className="text-sm text-muted">{t.sub}</span>
+          </button>
+        ))}
+      </div>
+      {discussion && (
+        <button onClick={() => setTab('commentaires')} className="flex items-center justify-between gap-3 rounded-xl bg-card p-3.5 text-left">
+          <span className="min-w-0">
+            <span className="name flex items-center gap-2 text-lg leading-tight">Discussion{unread && <span className="h-2.5 w-2.5 rounded-full bg-me" aria-label="Nouveaux messages" />}</span>
+            <span className="block truncate text-muted">{thread?.last_body ?? (counts.comments ? `${counts.comments} message${counts.comments > 1 ? 's' : ''}` : 'Pas encore de message')}</span>
+          </span>
+          {thread?.last_author && !thread.last_system && <Dots ids={[thread.last_author]} size={30} />}
+        </button>
       )}
 
-      {tab && (
-        <div key={tab} role="tabpanel" className="reveal rounded-xl bg-card p-3.5">
-          {tab === 'youtube' && <YouTubeTab {...common} versions={shared} />}
-          {tab === 'audio' && <AudioTab {...common} versions={shared} />}
-          {tab === 'tablature' && <TabPanel song={common.song} versions={versions} />}
-          {tab === 'perso' && <PersoTab {...common} versions={versions} />}
-          {tab === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
-          {tab === 'commentaires' && <Thread kind="morceau" target={song.id} />}
-          {tab === 'concerts' && <Played songId={song.id} />}
-        </div>
+      {shown && (
+        <Sheet key={shown} title={titles[shown]} closing={!tab} onClose={closeTab}>
+          {shown === 'youtube' && <YouTubeTab {...common} versions={shared} />}
+          {shown === 'audio' && <AudioTab {...common} versions={shared} />}
+          {shown === 'tablature' && <TabPanel song={common.song} versions={versions} />}
+          {shown === 'perso' && <PersoTab {...common} versions={versions} />}
+          {shown === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
+          {shown === 'commentaires' && <Thread kind="morceau" target={song.id} />}
+          {shown === 'concerts' && <Played songId={song.id} />}
+        </Sheet>
       )}
     </div>
   )

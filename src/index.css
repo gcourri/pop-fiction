@@ -127,6 +127,14 @@ summary:active {
   from { opacity: 1; transform: none; }
   to { opacity: 0; transform: translateY(56px); }
 }
+@keyframes drawer {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes drawer-out {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
 @keyframes mini {
   from { opacity: 0; transform: translateY(24px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -167,6 +175,10 @@ summary:active {
   /* Lecteur qui s'ouvre et se ferme, lecteur réduit qui arrive, menus. */
   .sheet-up { animation: sheet 800ms var(--ease-soft) both; }
   .sheet-down { animation: sheet-out 520ms cubic-bezier(0.4, 0, 1, 1) both; }
+  .drawer-up { animation: drawer 620ms var(--ease-soft) both; }
+  .drawer-down { animation: drawer-out 380ms cubic-bezier(0.4, 0, 1, 1) both; }
+  .veil-in { animation: fade-in 500ms var(--ease-soft) both; }
+  .veil-out { animation: fade-in 360ms ease-in reverse both; }
   .mini-in { animation: mini 800ms var(--ease-soft) both; }
   .menu-in { animation: menu 500ms var(--ease-soft) both; transform-origin: top right; }
   /* Choix qui vient d'être fait. */
@@ -185,6 +197,10 @@ summary:active {
     animation: fade-in 700ms var(--ease-soft) both;
   }
 }
+
+/* Fenêtre ouverte : elle couvre le menu du bas, le lecteur descend à sa place. */
+:root[data-sheet] { --nav-space: 0px; }
+[aria-label='Lecteur'] { transition: bottom 500ms var(--ease-soft); }
 
 /* Zone qui glisse sur le côté : les flèches suffisent, pas de barre. */
 .scrollbar-none { scrollbar-width: none; }
