@@ -1,5 +1,4 @@
-import { SlidersHorizontal } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type React from 'react'
 import { formatDuration } from '../lib/format'
 import { INSTRUMENTS, stemInstrument, type Instrument } from '../lib/instruments'
@@ -93,89 +92,73 @@ export function StemsSwitch() {
 }
 
 const flip = (list: Stem[], x: Stem) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+const BARS = 72
 
-/** Volume, coupé et seul, pour une piste. */
-function Level({ x }: { x: Stem }) {
-  const p = usePlayer()
-  const m = p.mix
-  const chip = (on: boolean) => `min-h-8 shrink-0 rounded-md px-2.5 text-[13px] font-semibold ${on ? 'bg-ink text-paper' : 'bg-box text-ink'}`
-  return (
-    <span className="flex items-center gap-2">
-      <input type="range" min={0} max={1} step={0.05} value={m.vol[x]} aria-label={`Volume ${STEM_LABEL[x]}`} onChange={(e) => p.setMix({ ...m, vol: { ...m.vol, [x]: Number(e.target.value) } })} className="h-8 min-w-0 flex-1 accent-ink" />
-      <button onClick={() => p.setMix({ ...m, mute: flip(m.mute, x) })} aria-pressed={m.mute.includes(x)} aria-label={`Couper ${STEM_LABEL[x]}`} className={chip(m.mute.includes(x))}>Couper</button>
-      <button onClick={() => p.setMix({ ...m, solo: flip(m.solo, x) })} aria-pressed={m.solo.includes(x)} aria-label={`${STEM_LABEL[x]} seul`} className={chip(m.solo.includes(x))}>Seul</button>
-    </span>
-  )
-}
-
-/**
- * Les pistes, une bande par instrument à sa couleur, avec la forme du son. Toucher le nom coupe la piste ;
- * les curseurs ouvrent le volume. In, Out et la position traversent toutes les bandes.
- */
-export function Lanes({ lineup, singers }: { lineup: Lineup | null; singers: string[] }) {
+/** Le morceau entier en une forme du son, faite des pistes qu'on entend. Toucher ou glisser pour s'y déplacer ; In et Out aussi. */
+export function Wave() {
   const { p, dur, pct, start, slider, from, to } = useScrub()
-  const look = useMemberLook()
-  const [open, setOpen] = useState<Stem | null>(null)
-  const m = p.mix
-  const who = (k: Instrument) => (k === 'voix' ? singers : (lineup?.get(k) ?? []))
+  const heights = Array.from({ length: BARS }, (_, i) => ORDER.reduce((sum, x) => sum + (p.peaks[x]?.[i] ?? 0) * stemGain(p.mix, x), 0))
+  // L'échelle vient de toutes les pistes à fond : baisser une piste se voit.
+  const full = Math.max(0.001, ...Array.from({ length: BARS }, (_, i) => ORDER.reduce((sum, x) => sum + (p.peaks[x]?.[i] ?? 0), 0)))
   return (
-    <div>
-      <div {...slider} style={{ touchAction: 'pan-y' }} className={`relative flex cursor-pointer flex-col gap-[5px] select-none transition-opacity duration-500 ${p.stemsLoading ? 'opacity-50' : ''}`}>
-        {ORDER.map((x) => {
-          const { key, color } = stemInstrument(x)
-          const off = stemGain(m, x) === 0
-          const shape = p.peaks[x]
-          return (
-            <div key={x} className="relative h-[54px] overflow-hidden rounded-xl transition-colors duration-500" style={{ background: off ? '#dcdcd6' : color }}>
-              <div className="absolute inset-x-0 bottom-1.5 flex h-6 items-center gap-[2px]" aria-hidden>
-                {(shape ?? FLAT).map((v, i, all) => {
-                  const t = ((i + 0.5) / all.length) * dur
-                  const inside = from == null || to == null ? t <= p.time : t >= from && t <= to
-                  return <i key={i} className="flex-1 rounded-[1px] transition-[height] duration-700" style={{ height: `${Math.max(9, v * 100)}%`, background: off ? '#b9b9b1' : inside ? '#0d0d0c' : 'rgba(13,13,12,.27)' }} />
-                })}
-              </div>
-              <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between pr-1 pl-0.5" >
-                <button onPointerDown={(e) => e.stopPropagation()} onClick={() => p.setMix(m.solo.length ? { ...m, solo: flip(m.solo, x) } : { ...m, mute: flip(m.mute, x) })} aria-pressed={!off} aria-label={off ? `Remettre ${STEM_LABEL[x]}` : `Couper ${STEM_LABEL[x]}`} title={off ? 'Remettre' : 'Couper'}
-                  className={`name h-7 px-2 text-left text-[13px] leading-none ${off ? 'text-muted line-through' : 'text-[#0d0d0c]'}`}>{STEM_LABEL[x]}</button>
-                <span className="flex items-center gap-[3px] pt-[3px]">
-                  {who(key).map((id) => <span key={id} title={look.name(id)}><DotFace label={look.label(id) ?? '?'} color={look.color(id)} size={22} ring /></span>)}
-                  <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setOpen(open === x ? null : x)} aria-expanded={open === x} aria-label={`Volume de ${STEM_LABEL[x]}`} title="Volume" className="flex h-7 w-7 items-center justify-center text-[#0d0d0c]"><SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
-                </span>
-              </div>
-            </div>
-          )
-        })}
-        <Marks start={start} pct={pct} />
-        <span className="pointer-events-none absolute -top-[3px] -bottom-1.5 z-10 w-1 -translate-x-1/2 rounded-[2px] bg-white shadow-[0_0_0_1.5px_#0d0d0c]" style={{ left: pct(p.time) }} aria-hidden />
-      </div>
-      {open && (
-        <div className="reveal mt-3 rounded-xl bg-card px-3 py-2">
-          <span className="name flex justify-between text-sm">{STEM_LABEL[open]}{mixActive(m) && <button onClick={() => p.setMix(DEFAULT_MIX)} className="font-medium text-muted">Tout remettre</button>}</span>
-          <Level x={open} />
+    <div className="rounded-xl bg-card px-3 py-2">
+      <div {...slider} className={`relative h-12 cursor-pointer touch-none select-none transition-opacity duration-500 ${p.stemsLoading ? 'opacity-50' : ''}`}>
+        <div className="flex h-full items-center gap-[2px]" aria-hidden>
+          {heights.map((v, i) => {
+            const t = ((i + 0.5) / BARS) * dur
+            const on = from == null || to == null ? t <= p.time : t >= from && t <= to
+            return <i key={i} className={`flex-1 rounded-[1px] transition-[height] duration-500 ${on ? 'bg-ink' : 'bg-ink/25'}`} style={{ height: `${Math.max(7, (v / full) * 100)}%` }} />
+          })}
         </div>
-      )}
+        <Marks start={start} pct={pct} />
+        <span className="pointer-events-none absolute -inset-y-1 z-10 w-1 -translate-x-1/2 rounded-[2px] bg-white shadow-[0_0_0_1.5px_#0d0d0c]" style={{ left: pct(p.time) }} aria-hidden />
+      </div>
     </div>
   )
 }
-const FLAT = Array.from({ length: 72 }, () => 0)
 
-/** Les mêmes réglages en liste, sous la tablature. */
+/** Une bande par instrument, à sa couleur : on la tire pour régler le volume. M coupe, S la laisse seule. */
+export function Bands({ lineup, singers = [], compact = false }: { lineup?: Lineup | null; singers?: string[]; compact?: boolean }) {
+  const p = usePlayer()
+  const look = useMemberLook()
+  const m = p.mix
+  const who = (k: Instrument) => (k === 'voix' ? singers : (lineup?.get(k) ?? []))
+  const key = (on: boolean) => `w-8 shrink-0 rounded-md text-[13px] font-semibold transition-colors duration-300 ${on ? 'bg-ink text-paper' : 'bg-card text-ink'}`
+  return (
+    <div>
+      <ul className="flex flex-col gap-[5px]">
+        {ORDER.map((x) => {
+          const { key: k, color } = stemInstrument(x)
+          const off = stemGain(m, x) === 0
+          return (
+            <li key={x} className={`flex gap-1.5 ${compact ? 'h-8' : 'h-[42px]'}`}>
+              <div className="relative min-w-0 flex-1 overflow-hidden rounded-[10px] bg-[#dcdcd6] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
+                <span className="absolute inset-y-0 left-0 border-r-[3px] border-[#0d0d0c] transition-colors duration-500" style={{ width: `max(3px, ${m.vol[x] * 100}%)`, background: off ? '#c9c9c2' : color }} aria-hidden />
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-between pr-2.5 pl-3" aria-hidden>
+                  <span className={`name text-sm ${off ? 'text-muted line-through' : 'text-[#0d0d0c]'}`}>{STEM_LABEL[x]}</span>
+                  <span className="flex gap-[3px]">{who(k).map((id) => <DotFace key={id} label={look.label(id) ?? '?'} color={look.color(id)} size={compact ? 20 : 23} ring />)}</span>
+                </span>
+                <input type="range" min={0} max={1} step={0.05} value={m.vol[x]} aria-label={`Volume ${STEM_LABEL[x]}`} style={{ touchAction: 'pan-y' }}
+                  onChange={(e) => p.setMix({ ...m, mute: m.mute.filter((y) => y !== x), vol: { ...m.vol, [x]: Number(e.target.value) } })} className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
+              </div>
+              <button onClick={() => p.setMix({ ...m, mute: flip(m.mute, x) })} aria-pressed={m.mute.includes(x)} aria-label={`Couper ${STEM_LABEL[x]}`} title="Couper" className={key(m.mute.includes(x))}>M</button>
+              <button onClick={() => p.setMix({ ...m, solo: flip(m.solo, x) })} aria-pressed={m.solo.includes(x)} aria-label={`${STEM_LABEL[x]} seul`} title="Seul" className={key(m.solo.includes(x))}>S</button>
+            </li>
+          )
+        })}
+      </ul>
+      {mixActive(m) && <button onClick={() => p.setMix(DEFAULT_MIX)} className="reveal mt-1 ml-auto block min-h-8 text-sm text-muted">Tout remettre</button>}
+    </div>
+  )
+}
+
+/** Les mêmes réglages sous la tablature. */
 export function Mixer() {
   const p = usePlayer()
   return (
     <section aria-label="Pistes séparées">
       <StemsSwitch />
-      {p.stemsOn && (
-        <ul className="reveal mt-2 flex flex-col">
-          {ORDER.map((x) => (
-            <li key={x} className="grid grid-cols-[72px_1fr] items-center">
-              <span className="flex items-center gap-1.5 text-[13px] font-semibold"><i className="h-3 w-3 rounded-[3px]" style={{ background: stemInstrument(x).color }} aria-hidden />{STEM_LABEL[x]}</span>
-              <Level x={x} />
-            </li>
-          ))}
-          {mixActive(p.mix) && <li className="text-right"><button onClick={() => p.setMix(DEFAULT_MIX)} className="min-h-8 text-sm text-muted">Tout remettre</button></li>}
-        </ul>
-      )}
+      {p.stemsOn && <div className="reveal mt-2"><Bands compact /></div>}
     </section>
   )
 }

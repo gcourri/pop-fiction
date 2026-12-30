@@ -9,7 +9,7 @@ import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import TabIcon from './TabIcon'
-import { Lanes, StemsSwitch, Timeline } from './PlayerTracks'
+import { Bands, StemsSwitch, Timeline, Wave } from './PlayerTracks'
 import { useLineup } from '../lib/lineup'
 import { useSingers } from '../lib/singers'
 import { useMembers } from '../lib/memberLook'
@@ -157,11 +157,15 @@ export default function PlayerBar() {
 
           <div className="mt-auto">
             {lyricsOn && text && (
-              <div className="reveal mb-4 max-h-[42vh] overflow-y-auto overscroll-contain rounded-xl bg-card p-3.5" tabIndex={0} aria-label="Paroles" role="region">
+              <div className="reveal mb-4 max-h-[34vh] overflow-y-auto overscroll-contain rounded-xl bg-card p-3.5" tabIndex={0} aria-label="Paroles" role="region">
                 <pre className="font-sans text-base leading-relaxed whitespace-pre-wrap">{text}</pre>
               </div>
             )}
-            {p.stemsAvailable && p.stemsOn && !(lyricsOn && text) ? <Lanes lineup={lineup} singers={singing} /> : <div className="rounded-xl bg-card px-4"><Timeline /></div>}
+            {p.stemsAvailable && p.stemsOn ? (
+              <div className="flex flex-col gap-2"><Wave /><Bands lineup={lineup} singers={singing} compact={lyricsOn && Boolean(text)} /></div>
+            ) : (
+              <div className="rounded-xl bg-card px-4"><Timeline /></div>
+            )}
 
             <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center px-0.5">
               <span className="name tabular-nums">{formatDuration(Math.floor(p.time))}</span>
