@@ -1,4 +1,4 @@
-import { ExternalLink, Keyboard, Plus, Repeat } from 'lucide-react'
+import { Keyboard, Plus, Repeat } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type React from 'react'
@@ -72,6 +72,17 @@ export default function PlayerBar() {
   const repeating = passage ? p.abLoop : p.loop !== 'off'
   const repeatLabel = passage ? (p.abLoop ? 'Le passage tourne en boucle' : 'Le passage est joué une seule fois') : LOOP_LABEL[p.loop]
   const text = lyrics?.text
+  // La durée d'un morceau se lit dans son audio (elle sert à la durée des concerts). Elle est notée une seule fois.
+  const { duration } = p
+  const lasting = p.current?.tone != null ? p.current.songId : null
+  useEffect(() => {
+    const sec = Math.round(duration)
+    if (!lasting || sec < 1 || sec > 3600) return
+    const t = window.setTimeout(() => {
+      supabase.from('songs').update({ duration_sec: sec }).eq('id', lasting).is('duration_sec', null).then(() => {})
+    }, 2000)
+    return () => window.clearTimeout(t)
+  }, [lasting, duration])
   /** Touche T : la tablature s'il y en a une, sinon les paroles. */
   const read = () => (tab ? setTabOn(true) : text && setLyricsOn(!lyricsOn))
   useShortcuts({ open, close: () => setOpen(false), repeat, tab: () => (tab && tabOn ? setTabOn(false) : read()), help: () => setHelp(!help) })
@@ -129,7 +140,6 @@ export default function PlayerBar() {
                 {tab ? <button onClick={() => setTabOn(true)} className={`${square} px-3`}>Tablature</button>
                   : <Link to={`/morceau/${c.songId}?voir=tablature`} onClick={() => setOpen(false)} className={`${missing} ${tab === undefined ? 'opacity-0' : ''}`} aria-label="Ajouter une tablature"><Plus className="h-3.5 w-3.5" aria-hidden />Tablature</Link>}
                 {text ? <button onClick={() => setLyricsOn(!lyricsOn)} aria-pressed={lyricsOn} className={`${square} px-3 ${lyricsOn ? 'bg-ink! text-paper' : ''}`}>Paroles</button>
-                  : lyrics?.url ? <a href={lyrics.url} target="_blank" rel="noopener noreferrer" className={`${square} gap-1.5! px-3`}>Paroles<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden /></a>
                   : <Link to={`/morceau/${c.songId}?voir=infos`} onClick={() => setOpen(false)} className={`${missing} ${lyrics ? '' : 'opacity-0'}`} aria-label="Ajouter les paroles"><Plus className="h-3.5 w-3.5" aria-hidden />Paroles</Link>}
               </div>
             )}
@@ -248,12 +258,12 @@ function Popover({ side, up = false, onClose, children }: { side: 'left' | 'righ
 
 /** Paroles enregistrées sur la fiche du morceau. */
 function useLyrics(songId: string | undefined) {
-  const [got, setGot] = useState<{ songId: string; text: string | null; url: string | null } | null>(null)
+  const [got, setGot] = useState<{ songId: string; text: string | null } | null>(null)
   useEffect(() => {
     if (!songId) return
     let on = true
-    supabase.from('songs').select('lyrics_text, lyrics_url').eq('id', songId).maybeSingle().then(({ data }) => {
-      if (on) setGot({ songId, text: data?.lyrics_text ?? null, url: data?.lyrics_url ?? null })
+    supabase.from('songs').select('lyrics_text').eq('id', songId).maybeSingle().then(({ data }) => {
+      if (on) setGot({ songId, text: data?.lyrics_text ?? null })
     })
     return () => { on = false }
   }, [songId])

@@ -7,7 +7,7 @@ import type { SongStatus, SongVersion } from '../lib/types'
 import { EmptyState, Notice, Spinner } from '../components/ui'
 import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Versions'
 import TabPanel from '../components/song/TabPanel'
-import Info, { type SongInfo } from '../components/song/Info'
+import SongLyrics from '../components/song/SongLyrics'
 import Players from '../components/song/Players'
 import ToneRow from '../components/song/ToneRow'
 import { useSingers } from '../lib/singers'
@@ -19,13 +19,16 @@ import Sheet from '../components/Sheet'
 import Thread from '../components/Thread'
 import { threadKey, useChatSettings, useThreads } from '../lib/chat'
 
-interface Song extends SongInfo {
+interface Song {
   id: string
   title: string
   artist: string
   status: SongStatus
   reference_version_id: string | null
   play_semitones: number
+  /** Tonalité de l'original, par exemple « Am ». */
+  key: string | null
+  lyrics_text: string | null
 }
 interface Member { id: string; display_name: string; active: boolean; instruments: string }
 type Tab = 'youtube' | 'audio' | 'tablature' | 'perso' | 'infos' | 'commentaires' | 'concerts'
@@ -79,7 +82,7 @@ export default function SongPage() {
   useEffect(() => {
     if (!id) return
     Promise.all([
-      supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, bpm, duration_sec, notes, lyrics_url, lyrics_text').eq('id', id).maybeSingle(),
+      supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active, instruments'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).eq('thread_key', `s:${id}`),
       supabase.from('performances').select('song_id', { count: 'exact', head: true }).eq('song_id', id),
@@ -135,7 +138,7 @@ export default function SongPage() {
     { key: 'audio', label: 'Audio', sub: shared.some((v) => v.stems_status === 'pret') ? 'Pistes séparées' : nAudio ? `${nAudio} fichier${nAudio > 1 ? 's' : ''}` : 'Aucun fichier' },
     { key: 'tablature', label: 'Tablature', sub: tabFile ? 'Prête' : 'Aucune' },
     { key: 'youtube', label: 'Vidéos', sub: links(nYT) },
-    { key: 'infos', label: 'Paroles', sub: 'Et infos du morceau' },
+    { key: 'infos', label: 'Paroles', sub: song.lyrics_text ? 'Prêtes' : 'Aucune' },
     { key: 'perso', label: 'Perso', sub: nPerso ? `${nPerso} rien que pour toi` : 'Rien que pour toi' },
     ...(counts.concerts ? [{ key: 'concerts' as Tab, label: 'En concert', sub: `${counts.concerts} fois` }] : []),
   ]
@@ -182,7 +185,7 @@ export default function SongPage() {
           {song.artist && <span className="mt-0.5 block text-[1.45rem] text-muted">{song.artist}</span>}
         </h1>
         <div className="flex items-end justify-between gap-3">
-          <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} />
+          <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} onKey={(key) => setSong({ ...song, key })} />
           {listen && (
             <button onClick={() => (player.current?.songId === song.id ? player.toggle() : player.playQueue([listen], 0))} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-ink px-4 font-semibold text-paper">
               {playing ? <Pause className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden /> : <Play className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden />}
@@ -222,7 +225,7 @@ export default function SongPage() {
           {shown === 'audio' && <AudioTab {...common} versions={shared} />}
           {shown === 'tablature' && <TabPanel song={common.song} versions={versions} />}
           {shown === 'perso' && <PersoTab {...common} versions={versions} />}
-          {shown === 'infos' && <Info songId={song.id} info={song} onSaved={(i) => setSong({ ...song, ...i })} />}
+          {shown === 'infos' && <SongLyrics songId={song.id} text={song.lyrics_text} onSaved={(lyrics_text) => setSong({ ...song, lyrics_text })} />}
           {shown === 'commentaires' && <Thread kind="morceau" target={song.id} />}
           {shown === 'concerts' && <Played songId={song.id} />}
         </Sheet>
