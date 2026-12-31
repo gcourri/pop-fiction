@@ -8,6 +8,7 @@ import { toneLabel, toneWords } from '../lib/tone'
 import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
+import Lyrics from './Lyrics'
 import { Bands, StemsSwitch, Timeline, Wave } from './PlayerTracks'
 
 const PlayerTab = lazy(() => import('./PlayerTab'))
@@ -141,11 +142,7 @@ export default function PlayerBar() {
           {p.error && <p className="mb-3 text-red-400">{p.error}</p>}
 
           <div className="mt-auto">
-            {lyricsOn && text && (
-              <div className={`reveal mb-4 ${p.stemsAvailable && p.stemsOn ? 'max-h-[34vh]' : 'max-h-[50vh]'} overflow-y-auto overscroll-contain rounded-xl bg-card p-3.5`} tabIndex={0} aria-label="Paroles" role="region">
-                <pre className="font-sans text-base leading-relaxed whitespace-pre-wrap">{text}</pre>
-              </div>
-            )}
+            {lyricsOn && text && <Lyrics key={c.key} text={text} item={c} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
             {p.stemsAvailable && p.stemsOn ? (
               <div className="flex flex-col gap-2"><Wave /><Bands compact={lyricsOn && Boolean(text)} /></div>
             ) : (

@@ -48,3 +48,12 @@ Réglages facultatifs : `STEMS_BITRATE` (débit des mp3, 96 par défaut), `STEMS
    `audio/<morceau>/stems/<version>/<piste>.mp3` et marque la version `pret`
    (ou `echec` avec la raison).
 3. Il supprime les pistes des fichiers qui ont été retirés du site.
+
+## Paroles qui défilent (`paroles.py`)
+
+Le bouton « Caler sur la musique » du lecteur met les phrases du morceau en file (`lyric_syncs`) et lance le même
+travail GitHub. La partie « paroles » écoute la piste voix et note quand chaque phrase est chantée ; elle signale celles
+qui sont à vérifier. Essai sur 14 chansons libres (567 phrases) : 86 % à moins d'une seconde, 75 des 78 ratées signalées.
+
+Modèle d'écoute : NVIDIA NeMo `stt_multilingual_fastconformer_hybrid_large_pc_blend_eu` (CC-BY-4.0), version ONNX du
+projet sherpa-onnx. Langues : anglais, français, allemand, espagnol.

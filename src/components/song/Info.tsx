@@ -44,7 +44,8 @@ export default function Info({ songId, info, onSaved }: { songId: string; info: 
       duration_sec: duration,
       notes: f.notes.trim() || null,
       lyrics_url: f.lyrics_url.trim() || null,
-      lyrics_text: f.lyrics_text.trim() || null,
+      // Les espaces du début placent les accords : on n'enlève que les lignes vides.
+      lyrics_text: f.lyrics_text.replace(/^(?:[^\S\n]*\n)+/, '').trimEnd() || null,
     }
     setBusy(true)
     const { error } = await supabase.from('songs').update(next).eq('id', songId)
