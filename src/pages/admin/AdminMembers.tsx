@@ -1,3 +1,4 @@
+import { AudioLines, Check, ChevronDown, Music, Ticket, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { resetMemberLook } from '../../lib/memberLook'
 import { callFunction, supabase } from '../../lib/supabase'
@@ -9,7 +10,15 @@ import { instrument, mainInstrument, withMain, type Instrument } from '../../lib
 import { baseInitials } from '../../lib/members'
 import { Avatar, Button, Card, Field, Notice, PageTitle, Spinner } from '../../components/ui'
 
+type Right = 'repertoire' | 'repetitions' | 'concerts'
+const RIGHTS: { key: Right; label: string; text: string; icon: LucideIcon }[] = [
+  { key: 'repertoire', label: 'Répertoire', text: 'Choisir dans le classement, clore un vote, archiver', icon: Music },
+  { key: 'repetitions', label: 'Répétitions', text: 'Proposer et valider les dates, faire le programme', icon: AudioLines },
+  { key: 'concerts', label: 'Concerts', text: 'Créer, ordre des morceaux, qui chante', icon: Ticket },
+]
+
 export default function AdminMembers() {
+  const [rights, setRights] = useState<Record<string, Right[]>>({ b: ['repertoire', 'concerts'], d: ['concerts'] })
   const me = useMe()
   const [members, setMembers] = useState<Profile[] | null>(null)
   const [showInvite, setShowInvite] = useState(false)
@@ -64,30 +73,56 @@ export default function AdminMembers() {
       {showInvite && <AddMemberForm onDone={(text) => { setShowInvite(false); if (text) { setMsg({ kind: 'ok', text }); load() } }} />}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
-      <ul className="flex flex-col gap-2">
-        {active.map((p) => (
-          <li key={p.id}>
-            <Card className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="flex flex-1 items-center gap-3">
+      <ul className="flex flex-col divide-y divide-line rounded-xl bg-card px-3.5">
+        {active.map((p) => {
+          const open = tuning === p.id
+          const mine = rights[p.id] ?? []
+          return (
+            <li key={p.id} className="py-2.5">
+              <button onClick={() => setTuning(open ? null : p.id)} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 text-left">
                 <Avatar id={p.id} name={p.display_name} />
-                <div className="min-w-0">
-                  <p className="font-semibold">
-                    {p.display_name}
-                    {p.role === 'admin' && <span className="ml-2 rounded-md bg-accent-soft px-2 py-0.5 text-sm text-accent-dark">admin</span>}
-                  </p>
-                  <button onClick={() => setTuning(tuning === p.id ? null : p.id)} aria-expanded={tuning === p.id} className="text-left text-muted hover:text-ink">{p.instruments ? instrument(mainInstrument(p.instruments)).label : 'Choisir l’instrument'} <span className="text-ink">{p.instruments ? 'Changer' : ''}</span></button>
-                </div>
-              </div>
-              {p.id !== me.id && (
-                <div className="flex gap-2">
-                  <Button variant="secondary" onClick={() => toggleRole(p)}>{p.role === 'admin' ? 'Retirer admin' : 'Nommer admin'}</Button>
-                  <Button variant="danger" onClick={() => setActive(p, false)}>Ancien membre</Button>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{p.display_name}</span>
+                  <span className="block truncate text-sm text-muted">{p.instruments ? instrument(mainInstrument(p.instruments)).label : 'Instrument à choisir'}</span>
+                </span>
+                <span className="text-right text-sm">{p.role === 'admin' ? <span className="font-semibold">Admin</span> : mine.length === RIGHTS.length ? 'Tout sauf admin' : RIGHTS.filter((r) => mine.includes(r.key)).map((r) => r.label).join(', ')}</span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {open && (
+                <div className="reveal flex flex-col gap-4 pt-3 pb-1.5">
+                  {p.role !== 'admin' && (
+                    <div>
+                      <p className="mb-1.5 text-sm text-muted">Peut gérer</p>
+                      <ul className="flex flex-col gap-1.5">
+                        {RIGHTS.map((r) => {
+                          const on = mine.includes(r.key)
+                          return (
+                            <li key={r.key}>
+                              <button role="switch" aria-checked={on} onClick={() => setRights({ ...rights, [p.id]: on ? mine.filter((x) => x !== r.key) : [...mine, r.key] })} className={`ov flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${on ? 'bg-ink text-paper' : 'bg-ink/[0.05]'}`}>
+                                <r.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+                                <span className="min-w-0 flex-1"><span className="block font-semibold">{r.label}</span><span className={`block text-[13px] leading-snug ${on ? 'text-paper/65' : 'text-muted'}`}>{r.text}</span></span>
+                                {on && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                  <div>
+                    <InstrumentPicker value={p.instruments ? mainInstrument(p.instruments) : null} onChange={(k) => setMain(p, k)} />
+                  </div>
+                  {p.id !== me.id && (
+                    <div className="flex justify-between text-sm">
+                      <button onClick={() => toggleRole(p)} className="min-h-9 font-semibold">{p.role === 'admin' ? 'Retirer admin' : 'Nommer admin'}</button>
+                      <button onClick={() => setActive(p, false)} className="min-h-9 text-red-400">Ancien membre</button>
+                    </div>
+                  )}
                 </div>
               )}
-              {tuning === p.id && <div className="reveal sm:basis-full"><InstrumentPicker value={p.instruments ? mainInstrument(p.instruments) : null} onChange={(k) => setMain(p, k)} /></div>}
-            </Card>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
 
       {former.length > 0 && (
