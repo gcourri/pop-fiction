@@ -3,6 +3,7 @@ import { lookFor } from '../lib/memberLook'
 import InstrumentPicker from '../components/InstrumentPicker'
 import { instrument, type Instrument } from '../lib/instruments'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
 import { callFunction, supabase } from '../lib/supabase'
 import { Avatar, Button, Field, Logo, Notice, Spinner } from '../components/ui'
 
@@ -16,6 +17,7 @@ interface Member {
 type Step = 'loading' | 'setup' | 'password' | 'members'
 
 export default function LoginPage() {
+  const { setJustPicked } = useAuth()
   const [step, setStep] = useState<Step>('loading')
   const [password, setPassword] = useState('')
   const [members, setMembers] = useState<Member[]>([])
@@ -31,6 +33,7 @@ export default function LoginPage() {
   }, [])
 
   async function signInWith(tokenHash: string) {
+    setJustPicked(true)
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
     if (error) setError('La connexion a échoué. Réessaie.')
   }

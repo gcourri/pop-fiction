@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import CodeBoxes from '../../components/CodeBoxes'
-import { Card, Notice, PageTitle } from '../../components/ui'
+import { Card, Logo, Notice, PageTitle } from '../../components/ui'
 
 const CODE = 4
 
@@ -37,12 +37,28 @@ export function AdminUnlock() {
       <Card>
         <form onSubmit={(e) => { e.preventDefault(); if (pin.length >= CODE) void check(pin) }} className="flex flex-col gap-4 py-2 text-center">
           <CodeBoxes key={String(old)} label="Code admin" length={old ? 6 : CODE} value={pin} onChange={type} bad={error !== null} disabled={busy} autoFocus input={input} />
-          <p className={`text-sm ${error ? 'text-red-400' : 'text-muted'}`} role={error ? 'alert' : undefined}>{busy ? 'Vérification…' : error ?? 'Demandé une seule fois sur cet appareil.'}</p>
+          <p className={`text-sm ${error ? 'text-red-400' : 'text-muted'}`} role={error ? 'alert' : undefined}>{busy ? 'Vérification…' : error ?? 'Demandé seulement à la connexion.'}</p>
           {old && <button type="submit" disabled={busy || pin.length < CODE} className="ov min-h-11 rounded-md bg-ink font-semibold text-paper disabled:opacity-40">Valider</button>}
         </form>
       </Card>
       <div className="mt-2 flex flex-col items-center text-sm text-muted">
         <button onClick={() => { setOld(!old); setPin(''); setError(null) }} className="min-h-9 hover:text-ink">{old ? 'Mon code a 4 chiffres' : 'Mon code a 5 ou 6 chiffres'}</button>
+      </div>
+    </div>
+  )
+}
+
+/** Juste après avoir touché son nom à la connexion, quand c'est celui d'un admin. */
+export function AdminLogin() {
+  const { setJustPicked, signOut } = useAuth()
+  const link = 'min-h-9 hover:text-ink'
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+      <Logo className="mb-8 h-28 self-center" />
+      <AdminUnlock />
+      <div className="mt-6 flex flex-col items-center gap-1 text-muted">
+        <button onClick={() => setJustPicked(false)} className={`${link} font-semibold`}>Entrer sans les droits admin</button>
+        <button onClick={() => void signOut()} className={link}>Ce n’est pas moi</button>
       </div>
     </div>
   )
