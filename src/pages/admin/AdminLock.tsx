@@ -1,76 +1,91 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import { Button, Card, Field, Notice, PageTitle } from '../../components/ui'
+import CodeBoxes from '../../components/CodeBoxes'
+import { Card, Notice, PageTitle } from '../../components/ui'
 
-/** Saisie du code admin sur cet appareil. */
+const CODE = 4
+
+/** Saisie du code admin sur cet appareil : il part tout seul au dernier chiffre. */
 export function AdminUnlock() {
   const { refreshAdmin } = useAuth()
   const [pin, setPin] = useState('')
+  /** Les codes créés avant la règle des 4 chiffres peuvent en avoir 5 ou 6. */
+  const [old, setOld] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  async function check(p: string) {
     setBusy(true)
-    setError(null)
-    const { data, error } = await supabase.rpc('unlock_admin', { p_pin: pin })
+    const { data, error } = await supabase.rpc('unlock_admin', { p_pin: p })
+    if (!error && data) return refreshAdmin()
     setBusy(false)
-    if (error) return setError(error.message)
-    if (!data) {
-      setPin('')
-      return setError('Code incorrect.')
-    }
-    await refreshAdmin()
+    setPin('')
+    setError(error ? error.message : 'Code incorrect.')
+    window.setTimeout(() => input.current?.focus(), 0)
+  }
+  function type(v: string) {
+    setError(null)
+    setPin(v)
+    if (!old && v.length === CODE) void check(v)
   }
 
   return (
     <div className="mx-auto max-w-sm">
       <PageTitle>Code admin</PageTitle>
       <Card>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <p className="text-muted">Pour utiliser l’admin sur cet appareil, saisis ton code personnel. Il ne sera plus demandé ici ensuite.</p>
-          <Field label="Code" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,6}" maxLength={6} required autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-          {error && <Notice kind="error">{error}</Notice>}
-          <Button type="submit" disabled={busy || pin.length < 4}>{busy ? 'Vérification…' : 'Déverrouiller'}</Button>
+        <form onSubmit={(e) => { e.preventDefault(); if (pin.length >= CODE) void check(pin) }} className="flex flex-col gap-4 py-2 text-center">
+          <CodeBoxes key={String(old)} label="Code admin" length={old ? 6 : CODE} value={pin} onChange={type} bad={error !== null} disabled={busy} autoFocus input={input} />
+          <p className={`text-sm ${error ? 'text-red-400' : 'text-muted'}`} role={error ? 'alert' : undefined}>{busy ? 'Vérification…' : error ?? 'Demandé une seule fois sur cet appareil.'}</p>
+          {old && <button type="submit" disabled={busy || pin.length < CODE} className="ov min-h-11 rounded-md bg-ink font-semibold text-paper disabled:opacity-40">Valider</button>}
         </form>
       </Card>
-      <p className="mt-3 text-sm text-muted">Code oublié ? Un autre admin ne peut pas le voir : il faut l’effacer depuis Supabase (voir la notice du site), puis en recréer un.</p>
+      <div className="mt-2 flex flex-col items-center text-sm text-muted">
+        <button onClick={() => { setOld(!old); setPin(''); setError(null) }} className="min-h-9 hover:text-ink">{old ? 'Mon code a 4 chiffres' : 'Mon code a 5 ou 6 chiffres'}</button>
+      </div>
     </div>
   )
 }
 
-/** Création (ou changement) du code admin. */
-export function AdminPinForm({ first, onDone }: { first: boolean; onDone?: () => void }) {
+/** Création (ou changement) du code admin : on le tape deux fois, il s'enregistre tout seul. */
+export function AdminPinForm({ first }: { first: boolean }) {
   const { refreshAdmin } = useAuth()
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const firstInput = useRef<HTMLInputElement>(null)
+  const second = useRef<HTMLInputElement>(null)
+  const confirming = pin.length === CODE
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (pin !== again) return setMsg({ kind: 'error', text: 'Les deux codes ne correspondent pas.' })
+  function restart(text: string) {
+    setPin('')
+    setAgain('')
+    setMsg({ kind: 'error', text })
+    window.setTimeout(() => firstInput.current?.focus(), 0)
+  }
+  async function save(v: string) {
+    if (v !== pin) return restart('Les deux codes sont différents. Recommence.')
     setBusy(true)
-    setMsg(null)
-    const { error } = await supabase.rpc('set_my_admin_pin', { p_pin: pin })
+    const { error } = await supabase.rpc('set_my_admin_pin', { p_pin: v })
     setBusy(false)
-    if (error) return setMsg({ kind: 'error', text: error.message })
+    if (error) return restart(error.message)
     setPin('')
     setAgain('')
     setMsg({ kind: 'ok', text: first ? 'Code créé. Retiens-le bien !' : 'Code changé. Tes autres appareils te le redemanderont.' })
     await refreshAdmin()
-    onDone?.()
   }
 
-  const digits = (f: (v: string) => void) => (e: { target: { value: string } }) => f(e.target.value.replace(/\D/g, ''))
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <Field label={first ? 'Choisis un code (4 à 6 chiffres)' : 'Nouveau code (4 à 6 chiffres)'} type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} required value={pin} onChange={digits(setPin)} />
-      <Field label="Retape-le" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} required value={again} onChange={digits(setAgain)} />
+    <div className="flex flex-col gap-3 text-center">
+      <p className="font-semibold">{confirming ? 'Retape-le' : first ? 'Choisis 4 chiffres' : 'Nouveau code'}</p>
+      {confirming
+        ? <CodeBoxes key="b" label="Retape le code" value={again} disabled={busy} autoFocus input={second} onChange={(v) => { setAgain(v); if (v.length === CODE) void save(v) }} />
+        : <CodeBoxes key="a" label={first ? 'Nouveau code admin' : 'Nouveau code'} value={pin} autoFocus={first} input={firstInput} onChange={(v) => { setMsg(null); setPin(v) }} />}
+      {confirming && !busy && <button onClick={() => { setPin(''); setAgain(''); window.setTimeout(() => firstInput.current?.focus(), 0) }} className="min-h-8 text-sm text-muted hover:text-ink">Recommencer</button>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-      <div><Button type="submit" disabled={busy || pin.length < 4}>{first ? 'Créer mon code' : 'Changer mon code'}</Button></div>
-    </form>
+    </div>
   )
 }
 
@@ -79,11 +94,8 @@ export function AdminPinSetup() {
     <div className="mx-auto max-w-sm">
       <PageTitle>Ton code admin</PageTitle>
       <Card>
-        <p className="mb-4 text-muted">
-          Tout le groupe partage le même mot de passe : sans code, n’importe qui pourrait se connecter à ton nom et utiliser l’admin.
-          Choisis un code personnel ; il te sera demandé une fois sur chaque appareil.
-        </p>
         <AdminPinForm first />
+        <p className="mt-4 text-center text-sm text-muted">Le mot de passe du groupe est commun : ce code empêche quelqu’un d’autre d’utiliser l’admin à ton nom.</p>
       </Card>
     </div>
   )

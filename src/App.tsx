@@ -14,9 +14,7 @@ const LibraryPage = lazy(() => import('./pages/LibraryPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 import InactivePage from './pages/InactivePage'
 import NotConfiguredPage from './pages/NotConfiguredPage'
-const AdminHome = lazy(() => import('./pages/admin/AdminHome'))
 const AdminMembers = lazy(() => import('./pages/admin/AdminMembers'))
-const AdminDiscussions = lazy(() => import('./pages/admin/AdminDiscussions'))
 const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
 const DiscussionsPage = lazy(() => import('./pages/DiscussionsPage'))
 const AdminPinSetup = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminPinSetup })))
@@ -72,9 +70,9 @@ export default function App() {
           <Route path="/concert" element={<Navigate to="/concerts" replace />} />
           <Route path="/morceau/:id" element={<SongPage />} />
           <Route path="/profil" element={<ProfilePage />} />
-          <Route path="/admin" element={<AdminOnly><AdminHome /></AdminOnly>} />
-          <Route path="/admin/membres" element={<AdminOnly><AdminMembers /></AdminOnly>} />
-          <Route path="/admin/discussions" element={<AdminOnly><AdminDiscussions /></AdminOnly>} />
+          <Route path="/admin" element={<AdminOnly><AdminMembers /></AdminOnly>} />
+          <Route path="/admin/membres" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/discussions" element={<Navigate to="/admin" replace />} />
           <Route path="/historique" element={<Navigate to="/concerts" replace />} />
           <Route path="/video" element={<Navigate to="/concerts" replace />} />
           <Route path="/admin/concerts" element={<Navigate to="/concerts" replace />} />
