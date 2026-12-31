@@ -31,6 +31,8 @@ begin
     (lea,     'lea@demo.popfiction.test',     'Léa',     'clavier')
   ) as u(id, email, name, instr)
   on conflict (id) do nothing;
+  -- Un compte naît fermé (migration 32) : on ouvre ceux de la démonstration.
+  update public.profiles set active = true where id in (camille, julien, sofia, malik, lea);
 
   update public.profiles set role = 'admin', joined_at = '2024-09-01' where id = camille;
   update public.profiles set joined_at = '2024-09-01' where id in (julien, sofia);

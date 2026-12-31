@@ -10,6 +10,7 @@ name: Séparation des instruments, paroles et accords
 #
 # Réglage nécessaire (Settings → Secrets and variables → Actions → New repository secret) :
 #   SUPABASE_SERVICE_KEY : clé secrète Supabase (sb_secret_… ou service_role).
+# Elle n'est donnée qu'aux étapes qui en ont besoin, jamais à l'installation des outils.
 # L'adresse du projet est déjà là (VITE_SUPABASE_URL, utilisée pour le site).
 on:
   workflow_dispatch:
@@ -25,12 +26,12 @@ jobs:
   decoupage:
     runs-on: ubuntu-latest
     timeout-minutes: 330
-    env:
-      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
     steps:
       - name: Quelque chose à découper ?
         id: file
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           if [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
             echo "Clé SUPABASE_SERVICE_KEY pas encore ajoutée : rien à faire."
@@ -71,18 +72,22 @@ jobs:
 
       - if: steps.file.outputs.todo != '0'
         name: Découpage
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python stems-worker/app.py --once
 
   paroles:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       MODELE: sherpa-onnx-nemo-fast-conformer-ctc-en-de-es-fr-14288
     steps:
       - name: Des paroles à caler ?
         id: file
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           if [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
             echo "Clé SUPABASE_SERVICE_KEY pas encore ajoutée : rien à faire."
@@ -127,21 +132,27 @@ jobs:
           29effa220ddd8fcae96d2d6c78c2e24de4cd9dfaa4ceb86d54dc3d22259c1f93  modele/tokens.txt" | sha256sum --check
 
       - if: steps.file.outputs.todo != '0'
-        name: Calage
+        name: Installation
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q "onnxruntime==1.20.1" "numpy<2.3" requests==2.32.3
-          python stems-worker/paroles.py --once
+
+      - if: steps.file.outputs.todo != '0'
+        name: Calage
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python stems-worker/paroles.py --once
 
   accords:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
     steps:
       - name: Des accords à trouver ?
         id: file
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           if [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
             echo "Clé SUPABASE_SERVICE_KEY pas encore ajoutée : rien à faire."
@@ -165,8 +176,14 @@ jobs:
           python-version: '3.11'
 
       - if: steps.file.outputs.todo != '0'
-        name: Accords
+        name: Installation
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q librosa==0.11.0 "numpy<2" requests==2.32.3
-          python stems-worker/accords.py --once
+
+      - if: steps.file.outputs.todo != '0'
+        name: Accords
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python stems-worker/accords.py --once
