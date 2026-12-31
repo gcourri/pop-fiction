@@ -1,13 +1,3 @@
----
-title: Pop Fiction Pistes
-emoji: 🎚️
-colorFrom: gray
-colorTo: yellow
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Pop Fiction · séparation des instruments
 
 Découpe les fichiers audio déposés sur le site du groupe en six pistes
@@ -30,16 +20,15 @@ Réglages :
 
 Pour lancer à la main : onglet **Actions → Séparation des instruments → Run workflow**.
 
-## Autres façons de le lancer
+## Sur un ordinateur
 
-- Sur un ordinateur : `pip install torch torchaudio demucs requests`, puis
-  `SUPABASE_URL=… SUPABASE_SERVICE_KEY=… python app.py --once`.
-- Serveur permanent (Space Hugging Face Docker, payant depuis 2026) : le `Dockerfile` et
-  l'en-tête de ce fichier sont prêts ; mettre `SUPABASE_URL` et `SUPABASE_SERVICE_KEY` dans
-  les réglages du Space.
+`pip install torch torchaudio demucs requests`, puis
+`SUPABASE_URL=… SUPABASE_SERVICE_KEY=… python app.py --once`.
 
 Réglages facultatifs : `STEMS_BITRATE` (débit des mp3, 96 par défaut), `STEMS_MAX_MINUTES`
 (durée maximale d'un morceau, 15 par défaut).
+
+Les accès à Supabase communs aux trois outils sont dans `commun.py`.
 
 ## Fonctionnement
 
