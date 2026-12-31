@@ -1,14 +1,13 @@
-import { ExternalLink, Keyboard, Repeat, Text } from 'lucide-react'
+import { ExternalLink, Keyboard, Plus, Repeat } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type React from 'react'
 import { formatDuration } from '../lib/format'
 import { rateLabel, ShortcutList, SpeedSlider, TONE_FOR, ToneScope, ToneSlider, useShortcuts, useToneFor } from './PlayerControls'
-import { toneLabel } from '../lib/tone'
+import { toneLabel, toneWords } from '../lib/tone'
 import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
-import TabIcon from './TabIcon'
 import { Bands, StemsSwitch, Timeline, Wave } from './PlayerTracks'
 import { useLineup } from '../lib/lineup'
 import { useSingers } from '../lib/singers'
@@ -17,7 +16,7 @@ import { useMembers } from '../lib/memberLook'
 const PlayerTab = lazy(() => import('./PlayerTab'))
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { off: 'all', all: 'one', one: 'off' }
-type Panel = 'ton' | 'garder' | 'vitesse' | 'lire'
+type Panel = 'ton' | 'garder' | 'vitesse'
 const LOOP_LABEL: Record<LoopMode, string> = { off: 'Pas de boucle', all: 'Boucle sur la liste', one: 'Boucle sur ce morceau' }
 
 function I({ d, className = 'h-6 w-6' }: { d: string; className?: string }) {
@@ -78,14 +77,9 @@ export default function PlayerBar() {
   const repeat = () => (passage ? p.setAbLoop(!p.abLoop) : p.setLoop(p.queue.length > 1 ? LOOP_NEXT[p.loop] : p.loop === 'off' ? 'one' : 'off'))
   const repeating = passage ? p.abLoop : p.loop !== 'off'
   const repeatLabel = passage ? (p.abLoop ? 'Le passage tourne en boucle' : 'Le passage est joué une seule fois') : LOOP_LABEL[p.loop]
-  /** Icône tablature / paroles : ouvre directement s'il n'y a qu'une chose à lire, sinon propose. */
   const text = lyrics?.text
-  const read = () => {
-    if (lyricsOn && text) return setLyricsOn(false)
-    if (tab && !text && !lyrics?.url) return setTabOn(true)
-    if (!tab && text && !lyrics?.url) return setLyricsOn(true)
-    show('lire')
-  }
+  /** Touche T : la tablature s'il y en a une, sinon les paroles. */
+  const read = () => (tab ? setTabOn(true) : text && setLyricsOn(!lyricsOn))
   useShortcuts({ open, close: () => setOpen(false), repeat, tab: () => (tab && tabOn ? setTabOn(false) : read()), help: () => setHelp(!help) })
 
   if (!p.current) return null
@@ -93,7 +87,8 @@ export default function PlayerBar() {
   const canNext = !(p.index + 1 >= p.queue.length && p.loop === 'off')
   const ToneIcon = TONE_FOR[toneFor ?? 'groupe'].icon
   const square = 'flex h-10 items-center justify-center gap-2 rounded-md bg-card font-semibold'
-  const word = tab && (text || lyrics?.url) ? 'À lire' : text || lyrics?.url ? 'Paroles' : 'Tablature'
+  /** Ce qui manque reste à sa place, en gris : le toucher mène à la fiche pour l'ajouter. */
+  const missing = 'flex h-10 items-center gap-1 rounded-md border border-ink/15 px-2.5 text-muted font-semibold'
   const quiet = 'flex h-11 items-center justify-center disabled:opacity-35'
 
   return (
@@ -113,7 +108,7 @@ export default function PlayerBar() {
           <button onClick={() => setOpen(true)} className="min-h-10 min-w-0 flex-1 text-left" aria-label="Ouvrir le lecteur">
             <span className="flex items-center gap-2">
               <span className="name truncate text-base">{c.title}</span>
-              {p.semitones !== 0 && <span className="shrink-0 rounded-[4px] bg-box px-1.5 text-[11px] leading-4 font-semibold" title="Tonalité changée">Ton {toneLabel(p.semitones)}</span>}
+              {p.semitones !== 0 && <span className="shrink-0 rounded-[4px] bg-box px-1.5 text-[11px] leading-4 font-semibold" title="Tonalité changée">Tonalité {toneLabel(p.semitones)}</span>}
             </span>
             <span className="block truncate text-xs text-muted">{p.error ?? (p.loadingTrack ? 'Chargement…' : c.artist)}</span>
           </button>
@@ -128,25 +123,21 @@ export default function PlayerBar() {
         </div>
       ) : tab && tabOn ? (
         <Suspense fallback={null}>
-          <PlayerTab key={c.key} item={c} tab={tab} onReduce={() => setOpen(false)} onHide={() => setTabOn(false)} />
+          <PlayerTab key={c.key} item={c} tab={tab} onReduce={() => setOpen(false)} onHide={() => setTabOn(false)} onLyrics={text ? () => { setTabOn(false); setLyricsOn(true) } : undefined} />
         </Suspense>
       ) : (
         <div className="mx-auto flex min-h-full w-full max-w-lg flex-col px-3.5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="relative flex items-center justify-between gap-2">
             <button onClick={() => setOpen(false)} className={`${square} w-10`} aria-label="Réduire le lecteur"><I d={CHEVRON_DOWN} className="h-5 w-5" /></button>
             {p.queue.length > 1 && <p className="text-muted">{p.index + 1} sur {p.queue.length}</p>}
-            {c.songId ? (
-              <button data-panel onClick={read} aria-expanded={panel === 'lire'} aria-pressed={lyricsOn && Boolean(text)} aria-label="Tablature et paroles" className={`${square} px-3.5 ${lyricsOn && text ? 'bg-ink! text-paper' : ''}`}>
-                {tab || !text ? <TabIcon className="h-4 w-4" /> : <Text className="h-4 w-4" strokeWidth={1.8} aria-hidden />}{word}
-              </button>
-            ) : <span className="w-10" />}
-            {panel === 'lire' && (
-              <Popover side="right" onClose={() => setPanel(null)}>
-                {tab && <button onClick={() => { setPanel(null); setTabOn(true) }} className={READ}><TabIcon className="h-4 w-4 shrink-0" /> Tablature</button>}
-                {text && <button onClick={() => { setPanel(null); setLyricsOn(true) }} className={READ}><Text className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /> Paroles</button>}
-                {lyrics?.url && <a href={lyrics.url} target="_blank" rel="noopener noreferrer" onClick={() => setPanel(null)} className={READ}><ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /> {text ? 'Lien des paroles' : 'Paroles (lien)'}</a>}
-                {!tab && !text && !lyrics?.url && <Link to={`/morceau/${c.songId}`} onClick={() => setOpen(false)} className={`${READ} text-muted`}>Rien pour l’instant. Ajouter sur la fiche</Link>}
-              </Popover>
+            {c.songId && (
+              <div className="flex gap-1.5" role="group" aria-label="À lire">
+                {tab ? <button onClick={() => setTabOn(true)} className={`${square} px-3`}>Tablature</button>
+                  : <Link to={`/morceau/${c.songId}?voir=tablature`} onClick={() => setOpen(false)} className={`${missing} ${tab === undefined ? 'opacity-0' : ''}`} aria-label="Ajouter une tablature"><Plus className="h-3.5 w-3.5" aria-hidden />Tablature</Link>}
+                {text ? <button onClick={() => setLyricsOn(!lyricsOn)} aria-pressed={lyricsOn} className={`${square} px-3 ${lyricsOn ? 'bg-ink! text-paper' : ''}`}>Paroles</button>
+                  : lyrics?.url ? <a href={lyrics.url} target="_blank" rel="noopener noreferrer" className={`${square} gap-1.5! px-3`}>Paroles<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden /></a>
+                  : <Link to={`/morceau/${c.songId}?voir=infos`} onClick={() => setOpen(false)} className={`${missing} ${lyrics ? '' : 'opacity-0'}`} aria-label="Ajouter les paroles"><Plus className="h-3.5 w-3.5" aria-hidden />Paroles</Link>}
+              </div>
             )}
           </div>
 
@@ -158,7 +149,7 @@ export default function PlayerBar() {
 
           <div className="mt-auto">
             {lyricsOn && text && (
-              <div className="reveal mb-4 max-h-[34vh] overflow-y-auto overscroll-contain rounded-xl bg-card p-3.5" tabIndex={0} aria-label="Paroles" role="region">
+              <div className={`reveal mb-4 ${p.stemsAvailable && p.stemsOn ? 'max-h-[34vh]' : 'max-h-[50vh]'} overflow-y-auto overscroll-contain rounded-xl bg-card p-3.5`} tabIndex={0} aria-label="Paroles" role="region">
                 <pre className="font-sans text-base leading-relaxed whitespace-pre-wrap">{text}</pre>
               </div>
             )}
@@ -186,9 +177,9 @@ export default function PlayerBar() {
             <div className="relative mt-3">
               <div className="lead grid h-[84px] grid-cols-[1fr_auto_1fr] items-center rounded-xl px-3">
                 <div className="flex items-center">
-                  <button data-panel onClick={() => show('ton')} aria-expanded={panel === 'ton'} aria-label={`Ton ${toneLabel(p.semitones)}. Toucher pour régler.`} className={`min-w-11 py-2 text-center leading-tight ${p.pitchAvailable ? '' : 'opacity-40'}`}><span className="name block text-lg tabular-nums">{toneLabel(p.semitones)}</span><span className="text-xs text-muted">ton</span></button>
+                  <button data-panel onClick={() => show('ton')} aria-expanded={panel === 'ton'} aria-label={`Tonalité, ${toneWords(p.semitones)}. Toucher pour régler.`} className={`min-w-11 py-2 text-center leading-tight ${p.pitchAvailable ? '' : 'opacity-40'}`}><span className="name block text-lg tabular-nums">{toneLabel(p.semitones)}</span><span className="text-xs text-muted">tonalité</span></button>
                   {toneFor && (
-                    <button data-panel onClick={() => show('garder')} aria-expanded={panel === 'garder'} aria-label={`Ton : ${TONE_FOR[toneFor].label}. Toucher pour changer.`} title={TONE_FOR[toneFor].label} className={`flex h-11 w-8 items-center justify-center ${toneFor === 'essai' ? '' : 'text-muted'}`}>
+                    <button data-panel onClick={() => show('garder')} aria-expanded={panel === 'garder'} aria-label={`Tonalité : ${TONE_FOR[toneFor].label}. Toucher pour changer.`} title={TONE_FOR[toneFor].label} className={`flex h-11 w-8 items-center justify-center ${toneFor === 'essai' ? '' : 'text-muted'}`}>
                       <ToneIcon className="h-4 w-4" strokeWidth={1.8} aria-hidden />
                     </button>
                   )}
@@ -238,7 +229,6 @@ export default function PlayerBar() {
 
 /** In / Out : le mot tant que rien n'est posé, puis le temps. */
 const MARK = 'flex h-8 min-w-10 items-center justify-center rounded-md px-1 text-sm font-semibold tabular-nums'
-const READ = 'flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors duration-500 hover:bg-ink/[0.06]'
 
 /** Petite fenêtre près d'une rangée de boutons ; se ferme en touchant ailleurs ou avec Échap. */
 function Popover({ side, up = false, onClose, children }: { side: 'left' | 'right'; up?: boolean; onClose: () => void; children: React.ReactNode }) {

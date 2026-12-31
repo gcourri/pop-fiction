@@ -46,8 +46,8 @@ export default function LibraryPage() {
 
   return (
     <div>
-      <PageTitle>Morceaux</PageTitle>
-      <Segmented value={tab} onChange={(k) => { setTab(k); setMsg(null) }} label="Morceaux" className="mb-2" options={[{ key: 'cours', label: tab === 'cours' && rows?.length ? `En cours (${rows.length})` : 'En cours' }, { key: 'archives', label: 'Archivés' }]} />
+      <PageTitle>Répertoire</PageTitle>
+      <Segmented value={tab} onChange={(k) => { setTab(k); setMsg(null) }} label="Répertoire" className="mb-2" options={[{ key: 'cours', label: tab === 'cours' && rows?.length ? `En cours (${rows.length})` : 'En cours' }, { key: 'archives', label: 'Archivés' }]} />
       <input
         type="search"
         value={search}

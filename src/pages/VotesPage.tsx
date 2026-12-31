@@ -91,7 +91,7 @@ export default function VotesPage() {
   if (data === null) return <Spinner />
   return (
     <div>
-      <h1 className="sr-only">Votes</h1>
+      <h1 className="sr-only">Propositions</h1>
       {error && <div className="mb-3"><Notice kind="error">{error}</Notice></div>}
       {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
 
@@ -320,7 +320,7 @@ function RankRow({ song, lead, data, onChange, onNotice }: { song: SongRow; lead
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
         {isAdmin && (
-          <button disabled={busy} onClick={() => setStatus('au_travail', 'Choisi depuis le classement', `« ${song.title} » passe en cours : il est dans Morceaux et peut être programmé en répétition.`)}
+          <button disabled={busy} onClick={() => setStatus('au_travail', 'Choisi depuis le classement', `« ${song.title} » passe en cours : il est dans le Répertoire et peut être programmé en répétition.`)}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md disabled:opacity-50 ${lead ? 'bg-ink text-paper' : '-mr-2 text-ink'}`} aria-label={`Passer ${song.title} en cours`} title="Passer en cours">
             <Plus className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden />
           </button>

@@ -1,7 +1,7 @@
 import { Check, Lock, LockOpen, Minus, Plus, RotateCcw, UserLock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MIN_RATE, RATE_STEP, usePlayer } from '../lib/player'
-import { MAX_SEMITONES, toneLabel } from '../lib/tone'
+import { MAX_SEMITONES, toneLabel, toneWords } from '../lib/tone'
 
 export const rateLabel = (r: number) => `${r.toFixed(2).replace(/0$/, '').replace(/,?\.0$/, '').replace('.', ',')}×`
 
@@ -16,21 +16,20 @@ export function SpeedSlider() {
   )
 }
 
-/** Ton : une glissière de −6 à +6 demi-tons, le miroir de la vitesse. */
+/** Tonalité : de −6 à +6 demi-tons, un demi-ton à la fois. */
 export function ToneSlider() {
   const p = usePlayer()
   const n = p.semitones
   const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-ink/[0.08] disabled:opacity-30'
-  if (!p.pitchAvailable) return <p className="py-1.5 text-xs text-muted">Ton fixe : seuls les fichiers déposés sur le site se transposent.</p>
+  if (!p.pitchAvailable) return <p className="py-1.5 text-xs text-muted">Tonalité fixe : seuls les fichiers déposés sur le site se transposent.</p>
   return (
-    <div className="flex items-center gap-2.5 py-1" role="group" aria-label="Tonalité">
-      <button className={step} disabled={n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
-      <div className="min-w-0 flex-1">
-        <input type="range" min={-MAX_SEMITONES} max={MAX_SEMITONES} step={1} value={n} onChange={(e) => p.setSemitones(Number(e.target.value))} aria-label="Tonalité en demi-tons" aria-valuetext={toneLabel(n)} className="block h-6 w-full accent-[var(--color-accent)]" />
-        <div className="flex justify-between text-[10px] text-muted tabular-nums" aria-hidden><span>−{MAX_SEMITONES}</span><span>0</span><span>+{MAX_SEMITONES}</span></div>
+    <div className="px-1 py-1" role="group" aria-label="Tonalité">
+      <div className="flex items-center gap-2.5">
+        <button className={step} disabled={n <= -MAX_SEMITONES} onClick={() => p.setSemitones(n - 1)} aria-label="Baisser d'un demi-ton"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
+        <input type="range" min={-MAX_SEMITONES} max={MAX_SEMITONES} step={1} value={n} onChange={(e) => p.setSemitones(Number(e.target.value))} aria-label="Tonalité en demi-tons" aria-valuetext={toneWords(n)} className="block h-6 min-w-0 flex-1 accent-[var(--color-accent)]" />
+        <button className={step} disabled={n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
       </div>
-      <button className={step} disabled={n >= MAX_SEMITONES} onClick={() => p.setSemitones(n + 1)} aria-label="Monter d'un demi-ton"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
-      <span className="w-7 text-right font-display text-sm font-semibold tabular-nums">{toneLabel(n)}</span>
+      <p className="name mt-1 text-center text-lg leading-tight tabular-nums" aria-hidden>{toneWords(n)}</p>
     </div>
   )
 }
@@ -56,7 +55,7 @@ export function ToneScope({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const songId = p.current?.songId
-  if (!now || !songId) return <p className="py-1.5 text-xs text-muted">Le ton de cet audio ne s’enregistre pas.</p>
+  if (!now || !songId) return <p className="py-1.5 text-xs text-muted">La tonalité de cet audio ne s’enregistre pas.</p>
   const n = p.semitones
 
   async function run(work: () => Promise<boolean>) {
@@ -74,7 +73,7 @@ export function ToneScope({ onDone }: { onDone?: () => void }) {
     groupe: async () => (await p.saveTone(songId, n)) && dropMine(),
   }
   return (
-    <div role="group" aria-label={`Garder le ton ${toneLabel(n)}`}>
+    <div role="group" aria-label={`Garder la tonalité, ${toneWords(n)}`}>
       {(['essai', 'moi', 'groupe'] as const).map((x) => {
         const { icon: Icon, label } = TONE_FOR[x]
         const on = now === x
@@ -91,7 +90,7 @@ export function ToneScope({ onDone }: { onDone?: () => void }) {
         <button disabled={busy} onClick={() => run(async () => { const g = p.groupTone!; if (!(await dropMine())) return false; p.setSemitones(g); return true })}
           className="mt-1 flex min-h-9 w-full items-center gap-2.5 border-t border-line px-2 pt-1 text-left text-xs text-muted hover:text-ink disabled:opacity-50">
           <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-          Revenir au ton du groupe ({toneLabel(p.groupTone)})
+          Revenir à celle du groupe ({toneLabel(p.groupTone)})
         </button>
       )}
       {error && <p className="px-2 py-1 text-xs text-red-400" role="alert">Enregistrement impossible. Réessaie.</p>}
@@ -104,7 +103,7 @@ const SHORTCUTS: [string, string][] = [
   ['← →', 'Reculer / avancer de 5 s'],
   ['Maj ← →', 'Morceau précédent / suivant'],
   ['< >', 'Moins vite / plus vite'],
-  ['− +', 'Baisser / monter le ton'],
+  ['− +', 'Baisser / monter d’un demi-ton'],
   ['I  O', 'Poser In / Out'],
   ['R', 'Répéter (le passage s’il y a In ou Out)'],
   ['T', 'Tablature ou paroles'],

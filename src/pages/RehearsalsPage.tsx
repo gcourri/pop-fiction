@@ -40,6 +40,12 @@ function hours(r: { start_time: string | null; end_time: string | null }) {
   const b = hour(r.end_time)
   return a && b ? `${a} à ${b}` : a ? `à partir de ${a}` : null
 }
+/** Le lieu où le groupe répète le plus souvent. */
+function usualPlace(list: Rehearsal[]) {
+  const count = new Map<string, number>()
+  for (const { place } of list) if (place) count.set(place, (count.get(place) ?? 0) + 1)
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+}
 const isPast = (r: Rehearsal) => r.status === 'confirmee' && r.date < today()
 /** Une date déplacée est signalée pendant deux semaines. */
 const recentlyMoved = (r: Rehearsal) => Boolean(r.previous_date && r.date_changed_at && Date.now() - new Date(r.date_changed_at).getTime() < 14 * 86400000)
@@ -170,7 +176,7 @@ export default function RehearsalsPage() {
         <h1 className="title mb-4">{mode === 'nouvelle' ? 'Proposer une date' : 'Modifier la répétition'}</h1>
         <div className="rounded-xl bg-card p-4">
           {mode === 'nouvelle' ? (
-            <RehearsalForm onCancel={back} onSaved={async (id) => { await reload(); openDates(id, true) }} />
+            <RehearsalForm usual={usualPlace(rehearsals)} onCancel={back} onSaved={async (id) => { await reload(); openDates(id, true) }} />
           ) : (
             <RehearsalForm
               initial={current}
@@ -287,8 +293,8 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
       <li className={`flex min-h-[118px] flex-col justify-between gap-3 rounded-xl bg-card p-3.5 ${past ? 'opacity-75' : ''}`}>
         <button onClick={onToggle} aria-expanded={false} className="block w-full text-left">
           {moved}
-          <span className="name block text-lg leading-tight">{dayTitle(r.date)}</span>
-          <span className="block truncate text-muted">{r.place ?? hours(r)}</span>
+          <span className="name block text-[1.45rem] leading-none">{dayTitle(r.date)}</span>
+          <span className="mt-1.5 block truncate text-xs text-muted">{r.place ?? hours(r)}</span>
         </button>
         {!past && !answers.has(me.id) ? <button onClick={onToggle} className={`${MINE} w-full`}>Répondre</button> : <Dots ids={coming} size={26} />}
       </li>
@@ -298,11 +304,11 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
     <li className={`col-span-2 rounded-xl p-3.5 ${lead ? 'lead pt-4' : 'bg-card'}`}>
       {moved}
       <div className={`grid grid-cols-[1fr_auto] items-start gap-3 ${big ? '' : 'cursor-pointer'}`} onClick={big ? undefined : onToggle}>
-        <h2 className={lead ? 'title' : 'name text-xl leading-tight'}>
+        <h2 className={lead ? 'title' : 'name text-[1.45rem] leading-tight'}>
           {dayTitle(r.date)}
           <span className={`block text-muted ${lead ? '' : 'text-base font-medium tracking-normal'}`}>{past ? '' : inDays(r.date)}</span>
         </h2>
-        <p className="max-w-40 text-right">{r.place}<span className="block text-muted">{hours(r)}</span></p>
+        <p className="max-w-36 pt-1 text-right text-xs leading-snug text-muted">{r.place}<span className="block">{hours(r)}</span></p>
       </div>
       {!past && <div className={`flex ${lead ? 'mt-5' : 'mt-3.5'}`}><Answers members={active} of={of} busy={busy} onAnswer={answer} about={longDay(r.date)} /></div>}
       {past && coming.length > 0 && <div className="mt-3"><Dots ids={coming} /></div>}
@@ -376,7 +382,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
   const [more, setMore] = useState<string | null>(null)
   /** L'admin coche les dates à garder. */
   const [picked, setPicked] = useState<Set<string> | null>(null)
-  const [nd, setNd] = useState({ date: '', place: '' })
+  const [nd, setNd] = useState({ date: '', place: r.place ?? '' })
   const [adding, setAdding] = useState(startAdding)
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
@@ -398,8 +404,6 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
     return o.option_answers.find((x) => x.member_id === id)?.answer
   }
   const everyone = (o: Option) => active.length > 0 && active.every((m) => answerOf(o, m.id) === 'oui')
-  const samePlace = options.every((o) => (o.place ?? r.place) === (options[0]?.place ?? r.place))
-  const sameHours = options.every((o) => hours(o) === hours(options[0]!))
   const chosen = options.filter((o) => picked?.has(o.id))
 
   async function answer(o: Option, a: Answer | null) {
@@ -410,8 +414,8 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
   async function add(e: FormEvent) {
     e.preventDefault()
     if (!nd.date) return
-    if (await rpc('add_rehearsal_option', { p_rehearsal: r.id, p_date: nd.date, p_start: options[0]?.start_time ?? null, p_end: options[0]?.end_time ?? null, p_place: nd.place || null })) {
-      setNd({ date: '', place: '' })
+    if (await rpc('add_rehearsal_option', { p_rehearsal: r.id, p_date: nd.date, p_start: options[0]?.start_time ?? null, p_end: options[0]?.end_time ?? null, p_place: nd.place.trim() && nd.place.trim() !== r.place ? nd.place : null })) {
+      setNd({ date: '', place: r.place ?? '' })
       await onChange()
     }
   }
@@ -435,15 +439,13 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
       <div className="mt-1 mb-3.5 flex items-end justify-between gap-3">
         <h1 className="title text-[2rem]!">Quelles dates te vont&nbsp;?</h1>
         <p className="shrink-0 text-right text-muted">
-          {samePlace && (options[0]?.place ?? r.place) && <span className="block max-w-36 text-ink">{options[0]?.place ?? r.place}</span>}
-          {sameHours && options[0] && hours(options[0]) && <span className="block">{hours(options[0])}</span>}
           {r.deadline && <span className="block">avant le {shortDay(r.deadline)}</span>}
         </p>
       </div>
       {error && <div className="mb-2"><Notice kind="error">{error}</Notice></div>}
       <ul className="stagger flex flex-col gap-1.5">
         {options.map((o) => {
-          const extra = [!samePlace && (o.place ?? r.place), !sameHours && hours(o)].filter(Boolean).join(', ')
+          const where = [o.place ?? r.place, hours(o)].filter(Boolean).join(', ')
           const on = picked?.has(o.id)
           return (
             <li key={o.id} id={`d-${o.id}`} className={`rounded-xl p-2 transition-colors duration-500 ${everyone(o) ? 'lead' : 'bg-card'}`}>
@@ -459,7 +461,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
                 </button>
                 <Answers compact members={active} of={(id) => answerOf(o, id)} busy={busy} onAnswer={(a) => answer(o, a)} about={longDay(o.date)} />
               </div>
-              {extra && <p className="px-1.5 pt-1.5 text-sm text-muted">{extra}</p>}
+              {where && <p className="truncate px-1.5 pt-1.5 text-xs text-muted">{where}</p>}
               {more === o.id && !picked && (
                 <div className="reveal flex gap-1.5 pt-2">
                   <button onClick={() => navigate(`/discussions/${threadKey('repetition', r.id)}`, { state: { draft: `${longDay(o.date)} : ` } })} className={`${GREY} gap-2`}><MessageCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden /> En discuter</button>
@@ -487,7 +489,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
       {isAdmin && adding && !picked && options.length < MAX_DATES && (
         <form ref={form} onSubmit={add} className="reveal mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-card p-3">
           <Field label="Nouvelle date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
-          <Field label="Autre lieu" maxLength={200} placeholder={r.place ?? ''} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
+          <Field label="Lieu" maxLength={200} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
           <button type="submit" disabled={busy} className="flex h-9 w-9 items-center justify-center rounded-md bg-ink text-paper" aria-label="Ajouter cette date"><Plus className="h-4 w-4" aria-hidden /></button>
         </form>
       )}
@@ -572,13 +574,13 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
 }
 
 /** Créer ou modifier une répétition (admin) : une date, ou plusieurs dates à choisir ensemble. */
-function RehearsalForm({ initial, onSaved, onCancel, onDeleted }: { initial?: Rehearsal; onSaved: (id: string) => void; onCancel: () => void; onDeleted?: () => void }) {
+function RehearsalForm({ initial, usual = '', onSaved, onCancel, onDeleted }: { initial?: Rehearsal; /** Le lieu habituel, déjà rempli. */ usual?: string; onSaved: (id: string) => void; onCancel: () => void; onDeleted?: () => void }) {
   const fixing = initial?.status === 'a_fixer'
   const [f, setF] = useState({
     date: initial?.date ?? '',
     start: initial?.start_time?.slice(0, 5) ?? '20:00',
     end: initial?.end_time?.slice(0, 5) ?? '23:00',
-    place: initial?.place ?? '',
+    place: initial ? (initial.place ?? '') : usual,
     deadline: initial?.deadline ?? '',
   })
   const [busy, setBusy] = useState(false)

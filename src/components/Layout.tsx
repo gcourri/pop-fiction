@@ -13,8 +13,8 @@ import { usePending } from '../lib/pending'
 
 const NAV = [
   { to: '/', label: 'Répétitions', icon: AudioLines, end: true },
-  { to: '/votes', label: 'Votes', icon: Vote, end: false },
-  { to: '/morceaux', label: 'Morceaux', icon: Music, end: false },
+  { to: '/votes', label: 'Propositions', icon: Vote, end: false },
+  { to: '/morceaux', label: 'Répertoire', icon: Music, end: false },
   { to: '/concerts', label: 'Concerts', icon: Ticket, end: false },
   { to: '/discussions', label: 'Discussions', icon: MessageCircle, end: false },
 ]

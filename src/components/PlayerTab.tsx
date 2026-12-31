@@ -1,4 +1,4 @@
-import { ChevronDown, Pause, Play, Repeat, SlidersVertical } from 'lucide-react'
+import { ChevronDown, Pause, Play, Repeat, SlidersVertical, Text } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePlayer, type QueueItem } from '../lib/player'
 import { isPlaced, place, useTabFile, useTabSync, useTrack, type SongTab } from '../lib/songTab'
@@ -9,13 +9,13 @@ import TabIcon from './TabIcon'
 import TabView from './TabView'
 import { Mixer, Timeline } from './PlayerTracks'
 import { rateLabel, SpeedSlider, ToneScope, ToneSlider } from './PlayerControls'
-import { toneLabel } from '../lib/tone'
+import { toneLabel, toneWords } from '../lib/tone'
 
 type Panel = 'reglages' | 'vitesse' | 'ton' | 'pistes' | 'caler'
 const EMPTY = { auto: null, tone: 0, taps: [], shift: 0, quality: 'ok' as const }
 
 /** Lecteur agrandi avec la tablature : elle prend la place, les commandes se resserrent en bas. */
-export default function PlayerTab({ item, tab, onReduce, onHide }: { item: QueueItem; tab: SongTab; onReduce: () => void; onHide: () => void }) {
+export default function PlayerTab({ item, tab, onReduce, onHide, onLyrics }: { item: QueueItem; tab: SongTab; onReduce: () => void; onHide: () => void; /** Absent : ce morceau n'a pas de paroles sur le site. */ onLyrics?: () => void }) {
   const p = usePlayer()
   const { file, failed } = useTabFile(tab)
   const { sync, busy, error, save, retry } = useTabSync(tab, file, item)
@@ -99,6 +99,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
           </button>
         </div>
         {strung.length > 1 && <div className="hidden gap-1.5 lg:flex">{instruments}</div>}
+        {onLyrics && <button onClick={onLyrics} className={ring} aria-label="Voir les paroles" title="Paroles"><Text className="h-4 w-4" strokeWidth={1.8} aria-hidden /></button>}
         <button onClick={onHide} className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-paper" aria-label="Cacher la tablature" aria-pressed><TabIcon className="h-4 w-4" /></button>
       </header>
 
@@ -126,7 +127,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
                   {strung.length > 1 && <Row label="Instrument">{instruments}</Row>}
                   {track && <Row label="Accordage"><span className="text-sm text-muted">{[...track.strings].reverse().join(' ')}{track.capo ? ` · capo ${track.capo}` : ''}</span></Row>}
                   {placed && <Row label="Boucle"><button onClick={toggleLoop} className={tabChip(Boolean(loop))}>{loop ? `Mesures ${number(loop[0])} à ${number(loop[1])} ✕` : 'Choisir les mesures'}</button></Row>}
-                  <Row label="Quand le ton change">
+                  <Row label="Quand la tonalité change">
                     <button onClick={() => set({ keep: false })} aria-pressed={!keep} className={tabChip(!keep)}>Adapter</button>
                     <button onClick={() => set({ keep: true })} aria-pressed={keep} className={tabChip(keep)}>{gap ? trick : 'Capo'}</button>
                   </Row>
@@ -146,7 +147,7 @@ export default function PlayerTab({ item, tab, onReduce, onHide }: { item: Queue
             <button onClick={toggleLoop} disabled={!placed && !looping} aria-pressed={looping || picking != null} aria-label={looping ? 'Enlever la boucle' : 'Boucle sur des mesures'} className={`${key(looping || picking != null)} disabled:opacity-35`}><Repeat className="h-4 w-4" strokeWidth={1.6} aria-hidden /></button>
             <button onClick={() => show('vitesse')} aria-expanded={panel === 'vitesse'} aria-label={`Vitesse ${rateLabel(p.rate)}`} className={`${key(p.rate !== 1 || panel === 'vitesse')} tabular-nums`}>{rateLabel(p.rate)}</button>
             <button onClick={p.toggle} aria-label={p.playing ? 'Pause' : 'Lecture'} className="ov flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-paper">{p.playing ? <Pause className="h-[18px] w-[18px] fill-current" strokeWidth={0} aria-hidden /> : <Play className="ml-0.5 h-[18px] w-[18px] fill-current" strokeWidth={0} aria-hidden />}</button>
-            <button onClick={() => show('ton')} aria-expanded={panel === 'ton'} disabled={!p.pitchAvailable} className={`${key(p.semitones !== 0 || panel === 'ton')} whitespace-nowrap disabled:opacity-35`}>Ton {toneLabel(p.semitones)}</button>
+            <button onClick={() => show('ton')} aria-expanded={panel === 'ton'} disabled={!p.pitchAvailable} className={`${key(p.semitones !== 0 || panel === 'ton')} whitespace-nowrap disabled:opacity-35`} aria-label={`Tonalité, ${toneWords(p.semitones)}`}>Tonalité {toneLabel(p.semitones)}</button>
             <button onClick={() => show('pistes')} aria-expanded={panel === 'pistes'} disabled={!p.stemsAvailable} aria-label="Pistes séparées" className={`${key(p.stemsAvailable && (p.stemsOn || panel === 'pistes'))} disabled:opacity-35`}><SlidersVertical className="h-4 w-4" strokeWidth={1.6} aria-hidden /></button>
           </div>
         </div>

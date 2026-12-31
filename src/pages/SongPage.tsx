@@ -109,7 +109,7 @@ export default function SongPage() {
 
   if (song === undefined) return <Spinner />
   if (song === null)
-    return <EmptyState title="Morceau introuvable" action={<Link to="/morceaux" className="font-semibold text-accent-dark">Retour aux morceaux</Link>} />
+    return <EmptyState title="Morceau introuvable" action={<Link to="/morceaux" className="font-semibold text-accent-dark">Retour au répertoire</Link>} />
 
   async function setStatus(status: SongStatus, note: string) {
     setError(null)
