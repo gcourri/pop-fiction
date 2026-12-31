@@ -12,7 +12,7 @@ const BOX: { a: Answer; label: string }[] = [
 
 /**
  * Trois réponses, et dans chacune les pastilles de ceux qui l'ont choisie. Toucher une case y met la mienne ;
- * la retoucher l'enlève. Les autres, tant qu'ils n'ont pas répondu, sont avec « Peut-être ».
+ * la retoucher l'enlève. Qui n'a pas répondu n'apparaît nulle part.
  */
 export default function Answers({ members, of, onAnswer, busy = false, compact = false, about }: {
   members: { id: string; display_name: string }[]
@@ -31,8 +31,8 @@ export default function Answers({ members, of, onAnswer, busy = false, compact =
     <div className="flex min-w-0 flex-1 gap-1.5" role="group" aria-label={`Réponses, ${about}`}>
       {BOX.map(({ a, label }) => {
         const on = mine === a
-        const here = members.filter((m) => of(m.id) === a || (a === 'peut_etre' && m.id !== me.id && !of(m.id)))
-        const who = here.map((m) => (of(m.id) ? m.display_name : `${m.display_name} (pas encore répondu)`)).join(', ')
+        const here = members.filter((m) => of(m.id) === a)
+        const who = here.map((m) => m.display_name).join(', ')
         return (
           <button key={a} type="button" disabled={busy || !onAnswer} aria-pressed={on} onClick={() => onAnswer?.(on ? null : a)}
             aria-label={`${label}${who ? ` : ${who}` : ''}`} title={who || label}

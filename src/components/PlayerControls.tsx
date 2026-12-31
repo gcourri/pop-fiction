@@ -5,19 +5,13 @@ import { MAX_SEMITONES, toneLabel } from '../lib/tone'
 
 export const rateLabel = (r: number) => `${r.toFixed(2).replace(/0$/, '').replace(/,?\.0$/, '').replace('.', ',')}×`
 
-/** Vitesse : une glissière de 0,5× à 1×, par pas de 0,05. */
+/** Vitesse : une glissière sur toute la largeur, et la vitesse choisie en dessous. */
 export function SpeedSlider() {
   const p = usePlayer()
-  const step = 'ov flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-ink/[0.08] disabled:opacity-30'
   return (
-    <div className="flex items-center gap-2.5 py-1" role="group" aria-label="Vitesse">
-      <button className={step} disabled={p.rate <= MIN_RATE} onClick={() => p.setRate(p.rate - RATE_STEP)} aria-label="Moins vite"><Minus className="h-3.5 w-3.5" aria-hidden /></button>
-      <div className="min-w-0 flex-1">
-        <input type="range" min={MIN_RATE} max={1} step={RATE_STEP} value={p.rate} onChange={(e) => p.setRate(Number(e.target.value))} aria-label="Vitesse de lecture" aria-valuetext={rateLabel(p.rate)} className="block h-6 w-full accent-[var(--color-accent)]" />
-        <div className="flex justify-between text-[10px] text-muted tabular-nums" aria-hidden><span>0,5×</span><span>1×</span></div>
-      </div>
-      <button className={step} disabled={p.rate >= 1} onClick={() => p.setRate(p.rate + RATE_STEP)} aria-label="Plus vite"><Plus className="h-3.5 w-3.5" aria-hidden /></button>
-      <span className="w-12 text-right font-display text-sm font-semibold tabular-nums">{rateLabel(p.rate)}</span>
+    <div className="px-1 py-1" role="group" aria-label="Vitesse">
+      <input type="range" min={MIN_RATE} max={1} step={RATE_STEP} value={p.rate} onChange={(e) => p.setRate(Number(e.target.value))} aria-label="Vitesse de lecture" aria-valuetext={rateLabel(p.rate)} className="block h-6 w-full accent-[var(--color-accent)]" />
+      <p className="name mt-1 text-center text-lg leading-tight tabular-nums" aria-hidden>{rateLabel(p.rate)}</p>
     </div>
   )
 }
