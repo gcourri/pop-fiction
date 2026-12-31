@@ -94,7 +94,7 @@ function ThreadList() {
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           {t && <span className="text-xs text-muted">{when(t.last_at)}</span>}
-          {t?.unread ? <span className="h-2.5 w-2.5 rounded-full bg-me" aria-label={`${t.unread} non lu${t.unread > 1 ? 's' : ''}`} /> : <span className="h-2" />}
+          {t?.unread ? <span className="h-2.5 w-2.5 rounded-full bg-tab" aria-label={`${t.unread} non lu${t.unread > 1 ? 's' : ''}`} /> : <span className="h-2" />}
         </span>
       </Link>
     </li>

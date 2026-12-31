@@ -14,8 +14,8 @@
   --color-accent-dark: #0d0d0c;
   --color-accent-soft: #ecece7;
   --color-outline: #0d0d0c;
-  /* Ma couleur : ce que j'ai choisi, ou ce qui attend ma réponse. */
-  --color-me: var(--me);
+  /* La couleur de l'onglet ouvert (src/lib/tabs.ts). */
+  --color-tab: var(--tab);
   --font-display: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-sm: 7px;
@@ -52,7 +52,7 @@ body {
 }
 
 html { background: var(--color-paper); }
-:root { --me: #c3c3bb; }
+:root { --tab: #c3c3bb; }
 
 /* Le bloc noir : un seul par page, « regarde ici d'abord ». Tout ce qu'il contient passe en clair. */
 .lead {
@@ -211,24 +211,14 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 
 /* ------------------------------------------------------- calques au survol */
 
-/* Menu principal : une barre noire au-dessus de la page ouverte (à gauche sur ordinateur). */
-.navlink { position: relative; }
-.navlink::before {
-  content: '';
-  position: absolute;
-  top: -1.5px;
-  left: 22%;
-  right: 22%;
-  height: 4px;
-  background: var(--color-ink);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 450ms var(--ease-soft), transform 450ms var(--ease-soft);
-}
-.navlink[aria-current='page']::before { opacity: 1; transform: none; }
+/* Menu principal : l'onglet ouvert porte sa couleur, derrière l'icône (toute la ligne sur ordinateur). */
+.navicon { display: flex; align-items: center; justify-content: center; width: 46px; height: 27px; border-radius: 9px; transition: background-color 450ms var(--ease-soft); }
+.navlink[data-on] .navicon { background: var(--c); }
 @media (min-width: 1024px) {
   :root { --nav-h: 0px; --nav-space: 0px; }
-  .navlink::before { inset: 6px auto 6px -12px; width: 4px; height: auto; transform: scaleY(0.4); }
+  .navlink { border-radius: 9px; }
+  .navlink[data-on] { background: var(--c); }
+  .navlink .navicon, .navlink[data-on] .navicon { width: auto; height: auto; background: none; }
 }
 
 /* Petits éléments communs : sur-titres, morceau en cours, égaliseur. */

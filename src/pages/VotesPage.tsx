@@ -34,7 +34,7 @@ interface Data {
 const NOTES = [0, 1, 2, 3, 4, 5] as const
 const comma = (n: number) => n.toFixed(1).replace('.', ',')
 const GREY = 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-md bg-box px-3.5 text-sm font-semibold text-ink disabled:opacity-60'
-const MINE = 'inline-flex min-h-9 shrink-0 items-center justify-center rounded-md bg-me px-3.5 text-sm font-semibold text-[#0d0d0c]'
+const MINE = 'inline-flex min-h-9 shrink-0 items-center justify-center rounded-md bg-tab px-3.5 text-sm font-semibold text-[#0d0d0c]'
 
 export default function VotesPage() {
   const me = useMe()
@@ -144,7 +144,7 @@ function Notes({ title, mine, busy, onRate }: { title: string; mine?: number; bu
         const on = mine === n
         return (
           <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => !on && onRate(n)}
-            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on || mine === undefined ? 'bg-me text-[#0d0d0c]' : 'bg-box text-ink'}`}>
+            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on || mine === undefined ? 'bg-tab text-[#0d0d0c]' : 'bg-box text-ink'}`}>
             {n}
           </button>
         )

@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
 import { Avatar, Logo, Spinner } from './ui'
@@ -7,11 +7,11 @@ import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
 import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
 import { useUnreadThreads } from '../lib/chat'
-import { useMemberLook } from '../lib/memberLook'
+import { TAB_COLOR, tabOf, type Tab } from '../lib/tabs'
 import { usePending } from '../lib/pending'
 
 
-const NAV = [
+const NAV: { to: Tab; label: string; icon: typeof Music; end: boolean }[] = [
   { to: '/', label: 'Répétitions', icon: AudioLines, end: true },
   { to: '/votes', label: 'Propositions', icon: Vote, end: false },
   { to: '/morceaux', label: 'Répertoire', icon: Music, end: false },
@@ -20,10 +20,10 @@ const NAV = [
 ]
 
 
-function Badge({ n, label }: { n: number; label: string }) {
+function Badge({ n, label, on }: { n: number; label: string; /** Onglet ouvert : noir, pour se lire sur sa couleur. */ on: boolean }) {
   if (!n) return null
   return (
-    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-me px-1 text-[10.5px] leading-none font-bold text-[#0d0d0c]" aria-label={label}>
+    <span className={`flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10.5px] leading-none font-bold ${on ? 'bg-ink text-paper' : 'bg-[var(--c)] text-[#0d0d0c]'}`} aria-label={label}>
       {n}
     </span>
   )
@@ -87,10 +87,9 @@ export default function Layout() {
 function Shell() {
   const { current } = usePlayer()
   const pending = usePending()
-  const me = useMe()
-  const mine = useMemberLook().color(me.id)
-  // Ma couleur sert partout à dire « moi » ou « à toi de répondre ».
-  useEffect(() => { if (mine) document.documentElement.style.setProperty('--me', mine) }, [mine])
+  const tab = tabOf(useLocation().pathname)
+  // La couleur de l'onglet ouvert sert dans toute la page.
+  useLayoutEffect(() => { document.documentElement.style.setProperty('--tab', tab ? TAB_COLOR[tab] : '#c3c3bb') }, [tab])
   const unread = useUnreadThreads()
   const badge: Record<string, { n: number; label: string }> = {
     '/': { n: pending.rehearsals, label: `${pending.rehearsals} répétition${pending.rehearsals > 1 ? 's' : ''} sans ta réponse` },
@@ -111,13 +110,15 @@ function Shell() {
               key={n.to}
               to={n.to}
               end={n.end}
-              className={({ isActive }) =>
-                `navlink relative flex flex-col items-center justify-center gap-1 text-[9.5px] min-[360px]:text-[10.8px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-[15px] font-semibold ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`
+              style={{ '--c': TAB_COLOR[n.to] } as React.CSSProperties}
+              data-on={tab === n.to || undefined}
+              className={() =>
+                `navlink relative flex flex-col items-center justify-center gap-1 text-[9.5px] min-[360px]:text-[10.8px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-[15px] font-semibold ${tab === n.to ? 'text-ink' : 'text-muted hover:text-ink'}`
               }
             >
-              <n.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
+              <span className="navicon"><n.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden /></span>
               <span>{n.label}</span>
-              {badge[n.to] && <span className="absolute top-2 left-1/2 ml-1.5 lg:static lg:ml-auto"><Badge {...badge[n.to]!} /></span>}
+              {badge[n.to] && <span className="absolute top-1 left-1/2 ml-2.5 lg:static lg:ml-auto"><Badge {...badge[n.to]!} on={tab === n.to} /></span>}
             </NavLink>
           ))}
         </nav>
