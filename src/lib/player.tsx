@@ -163,6 +163,26 @@ export async function buildQueue(songs: { id: string; title: string; artist: str
   return { items, skipped: songs.length - items.length }
 }
 
+const LAST_KEY = 'popfiction-lecteur'
+/** Au retour sur le site : la dernière liste écoutée sur cet appareil, sinon le répertoire en cours. */
+async function lastQueue(): Promise<{ items: QueueItem[]; start: number }> {
+  type Song = { id: string; title: string; artist: string }
+  const cols = 'id, title, artist'
+  let saved: { ids: string[]; id: string } | null = null
+  try {
+    saved = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null')
+  } catch { /* stockage indisponible */ }
+  if (Array.isArray(saved?.ids) && saved.ids.length) {
+    const { ids, id } = saved
+    const { data } = await supabase.from('songs').select(cols).in('id', ids)
+    const found = new Map(((data ?? []) as Song[]).map((s) => [s.id, s]))
+    const { items } = await buildQueue(ids.flatMap((x) => found.get(x) ?? []))
+    if (items.length) return { items, start: Math.max(0, items.findIndex((it) => it.songId === id)) }
+  }
+  const { data } = await supabase.from('songs').select(cols).eq('status', 'au_travail').order('title')
+  return { items: (await buildQueue((data ?? []) as Song[])).items, start: 0 }
+}
+
 /** Le son d'un autre site ne peut être retravaillé que s'il l'autorise : on s'en tient aux fichiers du site et de Supabase. */
 function canProcess(source: Source) {
   if (source.path) return true
@@ -241,6 +261,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const stemGraph = useRef<{ gains: Record<Stem, GainNode>; bus: GainNode } | null>(null)
   const stemFiles = useRef<{ key: string; urls: string[]; abort: AbortController; done: Promise<void> } | null>(null)
   const srcRef = useRef<string | null>(null)
+  /** Le lien d'un fichier du groupe n'est valable qu'une heure. */
+  const signedAt = useRef(0)
   const autoplay = useRef(true)
   /** Ce que l'utilisateur veut : lecture ou pause. Les arrêts internes (déplacement des pistes) n'y touchent pas. */
   const wantPlay = useRef(false)
@@ -683,6 +705,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Le morceau part tout de suite ; ses pistes séparées prennent le relais dès qu'elles sont prêtes.
       const a = wanted(false) === 'fx' ? fx.current! : plain.current!
       audio.current = a
+      signedAt.current = Date.now()
+      // Morceau seulement préparé : on lit sa durée sans télécharger tout le fichier.
+      a.preload = wantPlay.current ? 'auto' : 'metadata'
       a.src = src!
       a.playbackRate = live.current.rate
       setLoadingTrack(false)
@@ -696,6 +721,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Recharger seulement quand la piste change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.key, index, queue])
+
+  // Le lecteur reste à l'écran longtemps : à l'arrêt, le lien du fichier est renouvelé avant d'expirer.
+  useEffect(() => {
+    const renew = async () => {
+      const it = live.current.queue[live.current.index]
+      const a = audio.current
+      const old = srcRef.current
+      if (document.hidden || !it?.source.path || !a || !old || wantPlay.current || moving.current || inStems()) return
+      if (Date.now() - signedAt.current < 50 * 60 * 1000) return
+      signedAt.current = Date.now()
+      const { data } = await supabase.storage.from(it.source.bucket ?? 'audio').createSignedUrl(it.source.path, 3600)
+      if (!data?.signedUrl) { signedAt.current = 0; return }
+      if (srcRef.current !== old || audio.current !== a) return
+      srcRef.current = data.signedUrl
+      if (wantPlay.current) return
+      const t = a.currentTime
+      a.src = data.signedUrl
+      a.playbackRate = live.current.rate
+      if (t > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = t }, { once: true })
+    }
+    const timer = window.setInterval(renew, 60 * 1000)
+    document.addEventListener('visibilitychange', renew)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', renew)
+    }
+  }, [])
 
   // Boucle : « timeupdate » n'arrive que 4 fois par seconde, la musique débordait après le Out.
   useEffect(() => {
@@ -726,6 +778,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setQueue(items)
     setIndex(Math.min(Math.max(start, 0), items.length - 1))
   }, [])
+
+  // Toujours un morceau dans le lecteur : on y remet ce qu'on écoutait, à l'arrêt.
+  useEffect(() => {
+    let alive = true
+    lastQueue().then(({ items, start }) => {
+      if (alive && !live.current.queue.length) cue(items, start)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [cue])
+  useEffect(() => {
+    if (!playing || !queue[index]) return
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify({ ids: queue.map((q) => q.songId), id: queue[index]!.songId }))
+    } catch { /* stockage indisponible */ }
+  }, [playing, queue, index])
 
   const playQueue = useCallback((items: QueueItem[], start = 0) => {
     if (!items.length) return
