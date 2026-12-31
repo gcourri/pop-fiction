@@ -1,7 +1,8 @@
-import { Check, Pencil } from 'lucide-react'
+import { Check, Pencil, Volume2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { barRuns, barStarts, beatAt, chordName, nextChords, noteNames, setChord, type ChordGrid, type ChordsJob } from '../lib/chords'
+import { useChordSound } from '../lib/chordSound'
 import { usePlayer } from '../lib/player'
 
 const chip = (on: boolean) => `ov min-h-8 rounded-md px-2.5 text-sm font-semibold disabled:opacity-40 ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
@@ -76,6 +77,8 @@ function Grid({ job, grid }: { job: ChordsJob; grid: ChordGrid }) {
   const starts = useMemo(() => barStarts(grid), [grid])
   const bars = useMemo(() => starts.map((s) => barRuns(grid, s)), [grid, starts])
   const beat = useBeat(grid)
+  const [heard, setHeard] = useState(false)
+  const sound = useChordSound(grid, heard)
   const bar = beat < 0 ? -1 : Math.floor((beat - starts[0]!) / 4)
   const inBar = beat < 0 ? -1 : (beat - starts[0]!) % 4
 
@@ -111,7 +114,11 @@ function Grid({ job, grid }: { job: ChordsJob; grid: ChordGrid }) {
   const part = edit && PARTS.find((x) => x.key === edit.part)!
   const span = edit && part ? { from: Math.max(0, starts[edit.bar]! + part.from), to: Math.min(grid.chords.length, starts[edit.bar]! + part.to) } : null
   const chosen = span ? (grid.chords[span.from] ?? -1) : -1
-  const put = (c: number) => span && save(setChord(grid, span.from, span.to, c))
+  const put = (c: number) => {
+    if (!span) return
+    save(setChord(grid, span.from, span.to, c))
+    sound.preview(c)
+  }
   /** « note » est celle qu'on lit à l'écran, donc déjà transposée. */
   const putNote = (note: number) => put((((note - tone) % 12) + 12) % 12 + (chosen > 11 ? 12 : 0))
 
@@ -170,7 +177,8 @@ function Grid({ job, grid }: { job: ChordsJob; grid: ChordGrid }) {
         </div>
       ) : (
         <div className="flex min-h-12 shrink-0 items-center gap-1.5 border-t border-ink/10 px-2.5 py-2 text-sm">
-          <span className="flex-1 px-1.5">{pending && !lost ? <Pending /> : error ? <span className="text-xs text-red-400" role="alert">{error}</span> : lost ? <button onClick={() => void request()} className={chip(false)}>Relancer la recherche</button> : null}</span>
+          <button onClick={() => { sound.start(); setHeard(!heard) }} aria-pressed={heard} title="Jouer les accords par-dessus la musique" className={`${chip(heard)} flex shrink-0 items-center gap-1.5`}><Volume2 className="h-4 w-4" strokeWidth={1.9} aria-hidden />Entendre</button>
+          <span className="min-w-0 flex-1 px-1.5">{pending && !lost ? <Pending /> : error ? <span className="text-xs text-red-400" role="alert">{error}</span> : lost ? <button onClick={() => void request()} className={chip(false)}>Relancer la recherche</button> : null}</span>
           <button onClick={() => open(Math.max(0, bar))} aria-label="Corriger les accords" title="Corriger les accords" className="ov flex h-8 w-9 items-center justify-center rounded-md bg-ink/[0.07]"><Pencil className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>
         </div>
       )}
