@@ -1,12 +1,12 @@
 import { useMemberLook } from '../lib/memberLook'
 
 /** La pastille d'un membre : ses initiales sur la couleur de son instrument. Toujours pleine, la même partout,
- *  et jamais posée sur une case colorée. Seule exception, les bandes du lecteur : `ring` y ajoute un filet fin. */
-export function DotFace({ label, color, size, ring = false }: { label: string; color?: string; size: number; ring?: boolean }) {
+ *  et jamais posée sur une case colorée. */
+export function DotFace({ label, color, size }: { label: string; color?: string; size: number }) {
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full leading-none text-[#0d0d0c]"
-      style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.39), fontWeight: 650, background: color ?? '#c3c3bb', boxShadow: ring ? '0 0 0 1px #fff' : undefined }}
+      style={{ width: size, height: size, fontSize: size * (label.length > 2 ? 0.32 : 0.39), fontWeight: 650, background: color ?? '#c3c3bb' }}
       aria-hidden
     >
       {label}

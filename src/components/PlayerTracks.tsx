@@ -1,12 +1,9 @@
 import { useRef } from 'react'
 import type React from 'react'
 import { formatDuration } from '../lib/format'
-import { INSTRUMENTS, stemInstrument, type Instrument } from '../lib/instruments'
-import type { Lineup } from '../lib/lineup'
-import { useMemberLook } from '../lib/memberLook'
+import { INSTRUMENTS, stemInstrument } from '../lib/instruments'
 import { usePlayer } from '../lib/player'
 import { DEFAULT_MIX, mixActive, STEM_LABEL, stemGain, type Stem } from '../lib/stems'
-import { DotFace } from './MemberDot'
 import { Segmented } from './ui'
 
 /** Même ordre que partout : voix, guitare, basse, batterie, clavier, autres. */
@@ -118,26 +115,21 @@ export function Wave() {
 }
 
 /** Une bande par instrument, à sa couleur : on la tire pour régler le volume. M coupe, S la laisse seule. */
-export function Bands({ lineup, singers = [], compact = false }: { lineup?: Lineup | null; singers?: string[]; compact?: boolean }) {
+export function Bands({ compact = false }: { compact?: boolean }) {
   const p = usePlayer()
-  const look = useMemberLook()
   const m = p.mix
-  const who = (k: Instrument) => (k === 'voix' ? singers : (lineup?.get(k) ?? []))
   const key = (on: boolean) => `w-8 shrink-0 rounded-md text-[13px] font-semibold transition-colors duration-300 ${on ? 'bg-ink text-paper' : 'bg-card text-ink'}`
   return (
     <div>
       <ul className="flex flex-col gap-[5px]">
         {ORDER.map((x) => {
-          const { key: k, color } = stemInstrument(x)
+          const { color } = stemInstrument(x)
           const off = stemGain(m, x) === 0
           return (
             <li key={x} className={`flex gap-1.5 ${compact ? 'h-8' : 'h-[42px]'}`}>
               <div className="relative min-w-0 flex-1 overflow-hidden rounded-[10px] bg-[#dcdcd6] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
                 <span className="absolute inset-y-0 left-0 border-r-[3px] border-[#0d0d0c] transition-colors duration-500" style={{ width: `max(3px, ${m.vol[x] * 100}%)`, background: off ? '#c9c9c2' : color }} aria-hidden />
-                <span className="pointer-events-none absolute inset-0 flex items-center justify-between pr-2.5 pl-3" aria-hidden>
-                  <span className={`name text-sm ${off ? 'text-muted line-through' : 'text-[#0d0d0c]'}`}>{STEM_LABEL[x]}</span>
-                  <span className="flex gap-[3px]">{who(k).map((id) => <DotFace key={id} label={look.label(id) ?? '?'} color={look.color(id)} size={compact ? 20 : 23} ring />)}</span>
-                </span>
+                <span className={`name pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm ${off ? 'text-muted line-through' : 'text-[#0d0d0c]'}`} aria-hidden>{STEM_LABEL[x]}</span>
                 <input type="range" min={0} max={1} step={0.05} value={m.vol[x]} aria-label={`Volume ${STEM_LABEL[x]}`} style={{ touchAction: 'pan-y' }}
                   onChange={(e) => p.setMix({ ...m, mute: m.mute.filter((y) => y !== x), vol: { ...m.vol, [x]: Number(e.target.value) } })} className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
               </div>

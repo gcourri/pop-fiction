@@ -9,9 +9,6 @@ import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import { Bands, StemsSwitch, Timeline, Wave } from './PlayerTracks'
-import { useLineup } from '../lib/lineup'
-import { useSingers } from '../lib/singers'
-import { useMembers } from '../lib/memberLook'
 
 const PlayerTab = lazy(() => import('./PlayerTab'))
 
@@ -51,10 +48,6 @@ export default function PlayerBar() {
   const [panel, setPanel] = useState<Panel | null>(null)
   const show = (x: Panel) => setPanel(panel === x ? null : x)
   const toneFor = useToneFor()
-  const songId = open ? p.current?.songId : undefined
-  const { lineup } = useLineup(songId, useMembers())
-  const { singers } = useSingers(songId ? [songId] : [])
-  const singing = (songId && singers?.get(songId)) || []
   const songKey = p.current?.key
   useEffect(() => setPanel(null), [songKey, open])
   useEffect(() => onOpenPlayerTab(() => { setTabOn(true); setOpenRaw(true) }), [])
@@ -154,7 +147,7 @@ export default function PlayerBar() {
               </div>
             )}
             {p.stemsAvailable && p.stemsOn ? (
-              <div className="flex flex-col gap-2"><Wave /><Bands lineup={lineup} singers={singing} compact={lyricsOn && Boolean(text)} /></div>
+              <div className="flex flex-col gap-2"><Wave /><Bands compact={lyricsOn && Boolean(text)} /></div>
             ) : (
               <div className="rounded-xl bg-card px-4"><Timeline /></div>
             )}
