@@ -6,6 +6,7 @@ import { formatDuration } from '../lib/format'
 import { rateLabel, ShortcutList, SpeedSlider, TONE_FOR, ToneScope, ToneSlider, useShortcuts, useToneFor } from './PlayerControls'
 import { toneLabel, toneWords } from '../lib/tone'
 import { usePlayer, type LoopMode } from '../lib/player'
+import { useChords } from '../lib/chords'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import Lyrics from './Lyrics'
@@ -48,7 +49,8 @@ export default function PlayerBar() {
   const lyrics = useLyrics(open ? p.current?.songId : undefined)
   const [lyricsOn, setLyricsOn] = useState(false)
   const [chordsOn, setChordsOn] = useState(false)
-  const reading = (lyricsOn && Boolean(lyrics?.text)) || chordsOn
+  const chords = useChords(open && p.current?.songId ? (p.current.key.split(':')[1] ?? null) : null)
+  const grid = chordsOn ? (chords.job?.value ?? null) : null
   const [panel, setPanel] = useState<Panel | null>(null)
   const show = (x: Panel) => setPanel(panel === x ? null : x)
   const toneFor = useToneFor()
@@ -75,6 +77,8 @@ export default function PlayerBar() {
   const repeating = passage ? p.abLoop : p.loop !== 'off'
   const repeatLabel = passage ? (p.abLoop ? 'Le passage tourne en boucle' : 'Le passage est joué une seule fois') : LOOP_LABEL[p.loop]
   const text = lyrics?.text
+  /** Accords et paroles ensemble : les accords passent en bande au-dessus du texte. */
+  const showLyrics = lyricsOn && Boolean(text) && (!chordsOn || grid !== null)
   // La durée d'un morceau se lit dans son audio (elle sert à la durée des concerts). Elle est notée une seule fois.
   const { duration } = p
   const lasting = p.current?.tone != null ? p.current.songId : null
@@ -136,11 +140,11 @@ export default function PlayerBar() {
       ) : (
         <div className="mx-auto flex min-h-full w-full max-w-lg flex-col px-3.5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="relative flex items-center justify-between gap-2">
-            <button onClick={() => setOpen(false)} className={`${square} w-10`} aria-label="Réduire le lecteur"><I d={CHEVRON_DOWN} className="h-5 w-5" /></button>
-            {p.queue.length > 1 && <p className="text-muted">{p.index + 1} sur {p.queue.length}</p>}
+            <button onClick={() => setOpen(false)} className={`${square} w-10 shrink-0`} aria-label="Réduire le lecteur"><I d={CHEVRON_DOWN} className="h-5 w-5" /></button>
+            {p.queue.length > 1 && <p className="whitespace-nowrap text-muted max-[389px]:hidden">{p.index + 1} sur {p.queue.length}</p>}
             {c.songId && (
-              <div className="flex gap-1.5" role="group" aria-label="À lire">
-                <button onClick={() => setChordsOn(!chordsOn)} aria-pressed={chordsOn} className={`${square} px-3 ${chordsOn ? 'bg-ink! text-paper' : ''}`}>Accords</button>
+              <div className="flex gap-1.5 max-[359px]:gap-1 max-[359px]:text-sm max-[359px]:*:px-2" role="group" aria-label="À lire">
+                <button onClick={() => setChordsOn(!chordsOn)} aria-pressed={chordsOn} className={chordsOn ? `${square} bg-ink! px-3 text-paper` : chords.job && !chords.job.value ? missing : `${square} px-3`}>{!chordsOn && chords.job && !chords.job.value && <Plus className="h-3.5 w-3.5" aria-hidden />}Accords</button>
                 {tab ? <button onClick={() => setTabOn(true)} className={`${square} px-3`}>Tablature</button>
                   : <Link to={`/morceau/${c.songId}?voir=tablature`} onClick={() => setOpen(false)} className={`${missing} ${tab === undefined ? 'opacity-0' : ''}`} aria-label="Ajouter une tablature"><Plus className="h-3.5 w-3.5" aria-hidden />Tablature</Link>}
                 {text ? <button onClick={() => setLyricsOn(!lyricsOn)} aria-pressed={lyricsOn} className={`${square} px-3 ${lyricsOn ? 'bg-ink! text-paper' : ''}`}>Paroles</button>
@@ -156,10 +160,10 @@ export default function PlayerBar() {
           {p.error && <p className="mb-3 text-red-400">{p.error}</p>}
 
           <div className="mt-auto">
-            {chordsOn && !(lyricsOn && text) && <Chords className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
-            {lyricsOn && text && <Lyrics key={c.key} text={text} item={c} strip={chordsOn} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
+            {chordsOn && !showLyrics && c.songId && <Chords key={c.key} job={chords} songId={c.songId} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
+            {showLyrics && text && <Lyrics key={c.key} text={text} item={c} strip={grid} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
             {p.stemsAvailable && p.stemsOn ? (
-              <div className="flex flex-col gap-2"><Wave /><Bands compact={reading} /></div>
+              <div className="flex flex-col gap-2"><Wave /><Bands compact={showLyrics || chordsOn} /></div>
             ) : (
               <div className="rounded-xl bg-card px-4"><Timeline /></div>
             )}

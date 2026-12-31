@@ -57,3 +57,11 @@ qui sont à vérifier. Essai sur 14 chansons libres (567 phrases) : 86 % à moin
 
 Modèle d'écoute : NVIDIA NeMo `stt_multilingual_fastconformer_hybrid_large_pc_blend_eu` (CC-BY-4.0), version ONNX du
 projet sherpa-onnx. Langues : anglais, français, allemand, espagnol.
+
+## Grille d'accords (`accords.py`)
+
+Le bouton « Trouver les accords » du lecteur met l'audio en file (`chord_grids`) et lance le même travail GitHub. La
+partie « accords » écoute les pistes : la batterie donne les temps, la basse la fondamentale, la guitare et les claviers
+le majeur ou le mineur. Pas de modèle à télécharger. Seulement des accords majeurs et mineurs ; les temps où elle hésite
+sont marqués d'un « ? ». Essai sur 8 morceaux fabriqués, pistes séparées automatiquement : 95 % du temps juste. Pas
+encore mesuré sur de vrais enregistrements, plus difficiles.

@@ -4,12 +4,13 @@ import { lineAt, matchLines, parseLyrics, pieces, placeLine, sungLines, type Lyr
 import { useLyricSync } from '../lib/lyricSync'
 import { usePlayer, type QueueItem } from '../lib/player'
 import { ChordStrip } from './Chords'
+import type { ChordGrid } from '../lib/chords'
 
 const CHORDS = 'paroles-accords'
 const chip = (on: boolean) => `ov min-h-8 rounded-md px-2.5 text-sm font-semibold disabled:opacity-40 ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
 
 /** Les paroles dans le lecteur : elles défilent avec la musique une fois calées. */
-export default function Lyrics({ text, item, className, strip = false }: { text: string; item: QueueItem; className: string; strip?: boolean }) {
+export default function Lyrics({ text, item, className, strip = null }: { text: string; item: QueueItem; className: string; strip?: ChordGrid | null }) {
   const p = usePlayer()
   const { sync, pending, lost, busy, error, request, save } = useLyricSync(item.key.split(':')[1] ?? null)
   const lines = useMemo(() => parseLyrics(text), [text])
@@ -92,7 +93,7 @@ export default function Lyrics({ text, item, className, strip = false }: { text:
   const auto = p.stemsAvailable && !pending
   return (
     <section aria-label="Paroles" className={`reveal flex flex-col overflow-hidden rounded-xl bg-card ${className}`}>
-      {strip && <ChordStrip />}
+      {strip && <ChordStrip grid={strip} />}
       <div ref={box} onWheel={hold} onTouchMove={hold} tabIndex={0} role="group" aria-label="Texte des paroles" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         {lines.map((l, i) => (
           <Row
@@ -136,7 +137,7 @@ export default function Lyrics({ text, item, className, strip = false }: { text:
                   <button onClick={start} className={chip(!auto && !lost)}>{auto || lost ? 'À la main' : 'Caler à la main'}</button>
                 </span>
               )}
-            {hasChords && <button onClick={flipChords} aria-pressed={chordsOn} aria-label="Accords" title={chordsOn ? 'Cacher les accords' : 'Montrer les accords'} className={`ov flex h-8 w-9 items-center justify-center rounded-md ${chordsOn ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`}><Music2 className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>}
+            {hasChords && <button onClick={flipChords} aria-pressed={chordsOn} aria-label="Accords dans le texte" title={chordsOn ? 'Cacher les accords' : 'Montrer les accords'} className={`ov flex h-8 w-9 items-center justify-center rounded-md ${chordsOn ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`}><Music2 className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>}
             {placed && <button onClick={start} aria-label="Corriger le calage" title="Corriger le calage" className="ov flex h-8 w-9 items-center justify-center rounded-md bg-ink/[0.07]"><Pencil className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>}
           </>
         )}

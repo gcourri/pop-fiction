@@ -1,11 +1,12 @@
-name: Séparation des instruments et calage des paroles
+name: Séparation des instruments, paroles et accords
 
 # Lancé par le bouton « Séparer les pistes » du site (via Supabase, jeton GitHub rangé dans
 # le coffre-fort Supabase), ou à la main (Run workflow). Découpe les fichiers en attente en
 # pistes (voix, batterie, basse, guitare, piano, autres) avec Demucs et les range dans le
 # stockage Supabase (voir stems-worker/app.py). Aucun passage automatique.
 # Le bouton « Caler sur la musique » lance le même travail : la partie « paroles » place chaque
-# phrase sur la piste voix (voir stems-worker/paroles.py).
+# phrase sur la piste voix (voir stems-worker/paroles.py). Le bouton « Trouver les accords » aussi :
+# la partie « accords » écoute les instruments (voir stems-worker/accords.py).
 #
 # Réglage nécessaire (Settings → Secrets and variables → Actions → New repository secret) :
 #   SUPABASE_SERVICE_KEY : clé secrète Supabase (sb_secret_… ou service_role).
@@ -131,3 +132,41 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q "onnxruntime==1.20.1" "numpy<2.3" requests==2.32.3
           python stems-worker/paroles.py --once
+
+  accords:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - name: Des accords à trouver ?
+        id: file
+        run: |
+          if [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "Clé SUPABASE_SERVICE_KEY pas encore ajoutée : rien à faire."
+            echo "todo=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          AUTH=(-H "apikey: $SUPABASE_SERVICE_KEY")
+          case "$SUPABASE_SERVICE_KEY" in eyJ*) AUTH+=(-H "Authorization: Bearer $SUPABASE_SERVICE_KEY");; esac
+          N=$(curl --fail --silent --show-error "${AUTH[@]}" \
+            "$SUPABASE_URL/rest/v1/chord_grids?select=version_id&status=in.(en_attente,en_cours)&limit=1" | grep -o '"version_id"' | wc -l)
+          echo "Grilles en attente : $N"
+          echo "todo=$N" >> "$GITHUB_OUTPUT"
+
+      - if: steps.file.outputs.todo != '0'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: stems-worker
+
+      - if: steps.file.outputs.todo != '0'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - if: steps.file.outputs.todo != '0'
+        name: Accords
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          pip install -q librosa==0.11.0 "numpy<2" requests==2.32.3
+          python stems-worker/accords.py --once

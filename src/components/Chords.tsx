@@ -1,102 +1,179 @@
-import { Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, Pencil } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { barRuns, barStarts, beatAt, chordName, nextChords, noteNames, setChord, type ChordGrid, type ChordsJob } from '../lib/chords'
 import { usePlayer } from '../lib/player'
 
-export interface Chord { from: number; to: number; c: number; sure: boolean }
-export interface Grid { beats: number[]; first: number; chords: Chord[] }
-const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
-export const chordName = (c: number, tone: number) => NAMES[(((c % 12) + tone) % 12 + 12) % 12] + (c > 11 ? 'm' : '')
-const load = (): Grid | null => JSON.parse(localStorage.getItem('maquette-accords') ?? 'null')
-const chip = (on: boolean) => `ov flex h-10 items-center justify-center rounded-md text-sm font-semibold ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
+const chip = (on: boolean) => `ov min-h-8 rounded-md px-2.5 text-sm font-semibold disabled:opacity-40 ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
+const key = (on: boolean) => `ov flex h-9 items-center justify-center rounded-md text-sm font-semibold ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
 
-function useAt(g: Grid) {
+/** Temps en cours, suivi image par image. */
+function useBeat(g: ChordGrid) {
   const { now } = usePlayer()
-  const [b, setB] = useState(0)
+  const [beat, setBeat] = useState(() => beatAt(g.beats, now()))
   useEffect(() => {
     let raf = 0
     const step = () => {
-      const t = now() + 0.05
-      let i = 0
-      while (i + 1 < g.beats.length && g.beats[i + 1]! <= t) i++
-      setB(i)
+      setBeat(beatAt(g.beats, now() + 0.05))
       raf = requestAnimationFrame(step)
     }
     step()
     return () => cancelAnimationFrame(raf)
   }, [g, now])
-  return b
+  return beat
 }
-const at = (g: Grid, b: number) => { const m = (g.beats[b]! + (g.beats[b + 1] ?? g.beats[b]! + 1)) / 2; return g.chords.findIndex((c) => c.from <= m && m < c.to) }
 
-/** Bande au-dessus des paroles : l'accord joué et les suivants. */
-export function ChordStrip() {
-  const [g] = useState(load)
-  return g && <Strip g={g} />
-}
-function Strip({ g }: { g: Grid }) {
-  const p = usePlayer()
-  const i = at(g, useAt(g))
+/** Au-dessus des paroles : l'accord joué, puis les suivants. */
+export function ChordStrip({ grid }: { grid: ChordGrid }) {
+  const { semitones } = usePlayer()
+  const names = useMemo(() => noteNames(grid.chords, semitones), [grid.chords, semitones])
+  const beat = useBeat(grid)
   return (
-    <div className="flex items-center gap-1.5 border-b border-ink/10 px-2.5 py-2">
-      {g.chords.slice(i, i + 5).map((c, k) => <span key={c.from} className={`flex h-9 min-w-12 items-center justify-center rounded-md px-2 text-lg font-semibold ${k ? 'text-ink/40' : 'bg-ink text-paper'}`}>{chordName(c.c, p.semitones)}</span>)}
+    <div aria-label="Accords" role="group" className="flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-ink/10 px-2.5 py-2">
+      {nextChords(grid, beat, 5).map((c, i) => <span key={i} aria-current={i === 0 || undefined} className={`flex h-9 min-w-12 shrink-0 items-center justify-center rounded-md px-2 text-lg font-semibold tracking-[-0.02em] ${i ? 'text-ink/45' : 'bg-ink text-paper'}`}>{chordName(c, semitones, names)}</span>)}
     </div>
   )
 }
 
-export default function Chords({ className }: { className: string }) {
-  const [g] = useState(load)
-  return g && <View g={g} className={className} />
-}
-function View({ g, className }: { g: Grid; className: string }) {
+/** Les accords dans le lecteur : une case par mesure, qui avance avec la musique. */
+export default function Chords({ job, songId, className }: { job: ChordsJob; songId: string; className: string }) {
   const p = usePlayer()
-  const big = localStorage.getItem('maquette-vue') === 'grand'
-  const [edit, setEdit] = useState<number | null>(null)
-  const [fixing, setFixing] = useState(false)
-  const b = useAt(g)
-  const bars: number[] = []
-  for (let i = g.first; i < g.beats.length - 1; i += 4) bars.push(i)
-  const bar = Math.floor((b - g.first) / 4)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = box.current, row = el?.querySelector<HTMLElement>(`[data-bar="${bar}"]`)
-    if (el && row && !fixing) el.scrollTo({ top: row.offsetTop - el.clientHeight * 0.33, behavior: 'smooth' })
-  }, [bar, fixing])
-  const i = at(g, b), cur = g.chords[i]
-  const of = (k: number) => { const l: { c: Chord; n: number; held: boolean }[] = []; for (let j = k; j < Math.min(k + 4, g.beats.length - 1); j++) { const c = g.chords[at(g, j)]; if (!c) continue; const last = l[l.length - 1]; if (last?.c === c) last.n++; else l.push({ c, n: 1, held: j === k && k > 0 && g.chords[at(g, k - 1)] === c }) } return l }
-  const sel = edit != null ? of(bars[edit]!)[0]?.c : null
+  const { job: got, pending, lost, busy, error, request } = job
+  const grid = got?.value ?? null
+  const waiting = pending && !lost
   return (
-    <section aria-label="Accords" className={`reveal flex flex-col overflow-hidden rounded-xl bg-card ${className}`}>
-      {big ? (
-        <div className="flex flex-1 flex-col justify-between p-4">
-          <div className="flex items-end justify-between gap-3">
-            <span className="text-[7rem] leading-[0.8] font-semibold tracking-[-0.06em]">{cur && chordName(cur.c, p.semitones)}</span>
-            <span className="flex gap-1.5 pb-1">{cur && Array.from({ length: 4 }, (_, k) => <span key={k} className={`h-2.5 w-2.5 rounded-full ${k <= (b - g.first) % 4 ? 'bg-ink' : 'bg-ink/15'}`} />)}</span>
-          </div>
-          <div className="grid grid-cols-4 gap-1.5">{g.chords.slice(i + 1, i + 5).map((c, k) => <span key={c.from} className={`flex h-14 items-center rounded-md bg-ink/[0.06] px-3 text-2xl font-semibold ${k ? 'text-ink/45' : ''}`}>{chordName(c.c, p.semitones)}</span>)}</div>
+    <section aria-label="Grille d’accords" className={`reveal flex flex-col overflow-hidden rounded-xl bg-card has-[[data-corriger]]:h-[54vh]! ${className}`}>
+      {grid ? <Grid job={job} grid={grid} /> : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center">
+          {!got ? null : waiting ? <Pending />
+            : p.stemsAvailable ? (
+              <>
+                {got.status === 'echec' && <p className="text-muted">Aucun accord trouvé cette fois.</p>}
+                <button onClick={() => void request()} disabled={busy} className="ov min-h-11 rounded-md bg-ink px-4 font-semibold text-paper disabled:opacity-40">{busy ? 'Lancement…' : got.status === 'echec' || lost ? 'Réessayer' : 'Trouver les accords'}</button>
+              </>
+            ) : <Link to={`/morceau/${songId}?voir=audio`} className="ov flex min-h-11 items-center rounded-md bg-ink/[0.07] px-4 font-semibold">Séparer d’abord les pistes</Link>}
+          {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
         </div>
-      ) : (
-        <div ref={box} className="relative min-h-0 flex-1 overflow-y-auto p-2.5">
-          <div className="grid grid-cols-4 gap-1.5">
-            {bars.map((k, n) => {
-              const on = fixing ? edit === n : bar === n
-              return (
-                <button key={k} data-bar={n} onClick={() => (fixing ? setEdit(n) : p.seek(g.beats[k]!))} className={`relative flex h-14 items-center overflow-hidden rounded-md text-xl font-semibold tracking-[-0.03em] ${on ? 'bg-ink text-paper' : 'bg-ink/[0.06]'}`}>
-                  {of(k).map((x, m, all) => <span key={m} style={{ flex: x.n }} className={`text-left whitespace-nowrap ${all.length > 1 ? 'pl-2 text-base' : 'pl-3'} ${x.held ? 'opacity-35' : ''}`}>{chordName(x.c.c, p.semitones)}{!x.c.sure && <sup className="ml-px text-[11px] opacity-55">?</sup>}</span>)}
-                  {on && !fixing && <span className="absolute inset-x-2 bottom-1.5 flex gap-1">{[0, 1, 2, 3].map((q) => <span key={q} className={`h-[3px] flex-1 rounded-full ${q <= (b - g.first) % 4 ? 'bg-paper' : 'bg-paper/25'}`} />)}</span>}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {fixing && sel ? (
-        <div className="flex flex-col gap-1.5 border-t border-ink/10 p-2.5">
-          <div className="grid grid-cols-6 gap-1.5">{NAMES.map((n, k) => <button key={n} className={chip(((sel.c % 12) + p.semitones + 12) % 12 === k)}>{n}</button>)}</div>
-          <div className="flex gap-1.5"><button className={`${chip(sel.c < 12)} flex-1`}>Majeur</button><button className={`${chip(sel.c > 11)} flex-1`}>Mineur</button><button onClick={() => { setFixing(false); setEdit(null) }} className={`${chip(false)} px-4`}>Terminé</button></div>
-        </div>
-      ) : (
-        <div className="flex min-h-12 items-center justify-end border-t border-ink/10 px-2.5 py-2"><button onClick={() => { setFixing(true); setEdit(Math.max(0, bar)) }} aria-label="Corriger les accords" className="ov flex h-8 w-9 items-center justify-center rounded-md bg-ink/[0.07]"><Pencil className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button></div>
       )}
     </section>
+  )
+}
+
+const Pending = () => <span className="flex items-center gap-2 text-sm text-muted" role="status"><span className="pulse-soft h-1.5 w-1.5 shrink-0 rounded-full bg-ink" aria-hidden />Recherche en cours, quelques minutes</span>
+
+type Part = 'tout' | 'debut' | 'fin'
+const PARTS: { key: Part; label: string; from: number; to: number }[] = [
+  { key: 'tout', label: 'Mesure', from: 0, to: 4 },
+  { key: 'debut', label: 'Début', from: 0, to: 2 },
+  { key: 'fin', label: 'Fin', from: 2, to: 4 },
+]
+
+function Grid({ job, grid }: { job: ChordsJob; grid: ChordGrid }) {
+  const p = usePlayer()
+  const { pending, lost, error, request, save } = job
+  const tone = p.semitones
+  const names = useMemo(() => noteNames(grid.chords, tone), [grid.chords, tone])
+  const starts = useMemo(() => barStarts(grid), [grid])
+  const bars = useMemo(() => starts.map((s) => barRuns(grid, s)), [grid, starts])
+  const beat = useBeat(grid)
+  const bar = beat < 0 ? -1 : Math.floor((beat - starts[0]!) / 4)
+  const inBar = beat < 0 ? -1 : (beat - starts[0]!) % 4
+
+  /** Mesure qu'on corrige ; null : lecture normale. */
+  const [edit, setEdit] = useState<{ bar: number; part: Part } | null>(null)
+  const [again, setAgain] = useState(false)
+  const fixing = edit !== null
+
+  // La mesure en cours reste au tiers de la hauteur ; si on fait défiler soi-même, elle attend un peu.
+  const box = useRef<HTMLDivElement>(null)
+  const touched = useRef(0)
+  const row = Math.floor((edit?.bar ?? bar) / 4)
+  useEffect(() => {
+    const el = box.current
+    if (!el || row < 0 || Date.now() < touched.current) return
+    const cell = el.querySelector<HTMLElement>(`[data-bar="${row * 4}"]`)
+    if (!cell) return
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ top: cell.offsetTop - el.clientHeight * 0.3, behavior: calm ? 'auto' : 'smooth' })
+  }, [row, fixing])
+  const hold = () => { touched.current = Date.now() + 4000 }
+
+  function open(i: number, runs = bars[i]!) {
+    const s = starts[i]!
+    setEdit({ bar: i, part: runs.length > 1 && runs.some((r) => r.from === s + 2) ? 'debut' : 'tout' })
+  }
+  function onBar(i: number, half: Part) {
+    if (fixing) return setEdit({ bar: i, part: bars[i]!.length > 1 ? half : 'tout' })
+    touched.current = 0
+    p.seek(grid.beats[Math.max(0, starts[i]!)]!)
+    if (!p.playing) p.toggle()
+  }
+  const part = edit && PARTS.find((x) => x.key === edit.part)!
+  const span = edit && part ? { from: Math.max(0, starts[edit.bar]! + part.from), to: Math.min(grid.chords.length, starts[edit.bar]! + part.to) } : null
+  const chosen = span ? (grid.chords[span.from] ?? -1) : -1
+  const put = (c: number) => span && save(setChord(grid, span.from, span.to, c))
+  /** « note » est celle qu'on lit à l'écran, donc déjà transposée. */
+  const putNote = (note: number) => put((((note - tone) % 12) + 12) % 12 + (chosen > 11 ? 12 : 0))
+
+  return (
+    <>
+      <div ref={box} onWheel={hold} onTouchMove={hold} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
+        <div className="grid grid-cols-4 gap-1.5">
+          {bars.map((runs, i) => {
+            const on = fixing ? edit.bar === i : bar === i
+            const s = starts[i]!
+            return (
+              <button
+                key={s}
+                data-bar={i}
+                onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onBar(i, e.clientX - r.left > r.width / 2 ? 'fin' : 'debut') }}
+                aria-current={on || undefined}
+                aria-label={`Mesure ${i + 1} : ${runs.map((r) => chordName(r.chord, tone, names) + (r.doubt ? ', à vérifier' : '')).join(', ')}`}
+                className={`relative flex h-14 items-center overflow-hidden rounded-md font-semibold tracking-[-0.03em] ${on ? 'bg-ink text-paper' : 'bg-ink/[0.06]'}`}
+              >
+                {s < 0 && <span style={{ flex: -s }} />}
+                {runs.map((r) => (
+                  <span key={r.from} style={{ flex: r.to - r.from }} className={`min-w-0 text-left whitespace-nowrap ${runs.length > 1 ? 'pl-2 text-base max-[359px]:pl-1.5 max-[359px]:text-sm' : 'pl-3 text-xl'} ${r.held || r.chord < 0 ? 'opacity-40' : ''}`}>
+                    {chordName(r.chord, tone, names)}{r.doubt && r.chord >= 0 && <sup className="ml-px text-[11px] opacity-55">?</sup>}
+                  </span>
+                ))}
+                {on && (
+                  <span className="absolute inset-x-2 bottom-1.5 flex gap-1" aria-hidden>
+                    {[0, 1, 2, 3].map((k) => <span key={k} className={`h-[3px] flex-1 rounded-full ${(fixing ? part && k >= part.from && k < part.to : k <= inBar) ? 'bg-paper' : 'bg-paper/25'}`} />)}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {fixing ? (
+        <div data-corriger className="flex shrink-0 flex-col gap-1.5 border-t border-ink/10 p-2.5" role="group" aria-label="Corriger l’accord">
+          <div className="flex gap-1.5">
+            {PARTS.map((x) => <button key={x.key} onClick={() => setEdit({ ...edit, part: x.key })} aria-pressed={edit.part === x.key} className={`${key(edit.part === x.key)} flex-1`}>{x.label}</button>)}
+            <button onClick={() => { setEdit(null); setAgain(false) }} className={`${key(false)} w-11`} aria-label="Terminer les corrections" title="Terminer"><Check className="h-5 w-5" aria-hidden /></button>
+          </div>
+          <div className="grid grid-cols-6 gap-1.5">{names.map((n, k) => <button key={n} onClick={() => putNote(k)} aria-pressed={chosen >= 0 && (((chosen + tone) % 12) + 12) % 12 === k} className={key(chosen >= 0 && (((chosen + tone) % 12) + 12) % 12 === k)}>{n}</button>)}</div>
+          <div className="flex gap-1.5">
+            <button disabled={chosen < 0} onClick={() => put(chosen % 12)} aria-pressed={chosen >= 0 && chosen < 12} className={`${key(chosen >= 0 && chosen < 12)} flex-1 disabled:opacity-40`}>Majeur</button>
+            <button disabled={chosen < 0} onClick={() => put((chosen % 12) + 12)} aria-pressed={chosen > 11} className={`${key(chosen > 11)} flex-1 disabled:opacity-40`}>Mineur</button>
+            <button onClick={() => put(-1)} aria-pressed={chosen < 0} className={`${key(chosen < 0)} flex-1`}>Aucun</button>
+          </div>
+          <div className="flex min-h-8 items-center gap-2 text-xs text-muted">
+            {again ? (
+              <><span className="flex-1">Les corrections du groupe seront perdues.</span><button onClick={() => setAgain(false)} className="ov min-h-8 rounded-sm px-2">Garder</button><button onClick={() => { setEdit(null); setAgain(false); void request() }} className="ov min-h-8 rounded-sm px-2 font-semibold text-ink">Refaire</button></>
+            ) : (
+              <><button onClick={() => { save({ ...grid, first: (grid.first + 1) % 4 }); setEdit({ bar: Math.min(edit.bar, starts.length - 2), part: 'tout' }) }} className="ov min-h-8 rounded-sm px-1">Décaler les mesures d’un temps</button><span className="flex-1" />{p.stemsAvailable && <button onClick={() => setAgain(true)} className="ov min-h-8 rounded-sm px-1">Tout refaire</button>}</>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-12 shrink-0 items-center gap-1.5 border-t border-ink/10 px-2.5 py-2 text-sm">
+          <span className="flex-1 px-1.5">{pending && !lost ? <Pending /> : error ? <span className="text-xs text-red-400" role="alert">{error}</span> : lost ? <button onClick={() => void request()} className={chip(false)}>Relancer la recherche</button> : null}</span>
+          <button onClick={() => open(Math.max(0, bar))} aria-label="Corriger les accords" title="Corriger les accords" className="ov flex h-8 w-9 items-center justify-center rounded-md bg-ink/[0.07]"><Pencil className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>
+        </div>
+      )}
+    </>
   )
 }
