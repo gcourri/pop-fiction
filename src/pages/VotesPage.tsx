@@ -34,7 +34,7 @@ interface Data {
 const NOTES = [0, 1, 2, 3, 4, 5] as const
 const comma = (n: number) => n.toFixed(1).replace('.', ',')
 const GREY = 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-md bg-box px-3.5 text-sm font-semibold text-ink disabled:opacity-60'
-const MINE = 'inline-flex min-h-9 shrink-0 items-center justify-center rounded-md bg-tab px-3.5 text-sm font-semibold text-[#0d0d0c]'
+const MINE = 'inline-flex min-h-9 shrink-0 items-center justify-center rounded-md bg-ink px-3.5 text-sm font-semibold text-paper'
 
 export default function VotesPage() {
   const me = useMe()
@@ -137,14 +137,14 @@ function Name({ song, sub }: { song: SongRow; sub?: string }) {
 }
 
 /** Six cases, de 0 à 5. Tant que je n'ai pas noté elles ont ma couleur ; ensuite, seulement ma note. */
-function Notes({ title, mine, busy, onRate }: { title: string; mine?: number; busy: boolean; onRate: (n: number) => void }) {
+function Notes({ title, mine, busy, strong = false, onRate }: { title: string; /** Dans le bloc noir : les six notes en blanc, à toucher. */ strong?: boolean; mine?: number; busy: boolean; onRate: (n: number) => void }) {
   return (
     <div className="grid grid-cols-6 gap-1.5" role="group" aria-label={`Noter ${title} de 0 à 5`}>
       {NOTES.map((n) => {
         const on = mine === n
         return (
           <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => !on && onRate(n)}
-            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on ? 'bg-ink text-paper' : mine === undefined ? 'bg-tab text-[#0d0d0c]' : 'bg-box text-ink'}`}>
+            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on || strong ? 'bg-ink text-paper' : 'bg-box text-ink'}`}>
             {n}
           </button>
         )
@@ -206,7 +206,7 @@ function ToRate({ song, data, onChange, onNotice }: { song: SongRow; data: Data;
         {link && <a href={link} target="_blank" rel="noopener noreferrer" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-md bg-ink text-paper" aria-label={`Écouter ${song.title}`} title="Écouter"><Play className="h-4 w-4" fill="currentColor" aria-hidden /></a>}
       </div>
       {song.proposal_reason && <p className="mt-2 text-muted">« {song.proposal_reason} »</p>}
-      <div className="mt-4"><Notes title={song.title} busy={busy} onRate={(n) => rate(n, why.trim() ? why : undefined)} /></div>
+      <div className="mt-4"><Notes strong title={song.title} busy={busy} onRate={(n) => rate(n, why.trim() ? why : undefined)} /></div>
       {writing && <input autoFocus value={why} onChange={(e) => setWhy(e.target.value)} maxLength={1000} placeholder="Un mot, envoyé avec ta note" aria-label={`Un mot sur ${song.title}`} className="reveal mt-2 min-h-10 w-full rounded-md bg-box px-3 text-base text-ink placeholder:text-muted" />}
       <div className="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {song.proposed_by && <span className="flex items-center gap-2"><Dots ids={[song.proposed_by]} size={25} /> l’a proposé</span>}

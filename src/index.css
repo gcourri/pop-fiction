@@ -14,8 +14,6 @@
   --color-accent-dark: #0d0d0c;
   --color-accent-soft: #ecece7;
   --color-outline: #0d0d0c;
-  /* La couleur de l'onglet ouvert (src/lib/tabs.ts). */
-  --color-tab: var(--tab);
   --font-display: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-sm: 7px;
@@ -52,7 +50,6 @@ body {
 }
 
 html { background: var(--color-paper); }
-:root { --tab: #c3c3bb; }
 
 /* Le bloc noir : un seul par page, « regarde ici d'abord ». Tout ce qu'il contient passe en clair. */
 .lead {
@@ -211,13 +208,16 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 
 /* ------------------------------------------------------- calques au survol */
 
-/* Menu principal : l'onglet ouvert porte sa couleur, derrière l'icône (toute la ligne sur ordinateur). */
-.navicon { display: flex; align-items: center; justify-content: center; width: 46px; height: 27px; border-radius: 9px; transition: background-color 450ms var(--ease-soft); }
-.navlink[data-on] .navicon { background: var(--c); }
+/* Menu principal : l'onglet ouvert a un fond noir (toute la ligne sur ordinateur).
+   Pas de couleur d'accent sur le site : la couleur, c'est une personne ou son instrument. */
+.navicon { display: flex; align-items: center; justify-content: center; width: 46px; height: 27px; border-radius: 9px; transition: background-color 450ms var(--ease-soft), color 450ms var(--ease-soft); }
+.navlink[data-on] .navicon { background: #0d0d0c; color: #ffffff; }
+.navlink[data-on] .badge { box-shadow: 0 0 0 2px var(--color-paper); }
 @media (min-width: 1024px) {
   :root { --nav-h: 0px; --nav-space: 0px; }
   .navlink { border-radius: 9px; }
-  .navlink[data-on] { background: var(--c); }
+  .navlink[data-on] { background: #0d0d0c; color: #ffffff; }
+  .navlink[data-on] .badge { box-shadow: none; background: #ffffff; color: #0d0d0c; }
   .navlink .navicon, .navlink[data-on] .navicon { width: auto; height: auto; background: none; }
 }
 

@@ -89,7 +89,7 @@ export default function SongList({
               <button
                 onClick={() => play(s.id)}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
-                  isCurrent ? 'bg-tab text-[#0d0d0c]' : 'bg-box text-ink'
+                  isCurrent ? 'bg-ink text-paper' : 'bg-box text-ink'
                 }`}
                 aria-label={isCurrent && player.playing ? `Pause ${s.title}` : `Lire ${s.title}`}
               >

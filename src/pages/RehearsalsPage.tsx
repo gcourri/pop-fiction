@@ -69,7 +69,7 @@ function useRpc() {
 }
 
 const NOBODY = new Map<string, Presence>()
-const MINE = 'inline-flex min-h-9 items-center justify-center rounded-md bg-tab px-3.5 text-sm font-semibold text-[#0d0d0c]'
+const MINE = 'inline-flex min-h-9 items-center justify-center rounded-md bg-ink px-3.5 text-sm font-semibold text-paper'
 const GREY = 'inline-flex min-h-9 items-center justify-center rounded-md bg-box px-3.5 text-sm font-semibold text-ink'
 
 export default function RehearsalsPage() {
@@ -353,7 +353,7 @@ function Tools({ id, unread, onEdit }: { id: string; unread: boolean; onEdit?: (
     <span className="-mr-2 flex shrink-0">
       <Link to={`/discussions/${threadKey('repetition', id)}`} className={b} aria-label={unread ? 'Discussion, nouveaux messages' : 'Discussion'} title="Discussion">
         <MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
-        {unread && <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-tab" aria-hidden />}
+        {unread && <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-ink" aria-hidden />}
       </Link>
       {onEdit && <button onClick={onEdit} className={b} aria-label="Modifier la répétition" title="Modifier le lieu, la date"><Pencil className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden /></button>}
     </span>

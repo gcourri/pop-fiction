@@ -184,7 +184,7 @@ export default function SongPage() {
         <div className="flex items-end justify-between gap-3">
           <ToneRow songId={song.id} value={song.play_semitones} songKey={song.key} />
           {listen && (
-            <button onClick={() => (player.current?.songId === song.id ? player.toggle() : player.playQueue([listen], 0))} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-tab px-4 font-semibold text-[#0d0d0c]">
+            <button onClick={() => (player.current?.songId === song.id ? player.toggle() : player.playQueue([listen], 0))} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-ink px-4 font-semibold text-paper">
               {playing ? <Pause className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden /> : <Play className="h-4 w-4 fill-current" strokeWidth={0} aria-hidden />}
               {playing ? 'Pause' : 'Écouter'}
             </button>
@@ -209,7 +209,7 @@ export default function SongPage() {
       {discussion && (
         <button onClick={() => setTab('commentaires')} className="flex items-center justify-between gap-3 rounded-xl bg-card p-3.5 text-left">
           <span className="min-w-0">
-            <span className="name flex items-center gap-2 text-lg leading-tight">Discussion{unread && <span className="h-2.5 w-2.5 rounded-full bg-tab" aria-label="Nouveaux messages" />}</span>
+            <span className="name flex items-center gap-2 text-lg leading-tight">Discussion{unread && <span className="h-2.5 w-2.5 rounded-full bg-ink" aria-label="Nouveaux messages" />}</span>
             <span className="block truncate text-muted">{thread?.last_body ?? (counts.comments ? `${counts.comments} message${counts.comments > 1 ? 's' : ''}` : 'Pas encore de message')}</span>
           </span>
           {thread?.last_author && !thread.last_system && <Dots ids={[thread.last_author]} size={30} />}
