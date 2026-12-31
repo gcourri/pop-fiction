@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatDate, videoAt, youtubeEmbed } from '../../lib/format'
+import YouTube from '../YouTube'
 
 interface Row { video_url: string | null; start_seconds: number | null; concerts: { id: string; title: string; date: string | null } }
 
@@ -43,15 +44,7 @@ export default function Played({ songId }: { songId: string }) {
                   ))}
               </div>
               {open && embed && (
-                <div className="mt-2 mb-1 aspect-video overflow-hidden rounded-xl bg-black">
-                  <iframe
-                    src={`${embed}${embed.includes('?') ? '&' : '?'}autoplay=1`}
-                    title={`${r.concerts.title} — vidéo`}
-                    className="h-full w-full"
-                    allow="autoplay; accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                    allowFullScreen
-                  />
-                </div>
+                <div className="mt-2 mb-1"><YouTube src={embed} title={`${r.concerts.title} — vidéo`} autoplay /></div>
               )}
             </li>
           )

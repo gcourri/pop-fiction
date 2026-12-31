@@ -22,7 +22,7 @@ const EN_ROOT: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B:
 const FR_ROOT: Record<string, number> = { do: 0, ré: 2, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 }
 
 /** « Am7/G » → « Bm7/A ». Un nom qu'on ne comprend pas reste tel quel. */
-export function transposeChord(name: string, by: number): string {
+function transposeChord(name: string, by: number): string {
   const move = (part: string) => {
     const fr = /^(Do|Ré|Re|Mi|Fa|Sol|La|Si)([#♯b♭]?)/.exec(part)
     const m = fr ?? /^([A-G])([#♯b♭]?)/.exec(part)

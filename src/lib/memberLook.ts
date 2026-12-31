@@ -18,7 +18,7 @@ export function lookFor(list: M[]) {
 }
 
 /** Tous les membres, anciens compris. */
-export function useMembers() {
+function useMembers() {
   const [list, setList] = useState<M[]>([])
   const [version, setVersion] = useState(0)
   useEffect(() => {

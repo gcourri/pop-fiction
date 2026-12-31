@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { useRpc } from '../../../lib/rpc'
 import { useAuth } from '../../../lib/auth'
+import { removeAudio } from '../../../lib/audio'
 import { formatDuration } from '../../../lib/format'
 import { STATUS_LABEL, type SongStatus } from '../../../lib/types'
 import { Grip, useSortable } from '../../../components/sortable'
 import { Button, Notice, Spinner } from '../../../components/ui'
-import type { ConcertRow } from './shared'
+import type { Concert } from '../../../lib/types'
 
 interface ProgSong { song_id: string; position: number; songs: { id: string; title: string; artist: string; duration_sec: number | null } }
 interface Candidate { id: string; title: string; artist: string; status: SongStatus }
 
-export default function Program({ concert, onClosedOrDeleted }: { concert: ConcertRow; onClosedOrDeleted: (msg: string) => void }) {
+export default function Program({ concert, onClosedOrDeleted }: { concert: Concert; onClosedOrDeleted: (msg: string) => void }) {
   const { isAdmin } = useAuth()
   const [program, setProgram] = useState<ProgSong[] | null>(null)
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [adding, setAdding] = useState(false)
   const [closing, setClosing] = useState(false)
   const [search, setSearch] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, rpc } = useRpc()
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('concert_songs').select('song_id, position, songs(id, title, artist, duration_sec)').eq('concert_id', concert.id).order('position')
@@ -32,17 +33,6 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
     load()
   }, [load])
 
-  async function rpc(fn: string, args: Record<string, unknown>) {
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc(fn, args)
-    setBusy(false)
-    if (error) {
-      setError(error.message)
-      return false
-    }
-    return true
-  }
 
   const sort = useSortable((program ?? []).map((p) => p.song_id), async (order) => {
     setProgram(order.map((id) => program!.find((p) => p.song_id === id)!))
@@ -57,13 +47,17 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
   }
 
   async function remove(p: ProgSong) {
-    if (!confirm(`Retirer « ${p.songs.title} » du programme ?\n\n`)) return
+    if (!confirm(`Retirer « ${p.songs.title} » du programme ?`)) return
     if (await rpc('concert_remove_song', { p_concert: concert.id, p_song: p.song_id })) load()
   }
 
   async function remove_concert() {
-    if (!confirm(`Supprimer le concert « ${concert.title} » ?\n\n`)) return
-    if (await rpc('concert_delete', { p_concert: concert.id })) onClosedOrDeleted(`Concert « ${concert.title} » supprimé.`)
+    if (!confirm(`Supprimer le concert « ${concert.title} » ?`)) return
+    // Un concert rouvert peut avoir des enregistrements : leurs fichiers partent avec lui.
+    const { data: files } = await supabase.from('concert_audio').select('path').eq('concert_id', concert.id)
+    if (!(await rpc('concert_delete', { p_concert: concert.id }))) return
+    await removeAudio(((files ?? []) as { path: string }[]).map((x) => x.path), 'recordings')
+    onClosedOrDeleted(`Concert « ${concert.title} » supprimé.`)
   }
 
   if (!program) return <Spinner />
@@ -146,7 +140,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
   )
 }
 
-function CloseConcert({ concert, program, onCancel, onClosed }: { concert: ConcertRow; program: ProgSong[]; onCancel: () => void; onClosed: (msg: string) => void }) {
+function CloseConcert({ concert, program, onCancel, onClosed }: { concert: Concert; program: ProgSong[]; onCancel: () => void; onClosed: (msg: string) => void }) {
   const [archive, setArchive] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 
 export type ThreadKind = 'general' | 'repetition' | 'morceau'
@@ -39,34 +39,46 @@ export function parseKey(key: string): { kind: ThreadKind; target: string | null
   return m ? { kind: m[1] === 'r' ? 'repetition' : 'morceau', target: m[2]! } : null
 }
 
-// Les écrans qui affichent des non-lus se rechargent quand un message arrive ou qu'un fil est lu.
-const listeners = new Set<() => void>()
+// Une seule copie de la liste pour tout le site : le menu et les pages l'affichent ensemble.
+let threads: ThreadSummary[] | null = null
+const watchers = new Set<() => void>()
+let stop: (() => void) | null = null
+
+/** Relit la liste : un message est arrivé, ou un fil vient d'être lu. */
 export function threadsChanged() {
-  listeners.forEach((f) => f())
+  if (!stop) return
+  const mine = stop
+  supabase.rpc('my_threads').then(({ data, error }) => {
+    // Un échec garde la liste affichée ; une réponse tardive après la déconnexion est ignorée.
+    if (stop !== mine) return
+    if (error) threads ??= []
+    else threads = (data ?? []) as ThreadSummary[]
+    watchers.forEach((f) => f())
+  })
+}
+
+function watch(onChange: () => void) {
+  watchers.add(onChange)
+  if (!stop) {
+    const channel = supabase
+      .channel('fils')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, threadsChanged)
+      .subscribe()
+    stop = () => void supabase.removeChannel(channel)
+    threadsChanged()
+  }
+  return () => {
+    watchers.delete(onChange)
+    if (watchers.size) return
+    stop?.()
+    stop = null
+    threads = null
+  }
 }
 
 /** Les fils où quelqu'un a écrit, avec les non-lus ; se met à jour en direct. */
 export function useThreads() {
-  const [threads, setThreads] = useState<ThreadSummary[] | null>(null)
-  useEffect(() => {
-    let alive = true
-    const load = () =>
-      supabase.rpc('my_threads').then(({ data }) => {
-        if (alive) setThreads((data ?? []) as ThreadSummary[])
-      })
-    load()
-    listeners.add(load)
-    const channel = supabase
-      .channel(`fils-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => load())
-      .subscribe()
-    return () => {
-      alive = false
-      listeners.delete(load)
-      supabase.removeChannel(channel)
-    }
-  }, [])
-  return threads
+  return useSyncExternalStore(watch, () => threads)
 }
 
 export function useChatSettings() {

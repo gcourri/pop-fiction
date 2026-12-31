@@ -3,30 +3,33 @@ import { formatDate } from '../lib/format'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { Button, EmptyState, Notice, Spinner } from '../components/ui'
+import { Button, EmptyState, LoadError, Notice, Spinner } from '../components/ui'
 import Singers from '../components/Singers'
 import { useSingers } from '../lib/singers'
 import SongList, { type ListSong } from '../components/SongList'
 import ConcertForm from './admin/concerts/ConcertForm'
 import Program from './admin/concerts/Program'
-import type { ConcertRow } from './admin/concerts/shared'
+import type { Concert } from '../lib/types'
 
 type ProgramSong = ListSong & { duration_sec?: number | null }
 
 export default function ConcertPage() {
   const canEdit = useAuth().can('concerts')
-  const [concerts, setConcerts] = useState<ConcertRow[] | undefined>(undefined)
+  const [concerts, setConcerts] = useState<Concert[] | undefined>(undefined)
   const [selected, setSelected] = useState<string | null>(null)
   const [program, setProgram] = useState<ProgramSong[] | null>(null)
   const [members, setMembers] = useState<{ id: string; display_name: string }[]>([])
-  const { singers, toggle } = useSingers((program ?? []).map((s) => s.id))
+  const { singers, toggle, failed: singerFailed } = useSingers((program ?? []).map((s) => s.id))
   const [mode, setMode] = useState<'voir' | 'modifier' | 'nouveau'>('voir')
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  const [failed, setFailed] = useState(false)
   const loadConcerts = useCallback(async (select?: string) => {
-    const { data } = await supabase.from('concerts').select('*').eq('status', 'en_preparation').order('date', { ascending: true, nullsFirst: false })
-    const list = (data ?? []) as ConcertRow[]
+    const { data, error } = await supabase.from('concerts').select('*').eq('status', 'en_preparation').order('date', { ascending: true, nullsFirst: false })
+    setFailed(Boolean(error))
+    if (error) return
+    const list = (data ?? []) as Concert[]
     setConcerts(list)
     setSelected((cur) => (select && list.some((c) => c.id === select) ? select : list.some((c) => c.id === cur) ? cur : (list[0]?.id ?? null)))
   }, [])
@@ -43,7 +46,7 @@ export default function ConcertPage() {
       .select('position, songs(id, title, artist, duration_sec)')
       .eq('concert_id', selected)
       .order('position')
-      .then(({ data }) => setProgram(((data ?? []) as unknown as { songs: ProgramSong }[]).map((r) => r.songs)))
+      .then(({ data, error }) => { if (error) setProblem('Le programme n’a pas pu se charger. Vérifie ta connexion.'); setProgram(((data ?? []) as unknown as { songs: ProgramSong }[]).map((r) => r.songs)) })
   }, [selected, mode])
 
   async function reorder(ids: string[]) {
@@ -56,7 +59,7 @@ export default function ConcertPage() {
     setProblem('L’ordre n’a pas été enregistré. Réessaie.')
   }
 
-  if (concerts === undefined) return <Spinner />
+  if (concerts === undefined) return failed ? <LoadError onRetry={() => void loadConcerts()} /> : <Spinner />
   const concert = concerts.find((c) => c.id === selected)
   const day = (d: string | null) => (d ? formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase()) : 'Date à fixer')
 
@@ -126,7 +129,7 @@ export default function ConcertPage() {
             onReorder={canEdit && program.length > 1 ? reorder : undefined}
             aside={(id) => singers && <Singers title={program.find((s) => s.id === id)!.title} ids={singers.get(id) ?? []} members={members} onToggle={(m) => toggle(id, m)} />}
           />}
-          {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
+          {(problem || singerFailed) && <div className="mt-3"><Notice kind="error">{problem ?? 'Chanteur non enregistré. Réessaie.'}</Notice></div>}
           {(concerts.length > 1 || canEdit) && (
             <ul className="mt-2 flex flex-col gap-2">
               {concerts.filter((c) => c.id !== concert.id).map((c) => (

@@ -1,32 +1,11 @@
 import { SoundTouchNode } from '@soundtouchjs/audio-worklet'
 import processorUrl from '@soundtouchjs/audio-worklet/processor?url'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { MAX_SEMITONES } from './tone'
 import { peaksOf } from './peaks'
 import { DEFAULT_MIX, STEMS, stemGain, type Mix, type Stem } from './stems'
-import type { AudioBucket } from './audio'
-import type { SongVersion } from './types'
-
-/**
- * Fichier déposé sur le site (path) ou lien direct vers un fichier audio (url).
- * stems : pistes séparées (voix, batterie…) quand le découpage est terminé.
- */
-export type Source =
-  | { path: string; bucket?: AudioBucket; url?: undefined; stems?: Partial<Record<Stem, string>> }
-  | { url: string; path?: undefined; stems?: undefined; bucket?: undefined }
-
-export interface QueueItem {
-  key: string
-  /** Vide pour un enregistrement de concert, qui n'est pas un morceau. */
-  songId: string
-  title: string
-  artist: string
-  label: string
-  source: Source
-  /** Tonalité du groupe, en demi-tons ; null : sans objet (audio perso, enregistrement de concert). */
-  tone: number | null
-}
+import { lastQueue, rememberQueue, type QueueItem, type Source } from './queue'
 
 export type LoopMode = 'off' | 'all' | 'one'
 export const MIN_RATE = 0.5
@@ -39,7 +18,6 @@ interface PlayerState {
   index: number
   current: QueueItem | null
   playing: boolean
-  time: number
   duration: number
   loop: LoopMode
   rate: number
@@ -79,23 +57,22 @@ interface PlayerState {
   next: () => void
   prev: () => void
   seek: (t: number) => void
-  /** Position entendue à l'instant de l'appel (« time » n'est rafraîchi que quelques fois par seconde). */
+  /** Position entendue à l'instant de l'appel (usePlayerTime() n'est rafraîchi que quelques fois par seconde). */
   now: () => number
   setLoop: (l: LoopMode) => void
   setRate: (r: number) => void
-  setSemitones: (n: number) => void
+  setSemitones: (n: number) => Promise<void>
   /** Le morceau en cours a-t-il ses pistes séparées ? */
   stemsAvailable: boolean
   /** Lecture par pistes séparées (réglage gardé d'un morceau à l'autre). */
   stemsOn: boolean
-  setStemsOn: (on: boolean) => void
+  setStemsOn: (on: boolean) => Promise<void>
   /** Les pistes se préparent ; la version d'origine joue en attendant. */
   stemsLoading: boolean
   /** Forme du son de chaque piste, quand elle est calculée. */
   peaks: Partial<Record<Stem, number[]>>
   mix: Mix
   setMix: (m: Mix) => void
-  stop: () => void
 }
 
 const AB_LOOP_KEY = 'popfiction:boucle-in-out'
@@ -108,80 +85,8 @@ const storedAbLoop = () => {
 }
 
 const Ctx = createContext<PlayerState | null>(null)
-
-/**
- * Lien d'écoute → adresse lisible directement par le navigateur, ou null.
- * Fichiers .mp3/.m4a/… directs, Dropbox (converti en lien brut) et Google Drive (lien de téléchargement).
- */
-function audioUrl(raw: string): string | null {
-  let u: URL
-  try {
-    u = new URL(raw)
-  } catch {
-    return null
-  }
-  if (/(^|\.)dropbox\.com$/.test(u.hostname)) {
-    u.searchParams.delete('dl')
-    u.searchParams.set('raw', '1')
-    return u.toString()
-  }
-  if (u.hostname === 'drive.google.com') {
-    const id = u.pathname.match(/\/file\/d\/([^/]+)/)?.[1] ?? u.searchParams.get('id')
-    return id ? `https://drive.google.com/uc?export=download&id=${id}` : null
-  }
-  return /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i.test(u.pathname) ? u.toString() : null
-}
-
-/** Source jouable d'une version : fichier déposé ou lien audio. YouTube n'est jamais dans le lecteur. */
-export function versionSource(v: Pick<SongVersion, 'audio_path' | 'url' | 'stems_status' | 'stems'>): Source | null {
-  if (v.audio_path) return v.stems_status === 'pret' && v.stems && STEMS.every((x) => v.stems![x]) ? { path: v.audio_path, stems: v.stems } : { path: v.audio_path }
-  const url = v.url ? audioUrl(v.url) : null
-  return url ? { url } : null
-}
-
-/**
- * Construit une liste de lecture : pour chaque morceau, l'audio de référence s'il y en a un,
- * sinon le dernier audio ajouté. Les morceaux sans audio sont ignorés (leur nombre est renvoyé).
- */
-export async function buildQueue(songs: { id: string; title: string; artist: string }[]): Promise<{ items: QueueItem[]; skipped: number }> {
-  if (!songs.length) return { items: [], skipped: 0 }
-  const ids = songs.map((s) => s.id)
-  const [vRes, sRes] = await Promise.all([
-    supabase.from('song_versions').select('id, song_id, kind, label, url, audio_path, created_at, stems_status, stems').in('song_id', ids).order('created_at', { ascending: false }),
-    supabase.from('songs').select('id, reference_version_id, play_semitones').in('id', ids),
-  ])
-  const versions = (vRes.data ?? []) as (Pick<SongVersion, 'id' | 'song_id' | 'kind' | 'label' | 'url' | 'audio_path' | 'stems_status' | 'stems'>)[]
-  const infos = new Map(((sRes.data ?? []) as { id: string; reference_version_id: string | null; play_semitones: number | null }[]).map((s) => [s.id, s]))
-  const items: QueueItem[] = []
-  for (const s of songs) {
-    const mine = versions.filter((v) => v.song_id === s.id)
-    const ref = mine.find((v) => v.id === infos.get(s.id)?.reference_version_id)
-    const pick = [ref, ...mine].find((v) => v && versionSource(v))
-    if (!pick) continue
-    items.push({ key: `${s.id}:${pick.id}`, songId: s.id, title: s.title, artist: s.artist, label: pick.label || '', source: versionSource(pick)!, tone: infos.get(s.id)?.play_semitones ?? 0 })
-  }
-  return { items, skipped: songs.length - items.length }
-}
-
-const LAST_KEY = 'popfiction-lecteur'
-/** Au retour sur le site : la dernière liste écoutée sur cet appareil, sinon le répertoire en cours. */
-async function lastQueue(): Promise<{ items: QueueItem[]; start: number }> {
-  type Song = { id: string; title: string; artist: string }
-  const cols = 'id, title, artist'
-  let saved: { ids: string[]; id: string } | null = null
-  try {
-    saved = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null')
-  } catch { /* stockage indisponible */ }
-  if (Array.isArray(saved?.ids) && saved.ids.length) {
-    const { ids, id } = saved
-    const { data } = await supabase.from('songs').select(cols).in('id', ids)
-    const found = new Map(((data ?? []) as Song[]).map((s) => [s.id, s]))
-    const { items } = await buildQueue(ids.flatMap((x) => found.get(x) ?? []))
-    if (items.length) return { items, start: Math.max(0, items.findIndex((it) => it.songId === id)) }
-  }
-  const { data } = await supabase.from('songs').select(cols).eq('status', 'au_travail').order('title')
-  return { items: (await buildQueue((data ?? []) as Song[])).items, start: 0 }
-}
+/** À part : il change quatre fois par seconde, et presque personne n'en a besoin. */
+const TimeCtx = createContext(0)
 
 /** Le son d'un autre site ne peut être retravaillé que s'il l'autorise : on s'en tient aux fichiers du site et de Supabase. */
 function canProcess(source: Source) {
@@ -231,7 +136,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [loop, setLoopState] = useState<LoopMode>('off')
+  const [loop, setLoop] = useState<LoopMode>('off')
   const [rate, setRateState] = useState(1)
   const [loadingTrack, setLoadingTrack] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -789,9 +694,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [cue])
   useEffect(() => {
     if (!playing || !queue[index]) return
-    try {
-      localStorage.setItem(LAST_KEY, JSON.stringify({ ids: queue.map((q) => q.songId), id: queue[index]!.songId }))
-    } catch { /* stockage indisponible */ }
+    rememberQueue(queue, index)
   }, [playing, queue, index])
 
   const playQueue = useCallback((items: QueueItem[], start = 0) => {
@@ -849,9 +752,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const prev = useCallback(() => {
     const { index: i } = live.current
     // Au-delà de 3 s : revenir au début du morceau, comme sur un lecteur classique.
-    if (time > 3 || i === 0) seek(0)
+    if (live.current.time > 3 || i === 0) seek(0)
     else playAt(i - 1)
-  }, [time, seek, playAt])
+  }, [seek, playAt])
 
   const nextRef = useRef(next)
   const prevRef = useRef(prev)
@@ -972,19 +875,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     STEMS.forEach((x) => sg.gains[x].gain.setTargetAtTime(stemGain(m, x), t, 0.04))
   }, [])
 
-  const stop = useCallback(() => {
+  // Déconnexion ou page publique : le son s'arrête avec l'espace membres.
+  useEffect(() => () => {
     wantPlay.current = false
     swapId.current++
     pauseAll()
     dropStems()
-    setStemsLoading(false)
     plain.current?.removeAttribute('src')
     fx.current?.removeAttribute('src')
-    srcRef.current = null
-    audio.current = plain.current
-    setQueue([])
-    setIndex(0)
-    setPlaying(false)
+    void graph.current?.ctx.close()
+    graph.current = null
+    graphPending.current = null
+    stemGraph.current = null
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
   }, [pauseAll, dropStems])
 
   // In / Out : poser au temps actuel, ou enlever s'il est déjà posé.
@@ -1018,58 +921,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const groupTone = groupOf(current ?? undefined)
+  const myTone = mineOf(current ?? undefined)
+  const pitchAvailable = Boolean(current && canProcess(current.source) && !fxBroken)
+  const stemsAvailable = Boolean(current?.source.stems)
+  const value = useMemo<PlayerState>(() => ({
+    queue, index, current, playing, duration, loop, rate, semitones, groupTone, myTone, saveMyTone, tones, saveTone,
+    pitchAvailable, loadingTrack, error, ab, abLoop, setAbLoop, setA, setB, setMarkers, clearAB, cue, playQueue,
+    playAt, toggle, next, prev, seek, now, setLoop, setRate, setSemitones, stemsAvailable, stemsOn, setStemsOn,
+    stemsLoading, peaks, mix, setMix,
+  }), [
+    queue, index, current, playing, duration, loop, rate, semitones, groupTone, myTone, saveMyTone, tones, saveTone,
+    pitchAvailable, loadingTrack, error, ab, abLoop, setAbLoop, setA, setB, setMarkers, clearAB, cue, playQueue,
+    playAt, toggle, next, prev, seek, now, setLoop, setRate, setSemitones, stemsAvailable, stemsOn, setStemsOn,
+    stemsLoading, peaks, mix, setMix,
+  ])
+
   return (
-    <Ctx.Provider
-      value={{
-        queue,
-        index,
-        current,
-        playing,
-        time,
-        duration,
-        loop,
-        rate,
-        semitones,
-        groupTone: groupOf(current ?? undefined),
-        myTone: mineOf(current ?? undefined),
-        saveMyTone,
-        tones,
-        saveTone,
-        pitchAvailable: Boolean(current && canProcess(current.source) && !fxBroken),
-        loadingTrack,
-        error,
-        ab,
-        abLoop,
-        setAbLoop,
-        setA,
-        setB,
-        setMarkers,
-        clearAB,
-        cue,
-        playQueue,
-        playAt,
-        toggle,
-        next,
-        prev,
-        seek,
-        now,
-        setLoop: setLoopState,
-        setRate,
-        setSemitones: (n) => void setSemitones(n),
-        stemsAvailable: Boolean(current?.source.stems),
-        stemsOn,
-        setStemsOn: (on) => void setStemsOn(on),
-        stemsLoading,
-        peaks,
-        mix,
-        setMix,
-        stop,
-      }}
-    >
-      {children}
+    <Ctx.Provider value={value}>
+      <TimeCtx.Provider value={time}>{children}</TimeCtx.Provider>
     </Ctx.Provider>
   )
 }
+
+/** Position dans le morceau, en secondes. */
+export const usePlayerTime = () => useContext(TimeCtx)
 
 export function usePlayer() {
   const c = useContext(Ctx)

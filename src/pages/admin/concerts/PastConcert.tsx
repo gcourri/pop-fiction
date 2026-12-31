@@ -5,17 +5,17 @@ import { removeAudio } from '../../../lib/audio'
 import { formatDuration, parseDuration } from '../../../lib/format'
 import { Button, Card, Field, Notice, Spinner } from '../../../components/ui'
 import ConcertForm from './ConcertForm'
-import type { ConcertRow, Msg } from './shared'
+import type { Concert } from '../../../lib/types'
 
 interface Video { id: string; url: string; title: string | null; position: number }
 interface Perf { id: string; song_id: string; video_url: string | null; start_seconds: number | null; comment: string | null; songs: { title: string } }
 
-export default function PastConcert({ concert, onChange, onDeleted }: { concert: ConcertRow; onChange: (msg: string) => void; onDeleted: (msg: string) => void }) {
+export default function PastConcert({ concert, onChange, onDeleted }: { concert: Concert; onChange: (msg: string) => void; onDeleted: (msg: string) => void }) {
   const { isAdmin } = useAuth()
   const [videos, setVideos] = useState<Video[] | null>(null)
   const [perfs, setPerfs] = useState<Perf[]>([])
   const [editing, setEditing] = useState(false)
-  const [msg, setMsg] = useState<Msg>(null)
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const load = useCallback(async () => {
     const [v, p] = await Promise.all([

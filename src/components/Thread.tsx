@@ -1,12 +1,16 @@
 import { MoreHorizontal, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { useRpc } from '../lib/rpc'
 import { useAuth, useMe } from '../lib/auth'
 import { useMemberLook } from '../lib/memberLook'
 import { threadKey, threadsChanged, when, type ChatMessage, type ThreadKind } from '../lib/chat'
 import type { SongStatus } from '../lib/types'
 import MemberDot from './MemberDot'
-import { Notice, Spinner } from './ui'
+import { LoadError, Notice, Spinner } from './ui'
+
+/** Les derniers messages d'un fil ; au-delà, les plus anciens ne sont pas affichés. */
+const SHOWN = 300
 
 interface Candidate { id: string; title: string; artist: string; status: SongStatus }
 
@@ -15,13 +19,11 @@ interface Candidate { id: string; title: string; artist: string; status: SongSta
  * en direct, avec le champ pour écrire. Dans une répétition, on peut aussi proposer
  * un morceau pour le programme.
  */
-export default function Thread({ kind, target, programme, onProgramChange, compact = false, draft = '' }: {
+export default function Thread({ kind, target, programme, draft = '' }: {
   kind: ThreadKind
   target: string | null
   /** Morceaux déjà au programme de la répétition (pour les propositions). */
   programme?: Set<string>
-  onProgramChange?: () => void
-  compact?: boolean
   /** Début de message déjà écrit. */
   draft?: string
 }) {
@@ -31,23 +33,26 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
   const me = useMe()
   const look = useMemberLook()
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [body, setBody] = useState(draft)
   const [suggest, setSuggest] = useState(false)
   const [song, setSong] = useState('')
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [menu, setMenu] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, rpc } = useRpc()
   const end = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('messages')
       .select('id, thread_key, author_id, body, suggest_song_id, suggestion, system, edited_at, created_at, songs!suggest_song_id(id, title, artist)')
       .eq('thread_key', key)
-      .order('created_at')
-    setMessages((data ?? []) as unknown as ChatMessage[])
+      .order('created_at', { ascending: false })
+      .limit(SHOWN)
+    setFailed(Boolean(error))
+    if (error) return
+    setMessages((data as unknown as ChatMessage[]).reverse())
     await supabase.rpc('mark_thread_read', { p_key: key })
     threadsChanged()
   }, [key])
@@ -64,25 +69,14 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
   }, [key, load])
 
   useEffect(() => {
-    if (!compact) end.current?.scrollIntoView({ block: 'end' })
-  }, [messages?.length, compact])
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [messages?.length])
 
   useEffect(() => {
     if (!suggest || candidates.length) return
     supabase.from('songs').select('id, title, artist, status').in('status', ['au_travail', 'valide', 'archive']).order('title').then(({ data }) => setCandidates((data ?? []) as Candidate[]))
   }, [suggest, candidates.length])
 
-  async function rpc(fn: string, args: Record<string, unknown>) {
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.rpc(fn, args)
-    setBusy(false)
-    if (error) {
-      setError(error.message)
-      return false
-    }
-    return true
-  }
 
   async function send(e: FormEvent) {
     e.preventDefault()
@@ -111,13 +105,10 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
     load()
   }
   async function answer(m: ChatMessage, accept: boolean) {
-    if (await rpc('answer_message_suggestion', { p_message: m.id, p_accept: accept })) {
-      load()
-      onProgramChange?.()
-    }
+    if (await rpc('answer_message_suggestion', { p_message: m.id, p_accept: accept })) load()
   }
 
-  if (!messages) return <Spinner />
+  if (!messages) return failed ? <LoadError onRetry={load} /> : <Spinner />
   const open = candidates.filter((c) => !programme?.has(c.id))
 
   return (
@@ -126,6 +117,7 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
         <p className="px-0.5 py-2 text-sm text-muted">Pas encore de message.</p>
       ) : (
         <ul className="flex flex-col gap-2 py-1">
+          {messages.length === SHOWN && <li className="text-center text-xs text-muted">Les {SHOWN} derniers messages</li>}
           {messages.map((m) => {
             if (m.system) {
               return (
@@ -183,7 +175,7 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
                       <button disabled={busy} onClick={() => answer(m, false)} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs disabled:opacity-60">Pas cette fois</button>
                     </span>
                   )}
-                  {!canProgram && m.suggestion === 'en_attente' && <p className="mt-1 text-xs text-muted">En attente de la réponse de l’admin</p>}
+                  {!canProgram && m.suggestion === 'en_attente' && <p className="mt-1 text-xs text-muted">En attente d’une réponse</p>}
                 </div>
               </li>
             )

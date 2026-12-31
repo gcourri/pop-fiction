@@ -27,15 +27,6 @@ export function youtubeEmbed(url: string, startSeconds?: number | null) {
   return `https://www.youtube-nocookie.com/embed/${id}${start}`
 }
 
-export function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('')
-}
-
 /** « 4:05 » → 245 ; accepte aussi « 245 ». Renvoie null si illisible. */
 export function parseDuration(text: string): number | null {
   const t = text.trim()

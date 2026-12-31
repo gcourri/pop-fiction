@@ -8,7 +8,7 @@ import { PickMembers } from '../Singers'
 interface Member { id: string; display_name: string; active: boolean; instruments?: string | null }
 
 /** Qui joue : une colonne par instrument, avec les pastilles (toujours à leur couleur). Le chant se change par tous, le reste par l'admin. */
-export default function Players({ songId, members, singers, onSinger }: { songId: string; members: Member[]; singers: string[]; onSinger: (id: string) => void }) {
+export default function Players({ songId, members, singers, onSinger, failed }: { songId: string; members: Member[]; singers: string[]; onSinger: (id: string) => void; /** Le dernier changement de chanteur n'a pas été enregistré. */ failed: boolean }) {
   const { isAdmin } = useAuth()
   const { lineup, toggle } = useLineup(songId, members)
   const [editing, setEditing] = useState<Instrument | null>(null)
@@ -33,7 +33,7 @@ export default function Players({ songId, members, singers, onSinger }: { songId
             </div>
           )}
           <PickMembers members={active} chosen={on(editing)} onToggle={async (id) => (editing === 'voix' ? onSinger(id) : setError(!(await toggle(id, editing))))} />
-          {error && <p className="text-sm text-red-400" role="alert">Enregistrement impossible. Réessaie.</p>}
+          {(error || failed) && <p className="text-sm text-red-400" role="alert">Enregistrement impossible. Réessaie.</p>}
         </div>
       ) : shown.length === 0 ? (
         <p className="text-muted">Personne pour l’instant.</p>

@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 /** Qui chante sur ces morceaux ; toggle ajoute ou retire quelqu'un (tout membre peut le faire). */
 export function useSingers(songIds: string[]) {
   const [map, setMap] = useState<Map<string, string[]> | null>(null)
+  const [failed, setFailed] = useState(false)
   const key = songIds.join(',')
   const load = useCallback(async () => {
     const ids = key ? key.split(',') : []
@@ -23,7 +24,8 @@ export function useSingers(songIds: string[]) {
     const { error } = on
       ? await supabase.from('song_singers').delete().eq('song_id', songId).eq('member_id', memberId)
       : await supabase.from('song_singers').insert({ song_id: songId, member_id: memberId })
+    setFailed(Boolean(error))
     if (error) load()
   }
-  return { singers: map, toggle }
+  return { singers: map, toggle, failed }
 }

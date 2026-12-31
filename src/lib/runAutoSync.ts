@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { RATE, type AutoSync } from './autoSync'
-import type { QueueItem } from './player'
+import type { QueueItem } from './queue'
 import type { TabFile } from './tab'
 
 /** Lit le MP3 et cale la tablature dessus. Null : rien à comparer. Lève une erreur si le MP3 est illisible. */

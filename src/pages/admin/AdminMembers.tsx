@@ -1,10 +1,11 @@
 import { AudioLines, Check, ChevronDown, Music, Ticket, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { resetMemberLook } from '../../lib/memberLook'
 import { callFunction, supabase } from '../../lib/supabase'
 import { useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
 import type { Profile, Right } from '../../lib/types'
+import CodeBoxes from '../../components/CodeBoxes'
 import InstrumentPicker from '../../components/InstrumentPicker'
 import { instrument, mainInstrument, withMain, type Instrument } from '../../lib/instruments'
 import { baseInitials } from '../../lib/members'
@@ -24,6 +25,10 @@ export default function AdminMembers() {
   const [tuning, setTuning] = useState<string | null>(null)
   const [showFormer, setShowFormer] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  /** Membre à qui on choisit un code admin. */
+  const [coding, setCoding] = useState<string | null>(null)
+  /** Quelqu'un vient de partir : il connaît encore le mot de passe. */
+  const [left, setLeft] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     resetMemberLook()
@@ -39,12 +44,14 @@ export default function AdminMembers() {
     const { error } = await fn()
     setMsg(error ? { kind: 'error', text: error.message } : { kind: 'ok', text: ok })
     load()
+    return !error
   }
 
-  function setActive(p: Profile, active: boolean) {
+  async function setActive(p: Profile, active: boolean) {
     if (!active && !confirm(`Passer ${p.display_name} en ancien membre ?\n\nIl ou elle n’apparaîtra plus dans la liste de connexion. Son historique reste visible, et ses morceaux en cours lui sont retirés.`)) return
-    run(() => supabase.rpc('set_member_active', { p_member: p.id, p_active: active }),
+    const done = await run(() => supabase.rpc('set_member_active', { p_member: p.id, p_active: active }),
       active ? `${p.display_name} est de nouveau membre actif.` : `${p.display_name} est maintenant ancien membre.`)
+    if (done) setLeft(active ? null : p.display_name)
   }
 
   function setMain(p: Profile, k: Instrument) {
@@ -65,10 +72,15 @@ export default function AdminMembers() {
     setMsg({ kind: 'error', text: `Droits de ${p.display_name} non enregistrés.` })
   }
 
-  function toggleRole(p: Profile) {
-    const role = p.role === 'admin' ? 'member' : 'admin'
-    run(() => supabase.rpc('set_member_role', { p_member: p.id, p_role: role }),
-      role === 'admin' ? `${p.display_name} est maintenant admin.` : `${p.display_name} n’est plus admin.`)
+  function removeAdmin(p: Profile) {
+    void run(() => supabase.rpc('set_member_role', { p_member: p.id, p_role: 'member' }), `${p.display_name} n’est plus admin.`)
+  }
+  /** Nomme un admin avec son code, ou lui en donne un nouveau. */
+  async function giveCode(p: Profile, pin: string) {
+    const done = await run(() => supabase.rpc('set_member_role', { p_member: p.id, p_role: 'admin', p_pin: pin }),
+      p.role === 'admin' ? `Nouveau code de ${p.display_name} : ${pin}.` : `${p.display_name} est maintenant admin. Donne-lui son code : ${pin}.`)
+    if (done) setCoding(null)
+    return done
   }
 
   if (!members) return <Spinner />
@@ -90,7 +102,7 @@ export default function AdminMembers() {
           const mine = p.rights ?? []
           return (
             <li key={p.id} className="py-2.5">
-              <button onClick={() => setTuning(open ? null : p.id)} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 text-left">
+              <button onClick={() => { setTuning(open ? null : p.id); setCoding(null) }} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 text-left">
                 <Avatar id={p.id} name={p.display_name} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{p.display_name}</span>
@@ -124,9 +136,13 @@ export default function AdminMembers() {
                     <InstrumentPicker value={p.instruments ? mainInstrument(p.instruments) : null} onChange={(k) => setMain(p, k)} />
                   </div>
                   {p.id !== me.id && (
-                    <div className="flex justify-between text-sm">
-                      <button onClick={() => toggleRole(p)} className="min-h-9 font-semibold">{p.role === 'admin' ? 'Retirer admin' : 'Nommer admin'}</button>
-                      <button onClick={() => setActive(p, false)} className="min-h-9 text-red-400">Ancien membre</button>
+                    <div>
+                      <div className="flex justify-between gap-4 text-sm">
+                        <button onClick={() => setCoding(coding === p.id ? null : p.id)} aria-expanded={coding === p.id} className="min-h-9 font-semibold">{p.role === 'admin' ? 'Nouveau code' : 'Nommer admin'}</button>
+                        {p.role === 'admin' && <button onClick={() => removeAdmin(p)} className="min-h-9 font-semibold">Retirer admin</button>}
+                        <button onClick={() => void setActive(p, false)} className="min-h-9 text-red-400">Ancien membre</button>
+                      </div>
+                      {coding === p.id && <GiveCode name={p.display_name} onCode={(pin) => giveCode(p, pin)} />}
                     </div>
                   )}
                 </div>
@@ -162,7 +178,28 @@ export default function AdminMembers() {
         </section>
       )}
 
-      <BandPasswordCard />
+      <BandPasswordCard key={left ?? ''} left={left} />
+    </div>
+  )
+}
+
+/** Les quatre chiffres restent visibles : il faut pouvoir les dire à la personne. */
+function GiveCode({ name, onCode }: { name: string; onCode: (pin: string) => Promise<boolean> }) {
+  const [pin, setPin] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function type(v: string) {
+    setPin(v)
+    if (v.length < 4) return
+    setBusy(true)
+    if (await onCode(v)) return
+    setBusy(false)
+    setPin('')
+  }
+  return (
+    <div className="reveal flex flex-col gap-3 pt-3 text-center">
+      <p className="font-semibold">Choisis le code de {name}</p>
+      <CodeBoxes label={`Code de ${name}`} value={pin} onChange={(v) => void type(v)} disabled={busy} autoFocus visible />
+      <p className="text-sm text-muted">À lui donner. Ce code se change ensuite dans le profil.</p>
     </div>
   )
 }
@@ -178,9 +215,12 @@ function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
     if (!main) return setError('Choisis son instrument principal : il donne sa couleur à la pastille.')
     setBusy(true)
     setError(null)
-    const { error } = await callFunction<{ ok: boolean }>('create-member', { display_name: name, instruments: instrument(main).label })
+    const { data, error } = await callFunction<{ id: string }>('create-member', { display_name: name, instruments: instrument(main).label })
+    // Un compte naît fermé : c'est l'admin qui l'ouvre.
+    const opened = data?.id ? await supabase.rpc('set_member_active', { p_member: data.id, p_active: true }) : null
     setBusy(false)
     if (error) return setError(error)
+    if (opened?.error) return setError(`${name.trim()} est créé(e) mais pas encore actif : touche « Réactiver » dans les anciens membres.`)
     onDone(`${name.trim()} est ajouté(e). Donne-lui le mot de passe du groupe pour se connecter.`)
   }
 
@@ -203,8 +243,13 @@ function AddMemberForm({ onDone }: { onDone: (msg?: string) => void }) {
   )
 }
 
-function BandPasswordCard() {
-  const [open, setOpen] = useState(false)
+/** left : quelqu'un vient de quitter le groupe, on propose tout de suite de changer le mot de passe. */
+function BandPasswordCard({ left }: { left: string | null }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (left) box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [left])
+  const [open, setOpen] = useState(Boolean(left))
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
@@ -212,18 +257,19 @@ function BandPasswordCard() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const { error } = await supabase.rpc('set_band_password', { p_password: password })
+    const { data: others, error } = await supabase.rpc('set_band_password', { p_password: password })
     setBusy(false)
     if (error) return setMsg({ kind: 'error', text: error.message })
-    setMsg({ kind: 'ok', text: 'Mot de passe changé. Pense à prévenir le groupe.' })
+    setMsg({ kind: 'ok', text: others ? 'Mot de passe changé. Les autres devront se reconnecter : donne-leur le nouveau.' : 'Mot de passe changé. Pense à prévenir le groupe.' })
     setPassword('')
     setOpen(false)
   }
 
   return (
+    <div ref={box}>
     <Card>
       <h2 className="text-base font-semibold">Mot de passe du groupe</h2>
-      <p className="text-muted">Le même pour tout le monde. Ceux qui sont déjà connectés le restent.</p>
+      <p className="text-muted">{left && !msg ? `${left} connaît encore ce mot de passe : change-le.` : 'Le même pour tout le monde. Le changer déconnecte les autres appareils.'}</p>
       {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
       {open ? (
         <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
@@ -237,5 +283,6 @@ function BandPasswordCard() {
         <Button variant="secondary" className="mt-3" onClick={() => { setOpen(true); setMsg(null) }}>Changer le mot de passe</Button>
       )}
     </Card>
+    </div>
   )
 }

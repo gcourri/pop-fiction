@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Grip, useSortable } from './sortable'
-import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
+import { usePlayer } from '../lib/player'
+import { buildQueue, type QueueItem } from '../lib/queue'
 
 export interface ListSong {
   id: string

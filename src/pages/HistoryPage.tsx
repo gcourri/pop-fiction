@@ -5,15 +5,14 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import { useMemberLook } from '../lib/memberLook'
-import type { ConcertAudio, ConcertVideo } from '../lib/types'
-import { EmptyState, Notice, Spinner } from '../components/ui'
+import type { Concert, ConcertAudio, ConcertVideo } from '../lib/types'
+import { EmptyState, LoadError, Notice, Spinner } from '../components/ui'
 import MemberDot from '../components/MemberDot'
 import { VideoCard } from '../components/VideoCard'
 import Recordings from '../components/Recordings'
 import PastConcert, { AddVideo } from './admin/concerts/PastConcert'
-import type { ConcertRow } from './admin/concerts/shared'
 
-type Concert = ConcertRow & {
+type PastRow = Concert & {
   concert_videos: ConcertVideo[]
   concert_audio: ConcertAudio[]
   concert_songs: { position: number; songs: { id: string; title: string; artist: string } | null }[]
@@ -23,10 +22,11 @@ interface Member { id: string; display_name: string; active: boolean }
 
 /** Concerts passés : programme, musiciens, vidéos. */
 export function PastConcerts() {
-  const [concerts, setConcerts] = useState<Concert[] | null>(null)
+  const [concerts, setConcerts] = useState<PastRow[] | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [open, setOpen] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const load = useCallback(async () => {
     const [c, m] = await Promise.all([
@@ -37,14 +37,16 @@ export function PastConcerts() {
         .order('date', { ascending: false, nullsFirst: false }),
       supabase.from('profiles').select('id, display_name, active').order('display_name'),
     ])
-    setConcerts((c.data as unknown as Concert[] | null) ?? [])
+    setFailed(Boolean(c.error))
+    if (c.error) return
+    setConcerts((c.data as unknown as PastRow[] | null) ?? [])
     setMembers((m.data as Member[] | null) ?? [])
   }, [])
   useEffect(() => {
     load()
   }, [load])
 
-  if (!concerts) return <Spinner />
+  if (!concerts) return failed ? <LoadError onRetry={load} /> : <Spinner />
   if (concerts.length === 0) return <>{notice && <Notice kind="ok">{notice}</Notice>}<EmptyState title="Aucun concert passé pour l’instant" text="Un concert arrive ici quand il est clôturé depuis l’onglet À venir." /></>
 
   return (
@@ -66,7 +68,7 @@ export function PastConcerts() {
   )
 }
 
-function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concert: Concert; members: Member[]; open: boolean; onToggle: () => void; onChange: (msg?: string) => void }) {
+function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concert: PastRow; members: Member[]; open: boolean; onToggle: () => void; onChange: (msg?: string) => void }) {
   const canEdit = useAuth().can('concerts')
   const look = useMemberLook()
   const [managing, setManaging] = useState(false)
@@ -82,7 +84,9 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
     const { error } = players.has(id)
       ? await supabase.from('concert_players').delete().eq('concert_id', c.id).eq('member_id', id)
       : await supabase.from('concert_players').insert({ concert_id: c.id, member_id: id })
-    if (!error) onChange()
+    if (error) return setError('Enregistrement impossible. Réessaie.')
+    setError(null)
+    onChange()
   }
 
   async function reopen() {

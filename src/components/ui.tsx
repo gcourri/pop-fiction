@@ -1,5 +1,4 @@
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { useMemberLook } from '../lib/memberLook'
 import { baseInitials } from '../lib/members'
 import { DotFace } from './MemberDot'
@@ -33,22 +32,9 @@ export function Button({
   return <button className={`${BASE} ${VARIANTS[variant]} ${className}`} {...props} />
 }
 
-export function ButtonLink({
-  to,
-  variant = 'primary',
-  className = '',
-  children,
-}: {
-  to: string
-  variant?: Variant
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <Link to={to} className={`${BASE} ${VARIANTS[variant]} ${className}`}>
-      {children}
-    </Link>
-  )
+/** La page n'a pas pu se charger : on le dit, plutôt que de montrer une page vide. */
+export function LoadError({ onRetry }: { onRetry: () => void }) {
+  return <EmptyState title="Chargement impossible" text="Vérifie ta connexion." action={<Button variant="secondary" onClick={onRetry}>Réessayer</Button>} />
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {

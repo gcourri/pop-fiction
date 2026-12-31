@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import type React from 'react'
 import { formatDuration } from '../lib/format'
 import { INSTRUMENTS, stemInstrument } from '../lib/instruments'
-import { usePlayer } from '../lib/player'
+import { usePlayer, usePlayerTime } from '../lib/player'
 import { DEFAULT_MIX, mixActive, STEM_LABEL, stemGain, type Stem } from '../lib/stems'
 import { Segmented } from './ui'
 
@@ -13,6 +13,7 @@ const clock = (t: number) => formatDuration(Math.floor(t)) ?? ''
 /** Toucher ou glisser pour se déplacer dans le morceau, et déplacer In et Out. */
 function useScrub() {
   const p = usePlayer()
+  const time = usePlayerTime()
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<'seek' | 'a' | 'b' | null>(null)
   const dur = p.duration || 0
@@ -43,8 +44,8 @@ function useScrub() {
     'aria-label': 'Position dans le morceau',
     'aria-valuemin': 0,
     'aria-valuemax': Math.floor(dur),
-    'aria-valuenow': Math.floor(p.time),
-    'aria-valuetext': clock(p.time),
+    'aria-valuenow': Math.floor(time),
+    'aria-valuetext': clock(time),
     onPointerDown: start('seek'),
     onPointerMove: (e: React.PointerEvent) => drag.current && apply(e.clientX),
     onPointerUp: end,
@@ -52,7 +53,7 @@ function useScrub() {
   }
   const from = p.ab.a ?? (p.ab.b != null ? 0 : null)
   const to = p.ab.b ?? (p.ab.a != null ? dur : null)
-  return { p, dur, pct, start, slider, from, to }
+  return { p, time, dur, pct, start, slider, from, to }
 }
 
 /** In et Out : un trait noir qu'on fait glisser. */
@@ -67,15 +68,15 @@ function Marks({ start, pct }: Pick<ReturnType<typeof useScrub>, 'start' | 'pct'
 
 /** Barre de temps sur une ligne ; « slim » : avec les temps de chaque côté, sans In ni Out. */
 export function Timeline({ slim = false }: { slim?: boolean }) {
-  const { p, dur, pct, start, slider, from, to } = useScrub()
+  const { time, dur, pct, start, slider, from, to } = useScrub()
   return (
     <div className={slim ? 'flex items-center gap-1' : ''}>
-      {slim && <span className="min-w-8 text-xs text-muted tabular-nums">{clock(p.time)}</span>}
+      {slim && <span className="min-w-8 text-xs text-muted tabular-nums">{clock(time)}</span>}
       <div {...slider} className={`relative cursor-pointer touch-none select-none ${slim ? 'mx-2 h-[34px] flex-1' : 'h-16'}`}>
         <div className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-ink/15" />
         {from != null && to != null && <div className="absolute top-1/2 h-4 -translate-y-1/2 rounded-sm bg-ink/15" style={{ left: pct(from), width: `calc(${pct(to)} - ${pct(from)})` }} />}
-        <div className="absolute top-1/2 left-0 h-[4px] -translate-y-1/2 rounded-full bg-ink" style={{ width: pct(p.time) }} />
-        <div className="absolute top-1/2 h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" style={{ left: pct(p.time) }} />
+        <div className="absolute top-1/2 left-0 h-[4px] -translate-y-1/2 rounded-full bg-ink" style={{ width: pct(time) }} />
+        <div className="absolute top-1/2 h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" style={{ left: pct(time) }} />
         {!slim && <Marks start={start} pct={pct} />}
       </div>
       {slim && <span className="min-w-8 text-right text-xs text-muted tabular-nums">{dur ? clock(dur) : '--:--'}</span>}
@@ -93,7 +94,7 @@ const BARS = 72
 
 /** Le morceau entier en une forme du son, faite des pistes qu'on entend. Toucher ou glisser pour s'y déplacer ; In et Out aussi. */
 export function Wave() {
-  const { p, dur, pct, start, slider, from, to } = useScrub()
+  const { p, time, dur, pct, start, slider, from, to } = useScrub()
   const heights = Array.from({ length: BARS }, (_, i) => ORDER.reduce((sum, x) => sum + (p.peaks[x]?.[i] ?? 0) * stemGain(p.mix, x), 0))
   // L'échelle vient de toutes les pistes à fond : baisser une piste se voit.
   const full = Math.max(0.001, ...Array.from({ length: BARS }, (_, i) => ORDER.reduce((sum, x) => sum + (p.peaks[x]?.[i] ?? 0), 0)))
@@ -103,12 +104,12 @@ export function Wave() {
         <div className="flex h-full items-center gap-[2px]" aria-hidden>
           {heights.map((v, i) => {
             const t = ((i + 0.5) / BARS) * dur
-            const on = from == null || to == null ? t <= p.time : t >= from && t <= to
+            const on = from == null || to == null ? t <= time : t >= from && t <= to
             return <i key={i} className={`flex-1 rounded-[1px] transition-[height] duration-500 ${on ? 'bg-ink' : 'bg-ink/25'}`} style={{ height: `${Math.max(7, (v / full) * 100)}%` }} />
           })}
         </div>
         <Marks start={start} pct={pct} />
-        <span className="pointer-events-none absolute -inset-y-1 z-10 w-1 -translate-x-1/2 rounded-[2px] bg-white shadow-[0_0_0_1.5px_#0d0d0c]" style={{ left: pct(p.time) }} aria-hidden />
+        <span className="pointer-events-none absolute -inset-y-1 z-10 w-1 -translate-x-1/2 rounded-[2px] bg-white shadow-[0_0_0_1.5px_#0d0d0c]" style={{ left: pct(time) }} aria-hidden />
       </div>
     </div>
   )

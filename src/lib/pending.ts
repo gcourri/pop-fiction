@@ -36,7 +36,7 @@ export function usePending() {
         supabase.from('rehearsals').select('id, status, rehearsal_options(date, option_answers(member_id))').or(`status.eq.a_fixer,date.gte.${today()}`),
         supabase.from('rehearsal_attendance').select('rehearsal_id').eq('member_id', me.id),
       ])
-      if (!alive || run !== last) return
+      if (!alive || run !== last || s.error || v.error || r.error || a.error) return
       const voted = new Set(((v.data ?? []) as { song_id: string }[]).map((x) => x.song_id))
       const answered = new Set(((a.data ?? []) as { rehearsal_id: string }[]).map((x) => x.rehearsal_id))
       setN({
@@ -52,7 +52,7 @@ export function usePending() {
       alive = false
       listeners.delete(load)
     }
-  }, [me.id, location.pathname, location.key])
+  }, [me.id, location.pathname])
 
   return n
 }

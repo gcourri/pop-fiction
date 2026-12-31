@@ -2,7 +2,8 @@ import { Pause, Play, Plus, Share2, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { removeAudio, uploadAudio } from '../lib/audio'
 import { useAuth, useMe } from '../lib/auth'
-import { usePlayer, type QueueItem } from '../lib/player'
+import { usePlayer } from '../lib/player'
+import { type QueueItem } from '../lib/queue'
 import { supabase } from '../lib/supabase'
 import type { ConcertAudio } from '../lib/types'
 import PublicSwitch from './PublicSwitch'
@@ -86,7 +87,7 @@ export default function Recordings({ concert, list, onChange }: { concert: { id:
                   {on && p.playing ? <Pause className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden /> : <Play className="ml-0.5 h-3 w-3 fill-current" strokeWidth={0} aria-hidden />}
                 </button>
                 <span className="min-w-0 flex-1 truncate text-sm">{copied === a.id ? 'Lien copié' : a.title}</span>
-                {isAdmin ? <PublicSwitch on={a.is_public} busy={busy} onToggle={() => togglePublic(a)} /> : a.is_public && <span className="text-xs text-green-400">Public</span>}
+                {isAdmin ? <PublicSwitch on={a.is_public} busy={busy} onToggle={() => togglePublic(a)} /> : a.is_public && <span className="text-xs text-green-300">Public</span>}
                 {a.is_public && <button onClick={() => share(a)} className={icon} aria-label={`Partager ${a.title}`} title="Partager le lien"><Share2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>}
                 {(isAdmin || a.added_by === me.id) && <button onClick={() => remove(a)} className={icon} aria-label={`Supprimer ${a.title}`} title="Supprimer"><Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>}
               </li>

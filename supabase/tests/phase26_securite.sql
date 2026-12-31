@@ -46,6 +46,9 @@ delete from auth.users where id = u('f1');
 insert into auth.users (id, email, raw_user_meta_data) values (u('f1'), 'intrus@x.fr', '{"display_name":"Intrus"}');
 select chk('compte inconnu fermé', (select not active and role = 'member' from profiles where id = u('f1')));
 select ts('compte inconnu : ne lit rien', 'f1', 'x', $q$do $d$ begin if exists (select 1 from songs) then raise exception 'lit'; end if; end $d$$q$);
+select ts('un membre ne l''ouvre pas', '0c', 'x', $q$select set_member_active(u('f1'), true)$q$, 'admin');
+select ts('l''admin l''ouvre', '0a', 'pc', $q$select set_member_active(u('f1'), true)$q$);
+select chk('compte ouvert', (select active and left_at is null from profiles where id = u('f1')));
 delete from profiles where id = u('f1'); delete from auth.users where id = u('f1');
 
 -- Audios perso

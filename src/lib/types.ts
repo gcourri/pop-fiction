@@ -1,6 +1,5 @@
 export type Role = 'admin' | 'member'
 export type SongStatus = 'en_vote' | 'refuse' | 'veto' | 'valide' | 'au_travail' | 'archive'
-export type Progress = 'a_apprendre' | 'en_cours' | 'pret'
 
 /** Ce que l'admin peut confier à un membre. */
 export type Right = 'repertoire' | 'repetitions' | 'concerts'

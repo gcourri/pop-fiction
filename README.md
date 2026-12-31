@@ -89,7 +89,9 @@ supabase/
   migrations/        schéma SQL, RLS, fonctions
   functions/         Edge Functions (member-login, create-member)
   seed.sql           données de démonstration
-.github/workflows/   déploiement Pages + anti-pause Supabase
+  tests/             vérifications SQL, sur une base jetable
+stems-worker/        outils audio lancés par GitHub : pistes séparées, calage des paroles, accords
+.github/workflows/   déploiement Pages, outils audio, anti-pause Supabase
 ```
 
 ## Sécurité, en bref
@@ -99,6 +101,9 @@ supabase/
 - Connexion : mot de passe du groupe (haché, 10 essais ratés max par quart d'heure), puis choix de son nom.
   Chaque membre a son propre compte, donc ses votes et sa progression lui restent attribués.
 - Un **ancien membre** disparaît de la liste de connexion et ne voit plus rien (son historique reste visible pour les autres).
-- Les pages d'administration demandent en plus le code personnel de l'admin.
+- Les pages d'administration demandent en plus le code à 4 chiffres de l'admin (5 essais ratés par quart d'heure, 20 par jour).
+  Un admin choisit celui des autres en les nommant ; sans code, pas de droits.
+- Changer le mot de passe du groupe déconnecte les autres appareils. À faire quand quelqu'un quitte le groupe.
+- Un compte naît fermé : seul un admin l'ouvre.
 - Le statut d'un morceau, les notes et le programme des répétitions ne peuvent pas être modifiés directement :
   ils passent par des fonctions SQL contrôlées côté serveur.

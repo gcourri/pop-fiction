@@ -17,7 +17,7 @@ const HEADER = /^(?:capo|tuning|accordage|key|tonalit[ée]|tempo|bpm|difficulty|
 const TAB = /^\s*[eEBGDA]?[#b]?\s*(?=.*[-–]{3})[-–\d|hpbrsxX~^()/\\ ]+$/
 
 const isChord = (w: string) => CHORD.test(w)
-export function isChordLine(line: string): boolean {
+function isChordLine(line: string): boolean {
   const words = line.replace(/\|/g, ' | ').trim().split(/\s+/)
   return words.some(isChord) && words.every((w) => isChord(w) || FILLER.test(w))
 }
@@ -93,7 +93,7 @@ export function parseLyrics(source: string): LyricLine[] {
 export const sungLines = (lines: LyricLine[]) => lines.flatMap((l) => (l.kind === 'line' && l.sung !== null ? [l.text.trim().replace(/\s+/g, ' ')] : []))
 
 /** « Am7/G » monté de 2 demi-tons → « Bm7/A ». */
-export function transposeChord(name: string, n: number): string {
+function transposeChord(name: string, n: number): string {
   if (!n) return name
   const [root, bass] = name.split('/') as [string, string?]
   return (transposeKey(root, n) ?? root) + (bass ? `/${transposeKey(bass, n) ?? bass}` : '')

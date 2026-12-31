@@ -9,6 +9,8 @@ export type AdminState = 'not_admin' | 'no_pin' | 'locked' | 'unlocked' | 'unkno
 interface AuthState {
   /** true tant que la session n'est pas connue (évite un flash de la page publique). */
   loading: boolean
+  /** Connecté, mais le profil n'a pas pu se charger (pas de réseau). */
+  offline: boolean
   session: Session | null
   profile: Profile | null
   /** Le compte existe mais la personne est « ancien membre ». */
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [profileFor, setProfileFor] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
   const [adminState, setAdminState] = useState<AdminState>('unknown')
 
   const loadProfile = useCallback(async (s: Session | null) => {
@@ -40,12 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileFor(null)
       return
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    setFailed(false)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    // Pas de réseau : on garde ce qu'on sait déjà. Rien n'est encore connu : l'écran propose de réessayer.
+    if (error) return setFailed(true)
     const p = (data as Profile | null) ?? null
     if (p?.active && p.role === 'admin') {
       const { data: st } = await supabase.rpc('my_admin_state')
-      // Avant la migration du code admin, la fonction n'existe pas : on garde l'ancien comportement.
-      setAdminState((typeof st === 'string' ? st : 'no_pin') as AdminState)
+      if (typeof st === 'string') setAdminState(st as AdminState)
     } else setAdminState('not_admin')
     setProfile(p)
     setProfileFor(s.user.id)
@@ -76,9 +81,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile])
 
   const isAdmin = Boolean(profile?.active && profile.role === 'admin' && (adminState === 'no_pin' || adminState === 'unlocked'))
+  const unknown = Boolean(session && profileFor !== session.user.id)
   const value: AuthState = {
     // Session connue mais profil pas encore chargé pour cet utilisateur : on attend aussi.
-    loading: loading || Boolean(session && profileFor !== session.user.id),
+    loading: loading || (unknown && !failed),
+    offline: unknown && failed,
     session,
     profile,
     inactive: Boolean(session && profile && !profile.active),

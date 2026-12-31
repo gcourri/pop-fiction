@@ -35,8 +35,6 @@ Deno.serve(async (req) => {
 
   const created = await createMember(admin, name, (body.instruments ?? '').trim())
   if (!created.id) return reply(500, { error: created.error ?? 'Création impossible' })
-  // Un compte naît fermé : seul ce passage, réservé à l'admin, l'ouvre.
-  const { error } = await admin.from('profiles').update({ active: true }).eq('id', created.id)
-  if (error) return reply(500, { error: 'Membre créé, mais pas encore actif : ouvre « Anciens membres » et touche Réactiver.' })
+  // Le compte naît fermé : le site de l'admin l'ouvre ensuite (set_member_active).
   return reply(200, { ok: true, id: created.id })
 })

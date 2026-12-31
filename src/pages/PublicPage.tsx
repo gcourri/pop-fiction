@@ -5,6 +5,7 @@ import { formatDate, youtubeEmbed } from '../lib/format'
 import type { Concert, ConcertAudio, ConcertVideo } from '../lib/types'
 import { EmptyState, Logo, Spinner } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import YouTube from '../components/YouTube'
 
 type ConcertWithVideos = Concert & { concert_videos: ConcertVideo[]; concert_audio: ConcertAudio[] }
 
@@ -90,9 +91,7 @@ export default function PublicPage() {
                     const src = youtubeEmbed(v.url)
                     return src ? (
                       <figure key={v.id}>
-                        <div className="aspect-video overflow-hidden rounded-2xl bg-black">
-                          <iframe src={src} title={v.title ?? 'Vidéo'} className="h-full w-full" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
-                        </div>
+                        <YouTube src={src} title={v.title ?? 'Vidéo'} />
                         <figcaption className="mt-1 text-muted">{[v.title, v.recorded_on && formatDate(v.recorded_on)].filter(Boolean).join(' · ')}</figcaption>
                       </figure>
                     ) : (
@@ -113,16 +112,7 @@ export default function PublicPage() {
                       const src = youtubeEmbed(v.url)
                       return src ? (
                         <figure key={v.id}>
-                          <div className="aspect-video overflow-hidden rounded-2xl bg-black">
-                            <iframe
-                              src={src}
-                              title={v.title ?? c.title}
-                              className="h-full w-full"
-                              loading="lazy"
-                              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                              allowFullScreen
-                            />
-                          </div>
+                          <YouTube src={src} title={v.title ?? c.title} />
                           {v.title && <figcaption className="mt-1 text-muted">{v.title}</figcaption>}
                         </figure>
                       ) : (

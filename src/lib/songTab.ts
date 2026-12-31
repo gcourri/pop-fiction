@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import type { QueueItem } from './player'
+import type { QueueItem } from './queue'
 import { runAutoSync, verdict } from './runAutoSync'
 import type { TabFile, TabTrack } from './tab'
 import { barTimes, correct, groupTaps, type Tap } from './tabSync'

@@ -2,16 +2,18 @@ import { ArrowRight, ChevronLeft, MoreHorizontal, Pause, Play } from 'lucide-rea
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { removeAudio } from '../lib/audio'
 import { useAuth } from '../lib/auth'
 import type { SongStatus, SongVersion } from '../lib/types'
-import { EmptyState, Notice, Spinner } from '../components/ui'
+import { EmptyState, LoadError, Notice, Spinner } from '../components/ui'
 import { AudioTab, isYouTube, PersoTab, YouTubeTab } from '../components/song/Versions'
 import TabPanel from '../components/song/TabPanel'
 import SongLyrics from '../components/song/SongLyrics'
 import Players from '../components/song/Players'
 import ToneRow from '../components/song/ToneRow'
 import { useSingers } from '../lib/singers'
-import { buildQueue, usePlayer, type QueueItem } from '../lib/player'
+import { usePlayer } from '../lib/player'
+import { buildQueue, type QueueItem } from '../lib/queue'
 import { useSongTab } from '../lib/songTab'
 import { Dots } from '../components/MemberDot'
 import Played from '../components/song/Played'
@@ -70,7 +72,7 @@ export default function SongPage() {
   const tabFile = useSongTab(id)
   /** Ce qu'« Écouter » lance : la version de référence. */
   const [listen, setListen] = useState<QueueItem | null>(null)
-  const { singers, toggle: toggleSinger } = useSingers(id ? [id] : [])
+  const { singers, toggle: toggleSinger, failed: singerFailed } = useSingers(id ? [id] : [])
   const thread = threads?.find((t) => t.thread_key === threadKey('morceau', id ?? null))
   const unread = (thread?.unread ?? 0) > 0
 
@@ -80,8 +82,10 @@ export default function SongPage() {
     setVersions((data ?? []) as SongVersion[])
   }, [id])
 
-  useEffect(() => {
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(() => {
     if (!id) return
+    setFailed(false)
     Promise.all([
       supabase.from('songs').select('id, title, artist, status, reference_version_id, play_semitones, key, lyrics_text').eq('id', id).maybeSingle(),
       supabase.from('profiles').select('id, display_name, active, instruments'),
@@ -91,9 +95,11 @@ export default function SongPage() {
     ]).then(([s, p, c, pf]) => {
       setMembers((p.data ?? []) as Member[])
       setCounts({ comments: c.count ?? 0, concerts: pf.count ?? 0 })
+      if (s.error) return setFailed(true)
       setSong((s.data as Song | null) ?? null)
     })
   }, [id, loadVersions])
+  useEffect(load, [load])
 
   // Pendant la séparation des instruments : regarder régulièrement si les pistes sont prêtes.
   const separating = versions.some((v) => v.stems_status === 'en_attente' || v.stems_status === 'en_cours')
@@ -111,7 +117,7 @@ export default function SongPage() {
     return () => { on = false }
   }, [id, title, artist, reference_version_id, versions])
 
-  if (song === undefined) return <Spinner />
+  if (song === undefined) return failed ? <LoadError onRetry={load} /> : <Spinner />
   if (song === null)
     return <EmptyState title="Morceau introuvable" action={<Link to="/morceaux" className="font-semibold text-accent-dark">Retour au répertoire</Link>} />
 
@@ -126,6 +132,8 @@ export default function SongPage() {
     if (!confirm(`Supprimer définitivement « ${song!.title} » ?\n\nSes audios, votes et commentaires seront effacés.`)) return
     const { error } = await supabase.rpc('admin_delete_song', { p_song: song!.id })
     if (error) return setError(error.message)
+    await removeAudio(versions.flatMap((v) => (v.audio_path ? [v.audio_path, ...Object.values(v.stems ?? {})] : [])))
+    if (tabFile) await supabase.storage.from('tabs').remove([tabFile.path])
     navigate('/morceaux', { replace: true })
   }
 
@@ -200,7 +208,7 @@ export default function SongPage() {
       {song.status === 'en_vote' && <Link to={`/votes#${song.id}`} className="flex items-center justify-between rounded-xl bg-card p-3.5 font-semibold">En vote <span className="inline-flex items-center gap-1">Voir <ArrowRight className="h-4 w-4" aria-hidden /></span></Link>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <Players songId={song.id} members={members} singers={singers?.get(song.id) ?? []} onSinger={(m) => toggleSinger(song.id, m)} />
+      <Players songId={song.id} members={members} singers={singers?.get(song.id) ?? []} onSinger={(m) => toggleSinger(song.id, m)} failed={singerFailed} />
 
       <div className="grid grid-cols-2 gap-2">
         {tabs.map((t) => (

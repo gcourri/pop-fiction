@@ -5,7 +5,7 @@ import type React from 'react'
 import { formatDuration } from '../lib/format'
 import { rateLabel, ShortcutList, SpeedSlider, TONE_FOR, ToneScope, ToneSlider, useShortcuts, useToneFor } from './PlayerControls'
 import { toneLabel, toneWords } from '../lib/tone'
-import { usePlayer, type LoopMode } from '../lib/player'
+import { usePlayer, usePlayerTime, type LoopMode } from '../lib/player'
 import { useChords } from '../lib/chords'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
@@ -66,7 +66,7 @@ export default function PlayerBar() {
     const ro = new ResizeObserver(() => root.style.setProperty('--player-h', `${el.offsetHeight}px`))
     ro.observe(el)
     return () => ro.disconnect()
-  })
+  }, [open, Boolean(p.current)])
   useEffect(() => {
     if (!p.current) document.documentElement.style.setProperty('--player-h', '0px')
   }, [p.current])
@@ -130,7 +130,7 @@ export default function PlayerBar() {
           <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-35" onClick={p.next} disabled={!canNext} aria-label="Suivant"><I d={NEXT} className="h-4 w-4" /></button>
           <button className="ov flex h-9 w-9 shrink-0 items-center justify-center rounded-full" onClick={() => setOpen(true)} aria-label="Agrandir le lecteur"><I d={CHEVRON_UP} className="h-5 w-5" /></button>
           <div className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/10">
-            <div className="h-full bg-accent" style={{ width: p.duration ? `${Math.min(100, (p.time / p.duration) * 100)}%` : '0%' }} />
+            <Progress />
           </div>
         </div>
       ) : tab && tabOn ? (
@@ -169,7 +169,7 @@ export default function PlayerBar() {
             )}
 
             <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center px-0.5">
-              <span className="name tabular-nums">{formatDuration(Math.floor(p.time))}</span>
+              <span className="name tabular-nums"><Clock /></span>
               <span className="flex items-center">
                 <button onClick={p.setA} aria-pressed={p.ab.a != null} aria-label="Début du passage (In)" title={p.ab.a != null ? 'Enlever le début' : 'Début du passage'} className={`${MARK} ${p.ab.a != null ? '' : 'text-muted'}`}>{p.ab.a != null ? formatDuration(Math.floor(p.ab.a)) : 'In'}</button>
                 <button onClick={repeat} aria-pressed={repeating} aria-label={`Répéter. ${repeatLabel}`} title={repeatLabel} className={`relative mx-1 flex h-8 w-9 items-center justify-center rounded-md ${repeating ? 'bg-ink text-paper' : 'text-muted'}`}>
@@ -200,9 +200,9 @@ export default function PlayerBar() {
                 </div>
                 <button data-panel onClick={() => show('vitesse')} aria-expanded={panel === 'vitesse'} aria-label={`Vitesse ${rateLabel(p.rate)}. Toucher pour régler.`} className="min-w-11 justify-self-end py-2 text-center leading-tight"><span className="name block text-lg tabular-nums">{rateLabel(p.rate)}</span><span className="text-xs text-muted">vitesse</span></button>
               </div>
-              {panel === 'ton' && <Popover side="left" up onClose={() => setPanel(null)}><ToneSlider /></Popover>}
-              {panel === 'garder' && <Popover side="left" up onClose={() => setPanel(null)}><ToneScope onDone={() => setPanel(null)} /></Popover>}
-              {panel === 'vitesse' && <Popover side="right" up onClose={() => setPanel(null)}><SpeedSlider /></Popover>}
+              {panel === 'ton' && <Popover side="left" onClose={() => setPanel(null)}><ToneSlider /></Popover>}
+              {panel === 'garder' && <Popover side="left" onClose={() => setPanel(null)}><ToneScope onDone={() => setPanel(null)} /></Popover>}
+              {panel === 'vitesse' && <Popover side="right" onClose={() => setPanel(null)}><SpeedSlider /></Popover>}
             </div>
           </div>
 
@@ -236,11 +236,21 @@ export default function PlayerBar() {
   )
 }
 
+/** Avancement, au bas du lecteur réduit. */
+function Progress() {
+  const { duration } = usePlayer()
+  const time = usePlayerTime()
+  return <div className="h-full bg-accent" style={{ width: duration ? `${Math.min(100, (time / duration) * 100)}%` : '0%' }} />
+}
+function Clock() {
+  return <>{formatDuration(Math.floor(usePlayerTime()))}</>
+}
+
 /** In / Out : le mot tant que rien n'est posé, puis le temps. */
 const MARK = 'flex h-8 min-w-10 items-center justify-center rounded-md px-1 text-sm font-semibold tabular-nums'
 
 /** Petite fenêtre près d'une rangée de boutons ; se ferme en touchant ailleurs ou avec Échap. */
-function Popover({ side, up = false, onClose, children }: { side: 'left' | 'right'; up?: boolean; onClose: () => void; children: React.ReactNode }) {
+function Popover({ side, onClose, children }: { side: 'left' | 'right'; onClose: () => void; children: React.ReactNode }) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -259,7 +269,7 @@ function Popover({ side, up = false, onClose, children }: { side: 'left' | 'righ
     }
   }, [])
   return (
-    <div data-panel className={`menu-in absolute z-30 w-[18rem] rounded-xl bg-card p-2.5 shadow-[0_14px_40px_-10px_rgba(13,13,12,0.55)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'} ${side === 'left' ? 'left-0' : 'right-0'}`}>
+    <div data-panel className={`menu-in absolute z-30 w-[18rem] rounded-xl bg-card p-2.5 shadow-[0_14px_40px_-10px_rgba(13,13,12,0.55)] bottom-full mb-2 ${side === 'left' ? 'left-0' : 'right-0'}`}>
       {children}
     </div>
   )

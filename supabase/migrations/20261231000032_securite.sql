@@ -130,8 +130,8 @@ grant execute on function public.set_band_password(text) to authenticated;
 
 -- ------------------------------------------------------------------ nouveaux comptes
 
--- Le tout premier compte est l'admin ; les suivants restent fermés jusqu'à ce que
--- la fonction « create-member » (réservée à l'admin) les active.
+-- Le tout premier compte est l'admin ; les suivants restent fermés jusqu'à ce qu'un
+-- admin les active (set_member_active) ; le site le fait juste après « Ajouter ».
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare

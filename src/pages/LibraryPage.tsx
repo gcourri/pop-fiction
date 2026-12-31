@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { SongStatus } from '../lib/types'
-import { EmptyState, Notice, PageTitle, Segmented, Spinner } from '../components/ui'
+import { EmptyState, LoadError, Notice, PageTitle, Segmented, Spinner } from '../components/ui'
 import SongList from '../components/SongList'
 
 type Tab = 'cours' | 'archives'
@@ -18,13 +18,15 @@ export default function LibraryPage() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
+  const [failed, setFailed] = useState(false)
   const load = useCallback(() => {
+    setFailed(false)
     supabase
       .from('songs')
       .select('id, title, artist, status')
       .eq('status', tab === 'cours' ? 'au_travail' : 'archive')
       .order('title')
-      .then(({ data }) => setRows((data as Row[]) ?? []))
+      .then(({ data, error }) => (error ? setFailed(true) : setRows((data as Row[]) ?? [])))
   }, [tab])
   useEffect(() => {
     setRows(null)
@@ -59,7 +61,7 @@ export default function LibraryPage() {
       {msg && <div className="mb-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
 
       {rows === null ? (
-        <Spinner />
+        failed ? <LoadError onRetry={load} /> : <Spinner />
       ) : shown.length === 0 ? (
         <EmptyState
           title={needle ? 'Aucun morceau ne correspond' : tab === 'cours' ? 'Aucun morceau en cours' : 'Aucun morceau archivé'}

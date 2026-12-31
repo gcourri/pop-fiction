@@ -1,6 +1,7 @@
 import { ChevronDown, Pause, Play, Repeat, SlidersVertical, Text } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { usePlayer, type QueueItem } from '../lib/player'
+import { usePlayer } from '../lib/player'
+import { type QueueItem } from '../lib/queue'
 import { isPlaced, place, useTabFile, useTabSync, useTrack, type SongTab } from '../lib/songTab'
 import { barAt } from '../lib/tabSync'
 import { tabChip } from './song/TabPanel'

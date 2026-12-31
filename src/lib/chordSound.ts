@@ -4,11 +4,11 @@ import { usePlayer } from './player'
 
 export interface Strum { at: number; end: number; chord: number }
 /** Un accord joué à chaque début de mesure et à chaque changement. */
-export function strums(g: ChordGrid): Strum[] {
+function strums(g: ChordGrid): Strum[] {
   return barStarts(g).flatMap((s) => barRuns(g, s)).filter((r) => r.chord >= 0).map((r) => ({ at: g.beats[r.from]!, end: g.beats[r.to]!, chord: r.chord }))
 }
 /** Notes MIDI : la basse, puis les trois notes de l'accord dans l'octave du milieu. */
-export function chordNotes(chord: number, tone: number): number[] {
+function chordNotes(chord: number, tone: number): number[] {
   const root = (((chord + tone) % 12) + 12) % 12
   const up = (n: number, low: number) => low + ((((n - low) % 12) + 12) % 12)
   return [up(root, 40), ...[0, chord > 11 ? 3 : 4, 7].map((n) => up(root + n, 55)).sort((a, b) => a - b)]
@@ -34,7 +34,7 @@ function note(ctx: BaseAudioContext, out: AudioNode, midi: number, at: number, l
     o.stop(at + length + 0.4)
   }
 }
-export function playChord(ctx: BaseAudioContext, out: AudioNode, chord: number, tone: number, at: number, length: number) {
+function playChord(ctx: BaseAudioContext, out: AudioNode, chord: number, tone: number, at: number, length: number) {
   chordNotes(chord, tone).forEach((m, i) => note(ctx, out, m, at + i * 0.008, length, i ? 0.1 : 0.16))
 }
 

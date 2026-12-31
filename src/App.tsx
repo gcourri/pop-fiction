@@ -3,7 +3,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
 import Layout from './components/Layout'
-import { Spinner } from './components/ui'
+import { LoadError, Spinner } from './components/ui'
 const PublicPage = lazy(() => import('./pages/PublicPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const VotesPage = lazy(() => import('./pages/VotesPage'))
@@ -28,19 +28,21 @@ function Members({ children }: { children: ReactNode }) {
 }
 
 function AdminOnly({ children }: { children: ReactNode }) {
-  const { isAdminRole, adminState } = useAuth()
+  const { isAdminRole, adminState, refreshAdmin } = useAuth()
   if (!isAdminRole) return <Navigate to="/" replace />
   if (adminState === 'locked') return <AdminUnlock />
   if (adminState === 'no_pin') return <AdminPinSetup />
+  if (adminState === 'unknown') return <LoadError onRetry={() => void refreshAdmin()} />
   return <>{children}</>
 }
 
 export default function App() {
-  const { loading, session } = useAuth()
+  const { loading, offline, session, refreshProfile } = useAuth()
 
   if (!isConfigured) return <NotConfiguredPage />
   // On attend la session avant de monter le routeur (évite un flash de la page publique).
   if (loading) return <Spinner />
+  if (offline) return <div className="mx-auto max-w-md px-4 pt-24"><LoadError onRetry={() => void refreshProfile()} /></div>
 
   return (
     <HashRouter>

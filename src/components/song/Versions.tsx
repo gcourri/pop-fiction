@@ -4,9 +4,11 @@ import { supabase } from '../../lib/supabase'
 import { useAuth, useMe } from '../../lib/auth'
 import { youtubeEmbed, youtubeId } from '../../lib/format'
 import { removeAudio, uploadAudio } from '../../lib/audio'
-import { usePlayer, versionSource } from '../../lib/player'
+import { usePlayer } from '../../lib/player'
+import { versionSource } from '../../lib/queue'
 import { KIND_LABEL, type SongVersion } from '../../lib/types'
 import { Button, Notice } from '../ui'
+import YouTube from '../YouTube'
 
 export interface SongLite { id: string; title: string; artist: string; reference_version_id: string | null; play_semitones?: number }
 
@@ -78,9 +80,7 @@ export function YouTubeTab(props: Common) {
       )}
       {v && (
         <div>
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
-            <iframe key={v.id} src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
-          </div>
+          <YouTube key={v.id} src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} />
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted">{versionName(v)}</span>
             <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
@@ -208,28 +208,29 @@ export function PersoTab(props: Common) {
 
 function YouTubeOnly(props: Common) {
   const { song } = props
-  const { setReference, remove } = useActions(props)
+  const { error, setReference, remove } = useActions(props)
   return (
-    <ul className="flex flex-col gap-3">
-      {props.versions.map((v) => (
-        <li key={v.id}>
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
-            <iframe src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted">{versionName(v)}</span>
-            <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      {error && <Notice kind="error">{error}</Notice>}
+      <ul className="flex flex-col gap-3">
+        {props.versions.map((v) => (
+          <li key={v.id}>
+            <YouTube src={youtubeEmbed(v.url!)!} title={`${song.title} — ${versionName(v)}`} />
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted">{versionName(v)}</span>
+              <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
 function AudioRows(props: Common) {
   const { song } = props
   const player = usePlayer()
-  const { setReference, remove } = useActions(props)
+  const { error, setReference, remove } = useActions(props)
   const playable = props.versions.filter((v) => versionSource(v))
   function play(v: SongVersion) {
     const key = `${song.id}:${v.id}`
@@ -238,27 +239,30 @@ function AudioRows(props: Common) {
     player.playQueue(items, items.findIndex((i) => i.key === key))
   }
   return (
-    <ul className="flex flex-col divide-y divide-line">
-      {props.versions.map((v) => {
-        const isCurrent = player.current?.key === `${song.id}:${v.id}`
-        return (
-          <li key={v.id} className="flex items-center gap-2 px-2 py-1">
-            {versionSource(v) ? (
-              <button onClick={() => play(v)} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
-                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
-              </button>
-            ) : (
-              <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{versionName(v)}</span>
-              {!v.private && <StemsState v={v} reload={props.reload} />}
-            </span>
-            <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      {error && <Notice kind="error">{error}</Notice>}
+      <ul className="flex flex-col divide-y divide-line">
+        {props.versions.map((v) => {
+          const isCurrent = player.current?.key === `${song.id}:${v.id}`
+          return (
+            <li key={v.id} className="flex items-center gap-2 px-2 py-1">
+              {versionSource(v) ? (
+                <button onClick={() => play(v)} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full group ${isCurrent ? 'text-accent-dark' : 'text-accent'}`} aria-label={`Écouter ${versionName(v)}`}>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isCurrent ? 'border border-outline/60 bg-accent-soft' : 'group-hover:bg-accent-soft'}`}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d={isCurrent && player.playing ? 'M6 5h4v14H6zm8 0h4v14h-4z' : 'M8 5v14l11-7z'} /></svg></span>
+                </button>
+              ) : (
+                <a href={v.url!} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent hover:bg-accent-soft" aria-label={`Ouvrir ${versionName(v)}`}>↗</a>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{versionName(v)}</span>
+                {!v.private && <StemsState v={v} reload={props.reload} />}
+              </span>
+              <Menu v={v} song={song} onFirst={() => setReference(v)} onDelete={() => remove(v)} />
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
 }
 

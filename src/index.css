@@ -22,7 +22,6 @@
   --radius-lg: 9px;
   --radius-xl: 12px;
   --radius-2xl: 12px;
-  --radius-3xl: 14px;
   /* Messages : foncés, pour se lire sur fond clair. */
   --color-red-300: #a3201a;
   --color-red-400: #b3261e;
@@ -200,8 +199,6 @@ summary:active {
 [aria-label='Lecteur'] { transition: bottom 500ms var(--ease-soft); }
 
 /* Zone qui glisse sur le côté : les flèches suffisent, pas de barre. */
-.scrollbar-none { scrollbar-width: none; }
-.scrollbar-none::-webkit-scrollbar { display: none; }
 
 /* Un petit choix ouvert dans une ligne passe devant les lignes suivantes. */
 main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
@@ -224,12 +221,10 @@ main :where(li, section):has([data-pop]) { position: relative; z-index: 20; }
 /* Petits éléments communs : sur-titres, morceau en cours, égaliseur. */
 /* Titre d'un groupe de cases. */
 .kicker-label { font-size: 1.2rem; line-height: 1.2; font-weight: 620; letter-spacing: -0.02em; }
-.active-soft { background: var(--color-box); }
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; margin-right: 6px; vertical-align: -1px; }
 .eq i { width: 2px; background: var(--color-outline); border-radius: 1px; animation: eq 1.1s var(--ease-soft) infinite alternate; }
 .eq i:nth-child(1) { height: 7px; } .eq i:nth-child(2) { height: 12px; animation-delay: -.4s; }
 .eq i:nth-child(3) { height: 4px; animation-delay: -.7s; } .eq i:nth-child(4) { height: 9px; animation-delay: -.2s; }
-.eq.paused i { animation-play-state: paused; }
 @keyframes eq { to { transform: scaleY(0.45); } }
 .eq i { transform-origin: bottom; }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } }
