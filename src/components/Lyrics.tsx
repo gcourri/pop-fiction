@@ -164,10 +164,10 @@ const Row = memo(function Row({ line, tone, timed, state, words, marking, hint, 
   if (!line.text && !chords.length) return null
   const parts = pieces(line.text, chords, tone ?? 0)
   const body = parts.map((w, i) => (
-    <span key={i} className={`inline-flex items-end align-bottom whitespace-pre transition-colors duration-300 ${state === 'now' && i >= words ? 'text-ink/40' : ''}`}>
-      {w.map((x, k) => (
+    <span key={i} className={`${chords.length ? 'inline-flex items-end align-bottom whitespace-pre' : ''} transition-colors duration-300 ${state === 'now' && i >= words ? 'text-ink/40' : ''}`}>
+      {!chords.length ? w.map((x) => x.text).join('') : w.map((x, k) => (
         <span key={k} className="inline-flex flex-col">
-          {chords.length > 0 && <span className="h-[1.15rem] pr-1.5 text-[13px] leading-[1.15rem] font-semibold" data-chord={x.chord ? '' : undefined}>{x.chord ?? ''}</span>}
+          <span className="h-[1.15rem] pr-1.5 text-[13px] leading-[1.15rem] font-semibold" data-chord={x.chord ? '' : undefined}>{x.chord ?? ''}</span>
           <span>{x.text || (x.chord ? '\u200b' : '')}</span>
         </span>
       ))}
