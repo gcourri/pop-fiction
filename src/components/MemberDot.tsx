@@ -1,7 +1,7 @@
 import { useMemberLook } from '../lib/memberLook'
 
-/** La pastille d'un membre : ses initiales sur la couleur de son instrument. Toujours pleine, la même partout.
- *  `ring` : filet fin, seulement quand elle est posée sur une case de la même couleur. */
+/** La pastille d'un membre : ses initiales sur la couleur de son instrument. Toujours pleine, la même partout,
+ *  et jamais posée sur une case colorée. Seule exception, les bandes du lecteur : `ring` y ajoute un filet fin. */
 export function DotFace({ label, color, size, ring = false }: { label: string; color?: string; size: number; ring?: boolean }) {
   return (
     <span

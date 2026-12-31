@@ -144,7 +144,7 @@ function Notes({ title, mine, busy, onRate }: { title: string; mine?: number; bu
         const on = mine === n
         return (
           <button key={n} disabled={busy} aria-pressed={on} aria-label={`${n} sur 5`} onClick={() => !on && onRate(n)}
-            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on || mine === undefined ? 'bg-tab text-[#0d0d0c]' : 'bg-box text-ink'}`}>
+            className={`name h-11 rounded-md text-lg disabled:opacity-60 ${on ? 'pop' : ''} ${on ? 'bg-ink text-paper' : mine === undefined ? 'bg-tab text-[#0d0d0c]' : 'bg-box text-ink'}`}>
             {n}
           </button>
         )

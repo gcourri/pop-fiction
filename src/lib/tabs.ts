@@ -1,6 +1,6 @@
-/** Une couleur par onglet : boutons à toucher, réponse choisie, chiffres et onglet ouvert.
+/** Une couleur par onglet : boutons à toucher, chiffres et onglet ouvert.
  *  Un rectangle = l'onglet ; un rond = une personne (couleur de son instrument).
- *  Répétitions a le bleu, la moins portée : ses cases contiennent beaucoup de pastilles. */
+ *  Mon choix est noir, et une pastille n'est jamais posée sur une case colorée. */
 export const TAB_COLOR = {
   '/': '#7cc3f7',
   '/votes': '#ff8062',
