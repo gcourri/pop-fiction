@@ -67,7 +67,7 @@ export function PastConcerts() {
 }
 
 function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concert: Concert; members: Member[]; open: boolean; onToggle: () => void; onChange: (msg?: string) => void }) {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('concerts')
   const look = useMemberLook()
   const [managing, setManaging] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,7 +76,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
   const recordings = [...c.concert_audio].sort((a, b) => a.created_at.localeCompare(b.created_at))
   const players = new Set(c.concert_players.map((p) => p.member_id))
   // L'admin voit tous les membres actifs (+ ceux qui ont joué) et touche une pastille pour corriger.
-  const shown = members.filter((m) => players.has(m.id) || (isAdmin && m.active))
+  const shown = members.filter((m) => players.has(m.id) || (canEdit && m.active))
 
   async function togglePlayer(id: string) {
     const { error } = players.has(id)
@@ -114,7 +114,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
               {shown.map((m) => {
                 const on = players.has(m.id)
                 const dot = <MemberDot name={m.display_name} label={look.label(m.id) ?? '?'} color={look.color(m.id)} size={30} />
-                return isAdmin ? (
+                return canEdit ? (
                   <button key={m.id} onClick={() => togglePlayer(m.id)} aria-pressed={on} className={on ? '' : 'opacity-30'} title={`${m.display_name} : ${on ? 'a joué' : 'n’a pas joué'} — toucher pour changer`}>
                     {dot}
                   </button>
@@ -150,7 +150,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
           )}
 
           {error && <Notice kind="error">{error}</Notice>}
-          {isAdmin && (
+          {canEdit && (
             managing ? (
               <div className="flex flex-col gap-2">
                 <PastConcert concert={c} onChange={(t) => onChange(t)} onDeleted={(t) => { setManaging(false); onChange(t) }} />
@@ -172,7 +172,7 @@ function ConcertItem({ concert: c, members, open, onToggle, onChange }: { concer
 }
 
 export function OtherVideos() {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('concerts')
   const [videos, setVideos] = useState<ConcertVideo[] | null>(null)
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -193,7 +193,7 @@ export function OtherVideos() {
   return (
     <div className="flex flex-col gap-5">
       {notice && <Notice kind="ok">{notice}</Notice>}
-      {isAdmin &&
+      {canEdit &&
         (adding ? (
           <div className="flex flex-col gap-2">
             <AddVideo concertId={null} nextPosition={0} onAdded={() => { setAdding(false); setNotice('Vidéo ajoutée. Elle est privée : passe-la en « Public » pour la partager.'); load() }} />

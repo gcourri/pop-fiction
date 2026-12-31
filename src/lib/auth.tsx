@@ -2,7 +2,7 @@ import { resetMemberLook } from './memberLook'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from './supabase'
-import type { Profile } from './types'
+import type { Profile, Right } from './types'
 
 export type AdminState = 'not_admin' | 'no_pin' | 'locked' | 'unlocked' | 'unknown'
 
@@ -17,6 +17,8 @@ interface AuthState {
   isAdmin: boolean
   /** Rôle admin, même si le code n'a pas encore été saisi sur cet appareil. */
   isAdminRole: boolean
+  /** Peut gérer cette partie du site : l'admin, ou un membre à qui il l'a confiée. */
+  can: (r: Right) => boolean
   adminState: AdminState
   refreshAdmin: () => Promise<void>
   refreshProfile: () => Promise<void>
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadProfile])
 
+  const isAdmin = Boolean(profile?.active && profile.role === 'admin' && (adminState === 'no_pin' || adminState === 'unlocked'))
   const value: AuthState = {
     // Session connue mais profil pas encore chargé pour cet utilisateur : on attend aussi.
     loading: loading || Boolean(session && profileFor !== session.user.id),
@@ -80,7 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     inactive: Boolean(session && profile && !profile.active),
     isAdminRole: Boolean(profile?.active && profile.role === 'admin'),
-    isAdmin: Boolean(profile?.active && profile.role === 'admin' && (adminState === 'no_pin' || adminState === 'unlocked')),
+    isAdmin,
+    can: (r) => isAdmin || Boolean(profile?.active && profile.role === 'member' && profile.rights?.includes(r)),
     adminState,
     refreshAdmin: async () => {
       const { data: st } = await supabase.rpc('my_admin_state')

@@ -26,7 +26,8 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
   draft?: string
 }) {
   const key = threadKey(kind, target)
-  const { isAdmin } = useAuth()
+  const { isAdmin, can } = useAuth()
+  const canProgram = can('repetitions')
   const me = useMe()
   const look = useMemberLook()
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
@@ -176,13 +177,13 @@ export default function Thread({ kind, target, programme, onProgramChange, compa
                       <button onClick={() => remove(m)} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs text-red-300">Supprimer</button>
                     </span>
                   )}
-                  {isAdmin && m.suggestion === 'en_attente' && (
+                  {canProgram && m.suggestion === 'en_attente' && (
                     <span className="mt-1.5 flex gap-1.5">
                       <button disabled={busy} onClick={() => answer(m, true)} className="min-h-8 rounded-sm bg-outline px-2.5 text-xs font-medium text-paper disabled:opacity-60">Ajouter au programme</button>
                       <button disabled={busy} onClick={() => answer(m, false)} className="min-h-8 rounded-sm bg-ink/[0.06] px-2.5 text-xs disabled:opacity-60">Pas cette fois</button>
                     </span>
                   )}
-                  {!isAdmin && m.suggestion === 'en_attente' && <p className="mt-1 text-xs text-muted">En attente de la réponse de l’admin</p>}
+                  {!canProgram && m.suggestion === 'en_attente' && <p className="mt-1 text-xs text-muted">En attente de la réponse de l’admin</p>}
                 </div>
               </li>
             )

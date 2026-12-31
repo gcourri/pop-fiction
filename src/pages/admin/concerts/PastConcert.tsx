@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { useAuth } from '../../../lib/auth'
 import { removeAudio } from '../../../lib/audio'
 import { formatDuration, parseDuration } from '../../../lib/format'
 import { Button, Card, Field, Notice, Spinner } from '../../../components/ui'
@@ -10,6 +11,7 @@ interface Video { id: string; url: string; title: string | null; position: numbe
 interface Perf { id: string; song_id: string; video_url: string | null; start_seconds: number | null; comment: string | null; songs: { title: string } }
 
 export default function PastConcert({ concert, onChange, onDeleted }: { concert: ConcertRow; onChange: (msg: string) => void; onDeleted: (msg: string) => void }) {
+  const { isAdmin } = useAuth()
   const [videos, setVideos] = useState<Video[] | null>(null)
   const [perfs, setPerfs] = useState<Perf[]>([])
   const [editing, setEditing] = useState(false)
@@ -82,9 +84,11 @@ export default function PastConcert({ concert, onChange, onDeleted }: { concert:
         </section>
       )}
 
-      <div className="border-t border-line pt-4">
-        <Button variant="danger" onClick={removeConcert}>Supprimer ce concert</Button>
-      </div>
+      {isAdmin && (
+        <div className="border-t border-line pt-4">
+          <Button variant="danger" onClick={removeConcert}>Supprimer ce concert</Button>
+        </div>
+      )}
     </Card>
   )
 }

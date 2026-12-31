@@ -4,21 +4,19 @@ import { resetMemberLook } from '../../lib/memberLook'
 import { callFunction, supabase } from '../../lib/supabase'
 import { useMe } from '../../lib/auth'
 import { formatDate } from '../../lib/format'
-import type { Profile } from '../../lib/types'
+import type { Profile, Right } from '../../lib/types'
 import InstrumentPicker from '../../components/InstrumentPicker'
 import { instrument, mainInstrument, withMain, type Instrument } from '../../lib/instruments'
 import { baseInitials } from '../../lib/members'
 import { Avatar, Button, Card, Field, Notice, PageTitle, Spinner } from '../../components/ui'
 
-type Right = 'repertoire' | 'repetitions' | 'concerts'
 const RIGHTS: { key: Right; label: string; text: string; icon: LucideIcon }[] = [
   { key: 'repertoire', label: 'Répertoire', text: 'Choisir dans le classement, clore un vote, archiver', icon: Music },
   { key: 'repetitions', label: 'Répétitions', text: 'Proposer et valider les dates, faire le programme', icon: AudioLines },
-  { key: 'concerts', label: 'Concerts', text: 'Créer, ordre des morceaux, qui chante', icon: Ticket },
+  { key: 'concerts', label: 'Concerts', text: 'Créer un concert, faire son programme, le clôturer', icon: Ticket },
 ]
 
 export default function AdminMembers() {
-  const [rights, setRights] = useState<Record<string, Right[]>>({ b: ['repertoire', 'concerts'], d: ['concerts'] })
   const me = useMe()
   const [members, setMembers] = useState<Profile[] | null>(null)
   const [showInvite, setShowInvite] = useState(false)
@@ -54,6 +52,19 @@ export default function AdminMembers() {
     run(() => supabase.from('profiles').update({ instruments: withMain(k, p.instruments) }).eq('id', p.id), `${p.display_name} : ${instrument(k).label.toLowerCase()}. Sa pastille a changé partout.`)
   }
 
+  /** Le bouton change tout de suite ; en cas d'échec il revient. */
+  async function toggleRight(p: Profile, r: Right) {
+    const old = p.rights ?? []
+    const next = old.includes(r) ? old.filter((x) => x !== r) : [...old, r]
+    const put = (rights: Right[]) => setMembers((list) => list?.map((m) => (m.id === p.id ? { ...m, rights } : m)) ?? null)
+    setMsg(null)
+    put(next)
+    const { error } = await supabase.rpc('set_member_rights', { p_member: p.id, p_rights: next })
+    if (!error) return
+    put(old)
+    setMsg({ kind: 'error', text: `Droits de ${p.display_name} non enregistrés.` })
+  }
+
   function toggleRole(p: Profile) {
     const role = p.role === 'admin' ? 'member' : 'admin'
     run(() => supabase.rpc('set_member_role', { p_member: p.id, p_role: role }),
@@ -76,7 +87,7 @@ export default function AdminMembers() {
       <ul className="flex flex-col divide-y divide-line rounded-xl bg-card px-3.5">
         {active.map((p) => {
           const open = tuning === p.id
-          const mine = rights[p.id] ?? []
+          const mine = p.rights ?? []
           return (
             <li key={p.id} className="py-2.5">
               <button onClick={() => setTuning(open ? null : p.id)} aria-expanded={open} className="flex min-h-11 w-full items-center gap-3 text-left">
@@ -85,7 +96,7 @@ export default function AdminMembers() {
                   <span className="block font-semibold">{p.display_name}</span>
                   <span className="block truncate text-sm text-muted">{p.instruments ? instrument(mainInstrument(p.instruments)).label : 'Instrument à choisir'}</span>
                 </span>
-                <span className="text-right text-sm">{p.role === 'admin' ? <span className="font-semibold">Admin</span> : mine.length === RIGHTS.length ? 'Tout sauf admin' : RIGHTS.filter((r) => mine.includes(r.key)).map((r) => r.label).join(', ')}</span>
+                <span className="text-right text-sm">{p.role === 'admin' ? <span className="font-semibold">Admin</span> : mine.length === RIGHTS.length ? 'Les trois droits' : RIGHTS.filter((r) => mine.includes(r.key)).map((r) => r.label).join(', ')}</span>
                 <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
               </button>
               {open && (
@@ -98,7 +109,7 @@ export default function AdminMembers() {
                           const on = mine.includes(r.key)
                           return (
                             <li key={r.key}>
-                              <button role="switch" aria-checked={on} onClick={() => setRights({ ...rights, [p.id]: on ? mine.filter((x) => x !== r.key) : [...mine, r.key] })} className={`ov flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${on ? 'bg-ink text-paper' : 'bg-ink/[0.05]'}`}>
+                              <button role="switch" aria-checked={on} onClick={() => void toggleRight(p, r.key)} className={`ov flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${on ? 'bg-ink text-paper' : 'bg-ink/[0.05]'}`}>
                                 <r.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
                                 <span className="min-w-0 flex-1"><span className="block font-semibold">{r.label}</span><span className={`block text-[13px] leading-snug ${on ? 'text-paper/65' : 'text-muted'}`}>{r.text}</span></span>
                                 {on && <Check className="h-4 w-4 shrink-0" aria-hidden />}

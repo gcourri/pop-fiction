@@ -10,6 +10,8 @@ import { Avatar, Button, Card, Field, Notice, PageTitle } from '../components/ui
 import { AdminPinForm } from './admin/AdminLock'
 import { Link } from 'react-router-dom'
 
+const RIGHT_LABEL = { repertoire: 'le répertoire', repetitions: 'les répétitions', concerts: 'les concerts' }
+
 export default function ProfilePage() {
   const me = useMe()
   const { refreshProfile, adminState } = useAuth()
@@ -71,6 +73,7 @@ export default function ProfilePage() {
       <p className="text-muted">
         Membre depuis le {formatDate(me.joined_at)}
         {me.role === 'admin' && ' · admin'}
+        {me.role === 'member' && Boolean(me.rights?.length) && ` · tu gères ${me.rights!.map((r) => RIGHT_LABEL[r]).join(' et ').replace(' et ', me.rights!.length > 2 ? ', ' : ' et ')}`}
       </p>
     </div>
   )

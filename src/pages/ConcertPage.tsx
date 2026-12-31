@@ -14,7 +14,7 @@ import type { ConcertRow } from './admin/concerts/shared'
 type ProgramSong = ListSong & { duration_sec?: number | null }
 
 export default function ConcertPage() {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('concerts')
   const [concerts, setConcerts] = useState<ConcertRow[] | undefined>(undefined)
   const [selected, setSelected] = useState<string | null>(null)
   const [program, setProgram] = useState<ProgramSong[] | null>(null)
@@ -79,7 +79,7 @@ export default function ConcertPage() {
           }}
         />
       ) : !concert ? (
-        <EmptyState title="Pas de concert en préparation" action={isAdmin ? <Button onClick={() => setMode('nouveau')}>Ajouter un concert</Button> : undefined} />
+        <EmptyState title="Pas de concert en préparation" action={canEdit ? <Button onClick={() => setMode('nouveau')}>Ajouter un concert</Button> : undefined} />
       ) : mode === 'modifier' ? (
         <div className="flex flex-col gap-4">
           <ConcertForm
@@ -108,7 +108,7 @@ export default function ConcertPage() {
           <div className="lead flex min-h-[150px] flex-col justify-between gap-5 rounded-xl p-3.5 pt-4">
             <div className="flex items-start justify-between gap-3">
               <h2 className="title">{concert.title}</h2>
-              {isAdmin && <button onClick={() => { setMode('modifier'); setNotice(null) }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-box" aria-label="Modifier ce concert" title="Modifier ce concert"><Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden /></button>}
+              {canEdit && <button onClick={() => { setMode('modifier'); setNotice(null) }} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-box" aria-label="Modifier ce concert" title="Modifier ce concert"><Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden /></button>}
             </div>
             <div className="flex items-end justify-between gap-3">
               <p>{day(concert.date)}<span className="block text-muted">{concert.place}</span></p>
@@ -123,11 +123,11 @@ export default function ConcertPage() {
             songs={program}
             cueFirst
             numbered
-            onReorder={isAdmin && program.length > 1 ? reorder : undefined}
+            onReorder={canEdit && program.length > 1 ? reorder : undefined}
             aside={(id) => singers && <Singers title={program.find((s) => s.id === id)!.title} ids={singers.get(id) ?? []} members={members} onToggle={(m) => toggle(id, m)} />}
           />}
           {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
-          {(concerts.length > 1 || isAdmin) && (
+          {(concerts.length > 1 || canEdit) && (
             <ul className="mt-2 flex flex-col gap-2">
               {concerts.filter((c) => c.id !== concert.id).map((c) => (
                 <li key={c.id}>
@@ -137,7 +137,7 @@ export default function ConcertPage() {
                   </button>
                 </li>
               ))}
-              {isAdmin && <li><button onClick={() => { setMode('nouveau'); setNotice(null) }} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Ajouter un concert</button></li>}
+              {canEdit && <li><button onClick={() => { setMode('nouveau'); setNotice(null) }} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold"><Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Ajouter un concert</button></li>}
             </ul>
           )}
         </>

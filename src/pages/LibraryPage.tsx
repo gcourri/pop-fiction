@@ -11,7 +11,7 @@ interface Row { id: string; title: string; artist: string; status: SongStatus }
 
 /** Morceaux : ceux qu'on répète (en cours) et ceux qu'on a mis de côté (archivés). */
 export default function LibraryPage() {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repertoire')
   const [tab, setTab] = useState<Tab>('cours')
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -69,7 +69,7 @@ export default function LibraryPage() {
         <SongList
           songs={shown}
           aside={
-            tab === 'archives' && isAdmin
+            tab === 'archives' && canEdit
               ? (id) => {
                   const r = shown.find((x) => x.id === id)!
                   return (

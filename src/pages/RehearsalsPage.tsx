@@ -73,7 +73,7 @@ const MINE = 'inline-flex min-h-9 items-center justify-center rounded-md bg-ink 
 const GREY = 'inline-flex min-h-9 items-center justify-center rounded-md bg-box px-3.5 text-sm font-semibold text-ink'
 
 export default function RehearsalsPage() {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repetitions')
   const me = useMe()
   const [params, setParams] = useSearchParams()
   const [rehearsals, setRehearsals] = useState<RehearsalRow[] | null>(null)
@@ -195,7 +195,7 @@ export default function RehearsalsPage() {
       <h1 className="sr-only">Répétitions</h1>
       {notice && <div className="mb-3"><Notice kind="ok">{notice}</Notice></div>}
       {!leading && polls.length === 0 ? (
-        <EmptyState title="Pas de répétition prévue" text={isAdmin ? 'Propose une première date : tu pourras en ajouter d’autres à côté.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'} />
+        <EmptyState title="Pas de répétition prévue" text={canEdit ? 'Propose une première date : tu pourras en ajouter d’autres à côté.' : 'Jean-Pierre ajoutera bientôt la prochaine date.'} />
       ) : (
         <ul className="stagger grid grid-cols-2 gap-2">
           {leading && card(leading, true)}
@@ -204,7 +204,7 @@ export default function RehearsalsPage() {
           {upcoming.slice(1).map((r) => card(r))}
         </ul>
       )}
-      {isAdmin && (
+      {canEdit && (
         <button onClick={addDate} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-card text-sm font-semibold">
           <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Proposer une date
         </button>
@@ -265,7 +265,7 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
   onEdit: () => void
   onChange: () => Promise<void>
 }) {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repetitions')
   const me = useMe()
   const { busy, error, setError, rpc } = useRpc()
   const [editing, setEditing] = useState(false)
@@ -319,7 +319,7 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
           {big ? <>Programme<span className="font-medium text-muted">{songs.length ? `${songs.length} morceau${songs.length > 1 ? 'x' : ''}` : 'vide'}</span></> : 'Refermer'}
           <ChevronDown className={`h-4 w-4 transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
-        <Tools id={r.id} unread={unread} onEdit={isAdmin ? onEdit : undefined} />
+        <Tools id={r.id} unread={unread} onEdit={canEdit ? onEdit : undefined} />
       </div>
       {open && (
         <section className="reveal mt-1 border-t border-line pt-2" aria-label="Programme">
@@ -339,7 +339,7 @@ function RehearsalCard({ r, active, answers, lead, big, open, unread, onToggle, 
           ) : (
             <p className="py-1.5 text-muted">Pas encore de programme.</p>
           )}
-          {isAdmin && <button onClick={() => setEditing(!editing)} className={`${GREY} mt-1.5 mb-1.5`}>{editing ? 'Terminé' : songs.length ? 'Modifier le programme' : 'Ajouter des morceaux'}</button>}
+          {canEdit && <button onClick={() => setEditing(!editing)} className={`${GREY} mt-1.5 mb-1.5`}>{editing ? 'Terminé' : songs.length ? 'Modifier le programme' : 'Ajouter des morceaux'}</button>}
         </section>
       )}
     </li>
@@ -374,7 +374,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
   onChange: () => Promise<void>
   onConfirmed: (n: number) => void
 }) {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repetitions')
   const me = useMe()
   const navigate = useNavigate()
   const { busy, error, rpc } = useRpc()
@@ -434,7 +434,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
     <div>
       <div className="flex items-center justify-between">
         <button onClick={onBack} className="-ml-1 inline-flex min-h-10 items-center gap-1"><ChevronLeft className="h-[18px] w-[18px]" aria-hidden /> Répétitions</button>
-        <Tools id={r.id} unread={unread} onEdit={isAdmin ? onEdit : undefined} />
+        <Tools id={r.id} unread={unread} onEdit={canEdit ? onEdit : undefined} />
       </div>
       <div className="mt-1 mb-3.5 flex items-end justify-between gap-3">
         <h1 className="title text-[2rem]!">Quelles dates te vont&nbsp;?</h1>
@@ -465,7 +465,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
               {more === o.id && !picked && (
                 <div className="reveal flex gap-1.5 pt-2">
                   <button onClick={() => navigate(`/discussions/${threadKey('repetition', r.id)}`, { state: { draft: `${longDay(o.date)} : ` } })} className={`${GREY} gap-2`}><MessageCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden /> En discuter</button>
-                  {isAdmin && options.length > 1 && (
+                  {canEdit && options.length > 1 && (
                     <button disabled={busy} onClick={async () => { if (confirm(`Retirer le ${longDay(o.date)} ?`) && (await rpc('remove_rehearsal_option', { p_option: o.id }))) await onChange() }} className={`${GREY} gap-2 text-red-400!`}><Trash2 className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Retirer</button>
                   )}
                 </div>
@@ -475,7 +475,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
         })}
       </ul>
 
-      {isAdmin && (picked ? (
+      {canEdit && (picked ? (
         <div className="reveal mt-3 flex items-center gap-2">
           <Button disabled={busy || !chosen.length} onClick={validate} className="min-h-11 flex-1">{chosen.length > 1 ? `Valider ${chosen.length} dates` : chosen.length === 1 ? `Valider ${formatDate(chosen[0]!.date, { weekday: 'long', day: 'numeric' })}` : 'Touche les dates à garder'}</Button>
           <Button variant="ghost" onClick={() => setPicked(null)}>Annuler</Button>
@@ -486,7 +486,7 @@ function DatePoll({ r, options, active, unread, startAdding, onBack, onEdit, onC
           <button onClick={() => { setAdding(false); setMore(null); setPicked(new Set()) }} className="min-h-11 flex-1 rounded-md bg-card text-sm font-semibold">Valider des dates</button>
         </div>
       ))}
-      {isAdmin && adding && !picked && options.length < MAX_DATES && (
+      {canEdit && adding && !picked && options.length < MAX_DATES && (
         <form ref={form} onSubmit={add} className="reveal mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-card p-3">
           <Field label="Nouvelle date" type="date" required value={nd.date} onChange={(e) => setNd({ ...nd, date: e.target.value })} />
           <Field label="Lieu" maxLength={200} value={nd.place} onChange={(e) => setNd({ ...nd, place: e.target.value })} />
@@ -575,6 +575,7 @@ function ProgramEditor({ r, onChange, onError }: { r: RehearsalRow; onChange: ()
 
 /** Créer ou modifier une répétition (admin) : une date, ou plusieurs dates à choisir ensemble. */
 function RehearsalForm({ initial, usual = '', onSaved, onCancel, onDeleted }: { initial?: Rehearsal; /** Le lieu habituel, déjà rempli. */ usual?: string; onSaved: (id: string) => void; onCancel: () => void; onDeleted?: () => void }) {
+  const { isAdmin } = useAuth()
   const fixing = initial?.status === 'a_fixer'
   const [f, setF] = useState({
     date: initial?.date ?? '',
@@ -640,7 +641,7 @@ function RehearsalForm({ initial, usual = '', onSaved, onCancel, onDeleted }: { 
         <Button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : initial ? 'Enregistrer' : 'Proposer cette date'}</Button>
         <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button>
         {!initial && <span className="self-center text-sm text-muted">Tu ajouteras les autres ensuite.</span>}
-        {initial && <Button type="button" variant="danger" disabled={busy} onClick={remove}>Supprimer</Button>}
+        {isAdmin && initial && <Button type="button" variant="danger" disabled={busy} onClick={remove}>Supprimer</Button>}
       </div>
     </form>
   )

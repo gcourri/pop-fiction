@@ -193,7 +193,7 @@ function useVote(song: SongRow, data: Data, onChange: () => void, onNotice: (msg
 
 /** Le morceau que je dois noter : le bloc noir de la page. */
 function ToRate({ song, data, onChange, onNotice }: { song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repertoire')
   const { busy, error, votes, active, rate, close } = useVote(song, data, onChange, onNotice)
   const [writing, setWriting] = useState(false)
   const [why, setWhy] = useState('')
@@ -216,7 +216,7 @@ function ToRate({ song, data, onChange, onNotice }: { song: SongRow; data: Data;
         </span>
       </div>
       {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
-      {isAdmin && votes.length > 0 && <button disabled={busy} onClick={close} className="mt-1 min-h-8 text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
+      {canEdit && votes.length > 0 && <button disabled={busy} onClick={close} className="mt-1 min-h-8 text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
     </li>
   )
 }
@@ -254,7 +254,7 @@ function Word({ comment, busy, onSave }: { comment: string | null; busy: boolean
 
 /** Déjà noté : une ligne blanche, qui dit ma note et qui manque. La toucher ouvre le détail. */
 function Rated({ song, data, onChange, onNotice }: { song: SongRow; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
-  const { isAdmin } = useAuth()
+  const canEdit = useAuth().can('repertoire')
   const { busy, error, votes, active, mine, rate, close } = useVote(song, data, onChange, onNotice)
   const [open, setOpen] = useState(false)
   const has = (id: string) => votes.some((v) => v.member_id === id)
@@ -279,7 +279,7 @@ function Rated({ song, data, onChange, onNotice }: { song: SongRow; data: Data; 
           <Word comment={mine.comment} busy={busy} onSave={(t) => rate(mine.rating, t)} />
           <span className="flex items-center gap-2 text-muted">Ont noté <Dots ids={active.filter((m) => has(m.id)).map((m) => m.id)} size={25} /></span>
           <About song={song} data={data} />
-          {isAdmin && <button disabled={busy} onClick={close} className="min-h-8 self-start text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
+          {canEdit && <button disabled={busy} onClick={close} className="min-h-8 self-start text-sm text-muted hover:text-ink">Clore le vote sans attendre les autres</button>}
         </div>
       )}
       {error && <div className="pb-3"><Notice kind="error">{error}</Notice></div>}
@@ -303,7 +303,8 @@ function Ranking({ data, lead, onChange, onNotice }: { data: Data; lead: boolean
 }
 
 function RankRow({ song, lead, data, onChange, onNotice }: { song: SongRow; lead: boolean; data: Data; onChange: () => void; onNotice: (msg: string) => void }) {
-  const { isAdmin } = useAuth()
+  const { isAdmin, can } = useAuth()
+  const canEdit = can('repertoire')
   const { busy, error, votes, mine, rate, setStatus } = useVote(song, data, onChange, onNotice)
   const [open, setOpen] = useState(false)
   const avg = song.vote_rules?.result_avg ?? 0
@@ -319,7 +320,7 @@ function RankRow({ song, lead, data, onChange, onNotice }: { song: SongRow; lead
           </span>
           <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform duration-500 ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
-        {isAdmin && (
+        {canEdit && (
           <button disabled={busy} onClick={() => setStatus('au_travail', 'Choisi depuis le classement', `« ${song.title} » passe en cours : il est dans le Répertoire et peut être programmé en répétition.`)}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md disabled:opacity-50 ${lead ? 'bg-ink text-paper' : '-mr-2 text-ink'}`} aria-label={`Passer ${song.title} en cours`} title="Passer en cours">
             <Plus className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden />

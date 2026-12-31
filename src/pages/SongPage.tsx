@@ -37,7 +37,8 @@ const titles: Record<Tab, string> = { audio: 'Audio', tablature: 'Tablature', yo
 export default function SongPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isAdmin } = useAuth()
+  const { isAdmin, can } = useAuth()
+  const canEdit = can('repertoire')
   const [song, setSong] = useState<Song | null | undefined>(undefined)
   const [members, setMembers] = useState<Member[]>([])
   const [versions, setVersions] = useState<SongVersion[]>([])
@@ -150,9 +151,9 @@ export default function SongPage() {
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <button onClick={() => navigate(-1)} className="inline-flex min-h-9 items-center gap-1"><ChevronLeft className="h-4 w-4" aria-hidden /> Retour</button>
-        {isAdmin && (
+        {canEdit && (
           <details className="relative">
-            <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Admin <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
+            <summary className="flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-muted hover:bg-accent-soft">Gérer <MoreHorizontal className="ml-1 h-4 w-4" aria-hidden /></summary>
             <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)]">
               {archivable && <button onClick={() => setStatus('archive', 'Archivé')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Archiver</button>}
               {song.status === 'valide' && <button onClick={() => setStatus('au_travail', 'Choisi depuis le classement')} className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft">Passer en cours</button>}
@@ -165,7 +166,7 @@ export default function SongPage() {
                   Remettre au classement
                 </button>
               )}
-              {song.status !== 'en_vote' && (
+              {isAdmin && song.status !== 'en_vote' && (
                 <button
                   onClick={() => confirm(`Remettre « ${song.title} » en vote ?\n\nLes notes sont effacées : tout le monde note à nouveau.`) && setStatus('en_vote', 'Remis en vote par l’admin')}
                   className="flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft"
@@ -173,7 +174,7 @@ export default function SongPage() {
                   Remettre en vote
                 </button>
               )}
-              <button onClick={remove} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>
+              {isAdmin && <button onClick={remove} className="flex min-h-9 w-full items-center px-4 text-left text-red-400 hover:bg-accent-soft">Supprimer le morceau</button>}
             </div>
           </details>
         )}

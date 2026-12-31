@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { useAuth } from '../../../lib/auth'
 import { formatDuration } from '../../../lib/format'
 import { STATUS_LABEL, type SongStatus } from '../../../lib/types'
 import { Grip, useSortable } from '../../../components/sortable'
@@ -10,6 +11,7 @@ interface ProgSong { song_id: string; position: number; songs: { id: string; tit
 interface Candidate { id: string; title: string; artist: string; status: SongStatus }
 
 export default function Program({ concert, onClosedOrDeleted }: { concert: ConcertRow; onClosedOrDeleted: (msg: string) => void }) {
+  const { isAdmin } = useAuth()
   const [program, setProgram] = useState<ProgSong[] | null>(null)
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [adding, setAdding] = useState(false)
@@ -136,7 +138,7 @@ export default function Program({ concert, onClosedOrDeleted }: { concert: Conce
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setClosing(true)}>Le concert a eu lieu : clôturer</Button>
-            <Button variant="danger" disabled={busy} onClick={remove_concert}>Supprimer le concert</Button>
+            {isAdmin && <Button variant="danger" disabled={busy} onClick={remove_concert}>Supprimer le concert</Button>}
           </div>
         )}
       </div>

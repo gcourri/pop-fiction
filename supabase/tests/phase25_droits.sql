@@ -1,0 +1,77 @@
+-- A admin, B et C membres. A donne des droits, B et C essaient.
+truncate results restart identity;
+delete from admin_pins; delete from admin_unlocks;
+drop table if exists ctx; create table ctx(k text primary key, v uuid); grant all on ctx to public;
+create or replace function c(x text) returns uuid language sql stable as $$ select v from ctx where k = x $$;
+create or replace function u(x text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000000' || x)::uuid $$;
+update profiles set role = 'admin', active = true where id = u('0a');
+update profiles set role = 'member', active = true, rights = '{}' where id in (u('0b'), u('0c'));
+insert into songs (title, artist, status, proposed_by) values ('Droit 1', 'x', 'valide', u('0b')), ('Droit 2', 'x', 'en_vote', u('0b')), ('Droit 3', 'x', 'au_travail', u('0b'));
+insert into ctx select 's' || right(title, 1), id from songs where title like 'Droit _';
+insert into votes (song_id, member_id, rating) values (c('s2'), u('0c'), 4) on conflict do nothing;
+insert into concerts (title, date) values ('Concert droits', current_date + 9); insert into ctx select 'k', id from concerts where title = 'Concert droits';
+
+select ts('sans droit : pas de changement de statut', '0b', 'pc', $q$select admin_set_song_status(c('s1'), 'au_travail')$q$, 'Réservé');
+select ts('sans droit : pas de date', '0b', 'pc', $q$select propose_rehearsal('x', '', null, '[{"date":"2030-01-01"}]')$q$, 'Réservé');
+select ts('sans droit : pas de concert', '0b', 'pc', $q$insert into concerts (title) values ('Pirate')$q$, 'row-level security');
+select ts('B ne se donne pas de droits', '0b', 'pc', $q$select set_member_rights(u('0b'), '{concerts}')$q$, 'Réservé');
+select ts('B ne les écrit pas dans son profil', '0b', 'pc', $q$update profiles set rights = '{concerts}' where id = u('0b')$q$, 'Seul un admin');
+select ts('B change encore son nom', '0b', 'pc', $q$update profiles set display_name = display_name where id = u('0b')$q$);
+select ts('droit inconnu', '0a', 'pc', $q$select set_member_rights(u('0b'), '{tout}')$q$, 'Droit inconnu');
+
+select ts('A confie le répertoire', '0a', 'pc', $q$select set_member_rights(u('0b'), '{repertoire}')$q$);
+select ts('B choisit au classement', '0b', 'pc', $q$select admin_set_song_status(c('s1'), 'au_travail', 'ok')$q$);
+select chk('passé au répertoire', (select status = 'au_travail' from songs where id = c('s1')));
+select ts('B clôt un vote', '0b', 'pc', $q$select admin_close_vote(c('s2'))$q$);
+select ts('B archive', '0b', 'pc', $q$select admin_set_song_status(c('s1'), 'archive')$q$);
+select ts('B ne remet pas en vote', '0b', 'pc', $q$select admin_set_song_status(c('s2'), 'en_vote')$q$, 'Réservé');
+select chk('notes gardées', exists (select 1 from votes where song_id = c('s2')));
+select ts('B ne supprime pas', '0b', 'pc', $q$select admin_delete_song(c('s1'))$q$, 'Réservé');
+select ts('répertoire ne donne pas les concerts', '0b', 'pc', $q$insert into concerts (title) values ('Pirate')$q$, 'row-level security');
+select ts('répertoire ne donne pas les répétitions', '0b', 'pc', $q$select propose_rehearsal('x', '', null, '[{"date":"2030-01-01"}]')$q$, 'Réservé');
+select ts('A remet en vote', '0a', 'pc', $q$select admin_set_song_status(c('s2'), 'en_vote')$q$);
+
+select ts('A confie les répétitions', '0a', 'pc', $q$select set_member_rights(u('0b'), '{repetitions}')$q$);
+select ts('le répertoire est retiré', '0b', 'pc', $q$select admin_set_song_status(c('s1'), 'au_travail')$q$, 'Réservé');
+select ts('B propose une date', '0b', 'pc', $q$insert into ctx values ('r', propose_rehearsal('Studio', '', null, '[{"date":"2030-01-01"}]'))$q$);
+select ts('B en ajoute une', '0b', 'pc', $q$select add_rehearsal_option(c('r'), '2030-01-02', null, null)$q$);
+select ts('B fait le programme', '0b', 'pc', $q$select rehearsal_add_song(c('r'), c('s3'))$q$);
+select ts('B retient une date', '0b', 'pc', $q$select confirm_rehearsal_options(array(select id from rehearsal_options where rehearsal_id = c('r') order by date limit 1))$q$);
+select ts('B change le lieu', '0b', 'pc', $q$update rehearsals set place = 'Ailleurs' where id = c('r')$q$);
+select chk('lieu changé', (select place = 'Ailleurs' and status = 'confirmee' from rehearsals where id = c('r')));
+select ts('C sans droit : lieu', '0c', 'pc', $q$update rehearsals set place = 'Pirate' where id = c('r')$q$);
+select chk('lieu inchangé par C', (select place = 'Ailleurs' from rehearsals where id = c('r')));
+select ts('B : suppression sans effet', '0b', 'pc', $q$delete from rehearsals where id = c('r')$q$);
+select chk('répétition toujours là', exists (select 1 from rehearsals where id = c('r')));
+
+select ts('A confie les concerts', '0a', 'pc', $q$select set_member_rights(u('0c'), '{concerts,concerts}')$q$);
+select chk('sans doublon', (select rights = '{concerts}' from profiles where id = u('0c')));
+select ts('C crée un concert', '0c', 'pc', $q$insert into concerts (title) values ('De C')$q$);
+select ts('C ajoute un morceau', '0c', 'pc', $q$select concert_add_song(c('k'), c('s3'))$q$);
+select ts('C ordonne', '0c', 'pc', $q$select concert_reorder(c('k'), array[c('s3')])$q$);
+select ts('C ne rend pas public', '0c', 'pc', $q$update concerts set is_public = true where id = c('k')$q$, 'Seul un admin');
+select ts('C : vidéo publique refusée', '0c', 'pc', $q$insert into concert_videos (concert_id, url, is_public) values (c('k'), 'https://a.b/v', true)$q$, 'row-level security');
+select ts('C : vidéo privée', '0c', 'pc', $q$insert into concert_videos (concert_id, url) values (c('k'), 'https://a.b/v')$q$);
+select ts('C : publier sans effet', '0c', 'pc', $q$update concert_videos set is_public = true where concert_id = c('k')$q$);
+select chk('vidéo restée privée', (select not bool_or(is_public) from concert_videos where concert_id = c('k')));
+select ts('C clôt', '0c', 'pc', $q$select concert_close(c('k'), array[c('s3')])$q$);
+select ts('C corrige qui a joué', '0c', 'pc', $q$delete from concert_players where concert_id = c('k') and member_id = u('0c')$q$);
+select ts('C rouvre', '0c', 'pc', $q$select concert_reopen(c('k'))$q$);
+select chk('rouvert, morceau revenu', (select status = 'en_preparation' from concerts where id = c('k')) and (select status = 'au_travail' from songs where id = c('s3')));
+select ts('C ne supprime pas', '0c', 'pc', $q$select concert_delete(c('k'))$q$, 'Réservé');
+select ts('A rend public', '0a', 'pc', $q$update concerts set is_public = true where id = c('k')$q$);
+
+select ts('C reste sans gestion des membres', '0c', 'pc', $q$select set_member_role(u('0c'), 'admin')$q$, 'Réservé');
+select ts('A nomme C admin', '0a', 'pc', $q$select set_member_role(u('0c'), 'admin')$q$);
+select chk('un admin n''a plus de droits à part', (select rights = '{}' from profiles where id = u('0c')));
+select ts('A : code à 5 chiffres refusé', '0a', 'pc', $q$select set_my_admin_pin('12345')$q$, '4 chiffres');
+select ts('A : code à 4 chiffres', '0a', 'pc', $q$select set_my_admin_pin('1234')$q$);
+select ts('A sans code sur le téléphone : rien', '0a', 'tel', $q$select admin_set_song_status(c('s1'), 'au_travail')$q$, 'Réservé');
+select ts('A redevient membre C', '0a', 'pc', $q$select set_member_role(u('0c'), 'member')$q$);
+select ts('A : B ancien membre', '0a', 'pc', $q$select set_member_active(u('0b'), false)$q$);
+select chk('droits retirés au départ', (select rights = '{}' from profiles where id = u('0b')));
+do $$ begin set local role anon; begin perform has_right('concerts'); insert into results(name, ok) values ('visiteur', false); exception when insufficient_privilege then null; end; reset role; end $$;
+delete from concerts where title in ('Concert droits', 'De C'); delete from rehearsals where id = c('r'); delete from songs where title like 'Droit _';
+update profiles set active = true where id = u('0b'); delete from admin_pins; delete from admin_unlocks;
+select * from results where not ok;
+select count(*) filter (where ok) reussis, count(*) total from results;
