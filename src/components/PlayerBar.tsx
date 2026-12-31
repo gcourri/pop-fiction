@@ -9,6 +9,7 @@ import { usePlayer, type LoopMode } from '../lib/player'
 import { supabase } from '../lib/supabase'
 import { onOpenPlayerTab, useSongTab } from '../lib/songTab'
 import Lyrics from './Lyrics'
+import Chords from './Chords'
 import { Bands, StemsSwitch, Timeline, Wave } from './PlayerTracks'
 
 const PlayerTab = lazy(() => import('./PlayerTab'))
@@ -46,6 +47,8 @@ export default function PlayerBar() {
   const [tabOn, setTabOn] = useState(false)
   const lyrics = useLyrics(open ? p.current?.songId : undefined)
   const [lyricsOn, setLyricsOn] = useState(false)
+  const [chordsOn, setChordsOn] = useState(false)
+  const reading = (lyricsOn && Boolean(lyrics?.text)) || chordsOn
   const [panel, setPanel] = useState<Panel | null>(null)
   const show = (x: Panel) => setPanel(panel === x ? null : x)
   const toneFor = useToneFor()
@@ -137,6 +140,7 @@ export default function PlayerBar() {
             {p.queue.length > 1 && <p className="text-muted">{p.index + 1} sur {p.queue.length}</p>}
             {c.songId && (
               <div className="flex gap-1.5" role="group" aria-label="À lire">
+                <button onClick={() => setChordsOn(!chordsOn)} aria-pressed={chordsOn} className={`${square} px-3 ${chordsOn ? 'bg-ink! text-paper' : ''}`}>Accords</button>
                 {tab ? <button onClick={() => setTabOn(true)} className={`${square} px-3`}>Tablature</button>
                   : <Link to={`/morceau/${c.songId}?voir=tablature`} onClick={() => setOpen(false)} className={`${missing} ${tab === undefined ? 'opacity-0' : ''}`} aria-label="Ajouter une tablature"><Plus className="h-3.5 w-3.5" aria-hidden />Tablature</Link>}
                 {text ? <button onClick={() => setLyricsOn(!lyricsOn)} aria-pressed={lyricsOn} className={`${square} px-3 ${lyricsOn ? 'bg-ink! text-paper' : ''}`}>Paroles</button>
@@ -152,9 +156,10 @@ export default function PlayerBar() {
           {p.error && <p className="mb-3 text-red-400">{p.error}</p>}
 
           <div className="mt-auto">
-            {lyricsOn && text && <Lyrics key={c.key} text={text} item={c} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
+            {chordsOn && !(lyricsOn && text) && <Chords className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
+            {lyricsOn && text && <Lyrics key={c.key} text={text} item={c} strip={chordsOn} className={`mb-4 ${p.stemsAvailable && p.stemsOn ? 'h-[36vh]' : 'h-[50vh]'}`} />}
             {p.stemsAvailable && p.stemsOn ? (
-              <div className="flex flex-col gap-2"><Wave /><Bands compact={lyricsOn && Boolean(text)} /></div>
+              <div className="flex flex-col gap-2"><Wave /><Bands compact={reading} /></div>
             ) : (
               <div className="rounded-xl bg-card px-4"><Timeline /></div>
             )}

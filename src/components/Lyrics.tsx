@@ -3,12 +3,13 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { lineAt, matchLines, parseLyrics, pieces, placeLine, sungLines, type LyricLine, type TimedLine } from '../lib/lyrics'
 import { useLyricSync } from '../lib/lyricSync'
 import { usePlayer, type QueueItem } from '../lib/player'
+import { ChordStrip } from './Chords'
 
 const CHORDS = 'paroles-accords'
 const chip = (on: boolean) => `ov min-h-8 rounded-md px-2.5 text-sm font-semibold disabled:opacity-40 ${on ? 'bg-ink text-paper' : 'bg-ink/[0.07]'}`
 
 /** Les paroles dans le lecteur : elles défilent avec la musique une fois calées. */
-export default function Lyrics({ text, item, className }: { text: string; item: QueueItem; className: string }) {
+export default function Lyrics({ text, item, className, strip = false }: { text: string; item: QueueItem; className: string; strip?: boolean }) {
   const p = usePlayer()
   const { sync, pending, lost, busy, error, request, save } = useLyricSync(item.key.split(':')[1] ?? null)
   const lines = useMemo(() => parseLyrics(text), [text])
@@ -91,6 +92,7 @@ export default function Lyrics({ text, item, className }: { text: string; item: 
   const auto = p.stemsAvailable && !pending
   return (
     <section aria-label="Paroles" className={`reveal flex flex-col overflow-hidden rounded-xl bg-card ${className}`}>
+      {strip && <ChordStrip />}
       <div ref={box} onWheel={hold} onTouchMove={hold} tabIndex={0} role="group" aria-label="Texte des paroles" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         {lines.map((l, i) => (
           <Row
