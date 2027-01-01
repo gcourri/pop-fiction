@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
 import { Avatar, Spinner } from './ui'
-import { OffbitLogo } from './Offbit'
+import { OffbitLogo, OffbitMark } from './Offbit'
 import BandMenu from './BandMenu'
 import { useBands } from '../lib/bands'
 import { useDropdown } from '../lib/useDropdown'
@@ -42,7 +42,7 @@ function ProfileMenu() {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-9 min-w-11 items-center justify-center rounded-full"
+        className="flex min-h-9 min-w-11 items-center justify-end rounded-full"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu du profil"
@@ -56,7 +56,6 @@ function ProfileMenu() {
           {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
           <Link role="menuitem" to="/videos" className={item}>Page publique</Link>
           <button role="menuitem" onClick={signOut} className={`${item} text-red-400`}>Déconnexion</button>
-          <div className="mt-1 border-t border-line px-4 py-3 lg:hidden"><OffbitLogo className="h-[17px]" /></div>
         </div>
       )}
     </div>
@@ -86,8 +85,9 @@ function Shell() {
   }
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-4 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
-        <div className="min-w-0 lg:hidden"><BandMenu {...bands} /></div>
+      <header className="mx-auto grid w-full max-w-3xl grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 px-4 pt-4 lg:flex lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
+        <Link to="/" className="flex min-h-11 items-center lg:hidden" aria-label="Offbit, accueil"><OffbitMark className="h-7" /></Link>
+        <div className="flex min-w-0 justify-center lg:hidden"><BandMenu {...bands} /></div>
         <ProfileMenu />
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r-[1.5px] lg:px-3 lg:pt-6">

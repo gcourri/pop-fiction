@@ -16,7 +16,7 @@ export default function BandMenu({ bands, band, choose, boxed = false }: ReturnT
   const navigate = useNavigate()
   const size = boxed ? 'h-[52px]' : 'h-[40px]'
   const several = bands.length > 1
-  const box = `flex min-h-11 w-full min-w-0 items-center gap-2 ${boxed ? 'rounded-xl px-3' : 'pr-2'} ${boxed && several ? 'justify-between bg-card' : ''}`
+  const box = `flex min-h-11 w-full min-w-0 items-center gap-2 ${boxed ? 'rounded-xl px-3' : 'justify-center'} ${boxed && several ? 'justify-between bg-card' : ''}`
 
   if (!several) return <Link to="/" className={box} aria-label={`${band.name}, accueil`}><BandName band={band} logo={size} /></Link>
   return (
@@ -26,7 +26,7 @@ export default function BandMenu({ bands, band, choose, boxed = false }: ReturnT
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2.4} aria-hidden />
       </button>
       {open && (
-        <div role="menu" aria-label="Mes groupes" className={`menu-in absolute left-0 z-40 mt-2 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)] ${boxed ? 'w-full' : 'w-60'}`}>
+        <div role="menu" aria-label="Mes groupes" className={`menu-in absolute z-40 mt-2 overflow-hidden rounded-xl bg-card py-1 shadow-[0_12px_32px_-12px_rgba(13,13,12,0.45)] ${boxed ? 'left-0 w-full' : 'left-1/2 -ml-30 w-60'}`}>
           {bands.map((b) => (
             <button
               key={b.id}
