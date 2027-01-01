@@ -1,17 +1,21 @@
 import type React from 'react'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
-import { Avatar, Logo, Spinner } from './ui'
+import { Avatar, Spinner } from './ui'
+import { OffbitLogo, OffbitMark } from './Offbit'
+import BandMenu from './BandMenu'
+import { useBands } from '../lib/bands'
+import { useDropdown } from '../lib/useDropdown'
 import PlayerBar from './PlayerBar'
 import { PlayerProvider, usePlayer } from '../lib/player'
-import { AudioLines, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
+import { CalendarDays, MessageCircle, Music, Ticket, Vote } from 'lucide-react'
 import { useUnreadThreads } from '../lib/chat'
 import { usePending } from '../lib/pending'
 
 
 const NAV = [
-  { to: '/', label: 'Répétitions', icon: AudioLines, end: true },
+  { to: '/', label: 'Répétitions', icon: CalendarDays, end: true },
   { to: '/votes', label: 'Propositions', icon: Vote, end: false },
   { to: '/morceaux', label: 'Répertoire', icon: Music, end: false },
   { to: '/concerts', label: 'Concerts', icon: Ticket, end: false },
@@ -31,24 +35,7 @@ function Badge({ n, label }: { n: number; label: string }) {
 function ProfileMenu() {
   const me = useMe()
   const { isAdminRole, signOut } = useAuth()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const location = useLocation()
-
-  useEffect(() => setOpen(false), [location.pathname])
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [open])
+  const { open, setOpen, ref } = useDropdown<HTMLDivElement>()
 
   const item = 'flex min-h-9 w-full items-center px-4 text-left hover:bg-accent-soft'
   return (
@@ -86,6 +73,7 @@ export default function Layout() {
 function Shell() {
   const { current } = usePlayer()
   const pending = usePending()
+  const bands = useBands()
   const path = useLocation().pathname
   /** La fiche d'un morceau est dans le Répertoire. */
   const isOpen = (to: string) => (to === '/' ? path === '/' : path.startsWith(to) || (to === '/morceaux' && path.startsWith('/morceau/')))
@@ -98,11 +86,18 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-4 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
-        <Link to="/" className="block py-1 lg:hidden" aria-label="Pop Fiction, accueil"><Logo className="h-[36px]" /></Link>
+        <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+          <Link to="/" className="flex min-h-11 shrink-0 items-center" aria-label="Offbit, accueil"><OffbitMark className="h-7" /></Link>
+          <span className="h-[26px] w-[1.5px] shrink-0 bg-ink/20" aria-hidden />
+          <BandMenu {...bands} />
+        </div>
         <ProfileMenu />
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r-[1.5px] lg:px-3 lg:pt-6">
-        <Link to="/" className="mb-8 hidden px-3 lg:block" aria-label="Pop Fiction, accueil"><Logo className="h-[36px]" /></Link>
+        <div className="mb-6 hidden lg:block">
+          <Link to="/" className="mb-3 block px-3" aria-label="Offbit, accueil"><OffbitLogo className="h-[27px]" /></Link>
+          <BandMenu {...bands} boxed />
+        </div>
         <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-3 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
           {NAV.map((n) => (
             <NavLink

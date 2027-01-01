@@ -4,6 +4,7 @@ import InstrumentPicker from '../components/InstrumentPicker'
 import { instrument, type Instrument } from '../lib/instruments'
 import { Link } from 'react-router-dom'
 import { callFunction, supabase } from '../lib/supabase'
+import { OffbitLogo } from '../components/Offbit'
 import { Avatar, Button, Field, Logo, Notice, Spinner } from '../components/ui'
 
 interface Member {
@@ -123,6 +124,7 @@ export default function LoginPage() {
       <Link to="/videos" className="mt-10 flex min-h-9 items-center justify-center text-muted hl">
         ← Voir les vidéos du groupe
       </Link>
+      <OffbitLogo className="mt-10 h-5 self-center" />
     </div>
   )
 }

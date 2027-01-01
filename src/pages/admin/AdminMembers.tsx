@@ -1,4 +1,4 @@
-import { AudioLines, Check, ChevronDown, Music, Ticket, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Music, Ticket, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { resetMemberLook } from '../../lib/memberLook'
 import { callFunction, supabase } from '../../lib/supabase'
@@ -13,7 +13,7 @@ import { Avatar, Button, Card, Field, Notice, PageTitle, Spinner } from '../../c
 
 const RIGHTS: { key: Right; label: string; text: string; icon: LucideIcon }[] = [
   { key: 'repertoire', label: 'Répertoire', text: 'Choisir dans le classement, clore un vote, archiver', icon: Music },
-  { key: 'repetitions', label: 'Répétitions', text: 'Proposer et valider les dates, faire le programme', icon: AudioLines },
+  { key: 'repetitions', label: 'Répétitions', text: 'Proposer et valider les dates, faire le programme', icon: CalendarDays },
   { key: 'concerts', label: 'Concerts', text: 'Créer un concert, faire son programme, le clôturer', icon: Ticket },
 ]
 
