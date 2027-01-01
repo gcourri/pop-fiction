@@ -4,6 +4,15 @@ import { INSTRUMENTS } from '../lib/instruments'
 const DOTS = [[16, 83], [49, 83], [49, 50], [49, 17], [82, 83], [82, 50]] as const
 const dots = DOTS.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={15.5} fill={INSTRUMENTS[i].color} />)
 
+/** Symbole seul : en haut du site sur téléphone. */
+export function OffbitMark({ className = 'h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 1 98 98" className={`block w-auto shrink-0 ${className}`} role="img" aria-label="Offbit">
+      {dots}
+    </svg>
+  )
+}
+
 /** Symbole et mot, à la couleur du texte. Les lettres sont dessinées, la ligne de base est à y = 0. */
 export function OffbitLogo({ className = 'h-6' }: { className?: string }) {
   return (
