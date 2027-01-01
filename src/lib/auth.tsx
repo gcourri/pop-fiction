@@ -22,6 +22,9 @@ interface AuthState {
   /** Peut gérer cette partie du site : l'admin, ou un membre à qui il l'a confiée. */
   can: (r: Right) => boolean
   adminState: AdminState
+  /** On vient de choisir son nom à la connexion : si c'est un admin, son code est demandé avant d'entrer. */
+  justPicked: boolean
+  setJustPicked: (on: boolean) => void
   refreshAdmin: () => Promise<void>
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
@@ -36,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileFor, setProfileFor] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [adminState, setAdminState] = useState<AdminState>('unknown')
+  const [justPicked, setJustPicked] = useState(false)
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) {
@@ -93,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin,
     can: (r) => isAdmin || Boolean(profile?.active && profile.role === 'member' && profile.rights?.includes(r)),
     adminState,
+    justPicked,
+    setJustPicked,
     refreshAdmin: async () => {
       const { data: st } = await supabase.rpc('my_admin_state')
       if (typeof st === 'string') setAdminState(st as AdminState)

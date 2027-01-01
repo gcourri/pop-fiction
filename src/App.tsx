@@ -18,12 +18,14 @@ const AdminMembers = lazy(() => import('./pages/admin/AdminMembers'))
 const ConcertsPage = lazy(() => import('./pages/ConcertsPage'))
 const DiscussionsPage = lazy(() => import('./pages/DiscussionsPage'))
 const AdminPinSetup = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminPinSetup })))
+const AdminLogin = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminLogin })))
 const AdminUnlock = lazy(() => import('./pages/admin/AdminLock').then((m) => ({ default: m.AdminUnlock })))
 
 function Members({ children }: { children: ReactNode }) {
-  const { session, profile, inactive } = useAuth()
+  const { session, profile, inactive, isAdminRole, adminState, justPicked } = useAuth()
   if (!session) return <Navigate to="/connexion" replace />
   if (inactive || !profile) return <InactivePage />
+  if (justPicked && isAdminRole && adminState === 'locked') return <AdminLogin />
   return <>{children}</>
 }
 
