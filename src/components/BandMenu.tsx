@@ -14,7 +14,7 @@ function BandName({ band, logo }: { band: Band; logo: string }) {
 export default function BandMenu({ bands, band, choose, boxed = false }: ReturnType<typeof useBands> & { boxed?: boolean }) {
   const { open, setOpen, ref } = useDropdown<HTMLDivElement>()
   const navigate = useNavigate()
-  const size = boxed ? 'h-[30px]' : 'h-[34px]'
+  const size = boxed ? 'h-[52px]' : 'h-[40px]'
   const several = bands.length > 1
   const box = `flex min-h-11 w-full min-w-0 items-center gap-2 ${boxed ? 'rounded-xl px-3' : 'pr-2'} ${boxed && several ? 'justify-between bg-card' : ''}`
 

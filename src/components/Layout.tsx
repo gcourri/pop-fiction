@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useMe } from '../lib/auth'
 import { Avatar, Spinner } from './ui'
-import { OffbitLogo, OffbitMark } from './Offbit'
+import { OffbitLogo } from './Offbit'
 import BandMenu from './BandMenu'
 import { useBands } from '../lib/bands'
 import { useDropdown } from '../lib/useDropdown'
@@ -56,6 +56,7 @@ function ProfileMenu() {
           {isAdminRole && <Link role="menuitem" to="/admin" className={item}>Admin</Link>}
           <Link role="menuitem" to="/videos" className={item}>Page publique</Link>
           <button role="menuitem" onClick={signOut} className={`${item} text-red-400`}>Déconnexion</button>
+          <div className="mt-1 border-t border-line px-4 py-3 lg:hidden"><OffbitLogo className="h-[17px]" /></div>
         </div>
       )}
     </div>
@@ -86,16 +87,11 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pt-4 lg:ml-[220px] lg:w-auto lg:max-w-none lg:justify-end lg:px-10">
-        <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
-          <Link to="/" className="flex min-h-11 shrink-0 items-center" aria-label="Offbit, accueil"><OffbitMark className="h-7" /></Link>
-          <span className="h-[26px] w-[1.5px] shrink-0 bg-ink/20" aria-hidden />
-          <BandMenu {...bands} />
-        </div>
+        <div className="min-w-0 lg:hidden"><BandMenu {...bands} /></div>
         <ProfileMenu />
       </header>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-[220px] lg:border-t-0 lg:border-r-[1.5px] lg:px-3 lg:pt-6">
         <div className="mb-6 hidden lg:block">
-          <Link to="/" className="mb-3 block px-3" aria-label="Offbit, accueil"><OffbitLogo className="h-[27px]" /></Link>
           <BandMenu {...bands} boxed />
         </div>
         <nav className="mx-auto grid h-[var(--nav-h)] w-full max-w-3xl grid-cols-5 px-1 sm:px-3 lg:h-auto lg:grid-cols-1 lg:gap-1 lg:px-0" aria-label="Navigation principale">
@@ -115,6 +111,7 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
+        <div className="absolute bottom-6 left-6 hidden lg:block"><OffbitLogo className="h-[19px]" /></div>
       </div>
 
       <main className={`mx-auto w-full max-w-3xl px-4 pt-4 lg:ml-[calc(220px+max(0px,(100vw-220px-48rem)/2))] lg:px-6 ${current ? 'pb-[calc(var(--player-h,0px)+var(--nav-space)+env(safe-area-inset-bottom)+2rem)]' : 'pb-[calc(var(--nav-space)+env(safe-area-inset-bottom)+2rem)]'}`}>
